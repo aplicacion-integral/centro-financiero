@@ -1,5 +1,9 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.9.0", f: "05/12/2026", t: "Gráficos: ocultar y mostrar partidas con un clic", items: [
+    "En todos los quesitos y gráficos de barras y líneas, al pulsar una partida, un concepto o una serie de la leyenda se oculta y el gráfico se recalcula sin ella (los porcentajes del quesito pasan a calcularse sobre lo visible y la escala del gráfico se ajusta). Volviendo a pulsarla se muestra de nuevo; «Mostrar todo» recupera el gráfico completo.",
+    "Lo ocultado se mantiene al cambiar filtros o al actualizarse los datos durante la sesión, y se restablece al cerrar la aplicación. Los informes en PDF y por correo muestran siempre todas las partidas.",
+  ] },
   { v: "2.8.0", f: "05/12/2026", t: "Registro contable: ventanas emergentes y borrado múltiple", items: [
     "Las anotaciones se crean y se editan en una ventana emergente con el fondo difuminado, sin salir de la pantalla en la que se está (Registro contable, Inversión, Análisis, Base de datos, Menú). El botón «+ Anotar» del Registro contable abre la ventana con sus cuatro pestañas; «Anotar» deja de estar en el menú lateral (en el móvil, el botón «Anotar» de la barra inferior abre la misma ventana).",
     "Selección múltiple en el Registro contable: «Seleccionar» muestra casillas en cada fila y en cada grupo (un mes, un día, una cuenta…), más «Seleccionar los que se ven»; «Eliminar seleccionados» los elimina de una vez. Al eliminar una fila de un traspaso se elimina también la otra.",

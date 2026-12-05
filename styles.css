@@ -212,3 +212,11 @@ tr.dim td{opacity:.55}
 .selbar b{margin-right:auto}.selbar button{padding:7px 12px;font-size:13px}.selbar .danger{background:#B42318;color:#fff;border-color:#B42318}
 input.rsel,input.gsel{width:18px;height:18px;margin:0 6px 0 0;vertical-align:-3px;accent-color:var(--sky);cursor:pointer}
 .items li .rsel{flex:0 0 auto}
+/* 2.9.0 · ocultar partidas desde la leyenda */
+.chart .legend .lg.tg{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:999px;padding:2px 8px;margin:-2px -4px;cursor:pointer;transition:background .15s,opacity .15s}
+.chart .legend .lg.tg:hover{background:#EEF4FF;border-color:#D6E4FF}.chart .legend .lg.tg:focus-visible,.donut li[role=button]:focus-visible{outline:2px solid #0071FF;outline-offset:1px}
+.chart .lg.off,.donut li.off{opacity:.5}.chart .lg.off{text-decoration:line-through}.donut li.off span{text-decoration:line-through}
+.chart .lg.off i,.donut li.off i{background:transparent!important;box-shadow:inset 0 0 0 1.5px #9AA3AF}.donut li.off b{font-weight:400;font-size:11.5px;color:var(--muted)}
+.donut li[role=button]{cursor:pointer}.donut .dleg{flex:1;min-width:180px}.donut .dleg ul{min-width:0}
+.lg-all{font:inherit;font-size:12px;color:#0071FF;background:none;border:0;padding:4px 0;margin-left:6px;cursor:pointer;text-decoration:underline}.donut .lg-all{margin:6px 0 0 6px}
+.cbody .cempty{margin:0;padding:40px 12px;text-align:center}

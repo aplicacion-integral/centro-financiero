@@ -8,21 +8,54 @@ const fmtMoney = (v) => (v == null ? "—" : nf(v) + " €");
 const fmtK = (v, money) => { const a = Math.abs(v); const s = a >= 1e6 ? nf(a / 1e6, 1) + " M" : a >= 1000 ? nf(a / 1000, a >= 10000 ? 0 : 1) + " k" : nf(a, 0); return (v < 0 ? "−" : "") + s + (money ? " €" : ""); };
 const colorOf = (s, v = 1) => (typeof s.color === "function" ? s.color(v) : s.color);
 let seq = 0;
+// ------------------------------------------------------------------ partidas ocultas (clic en la leyenda)
+// Se recuerdan por pantalla y gráfico durante la sesión del navegador (sessionStorage), de modo que se mantienen
+// al cambiar filtros o al redibujarse la página; al cerrar la aplicación vuelve a mostrarse todo.
+const HKEY = "cf-ocultos";
+let HID = {}; try { HID = JSON.parse(sessionStorage.getItem(HKEY) || "{}") || {}; } catch { HID = {}; }
+const ruta = () => { try { return (location.hash || "").split("?")[0]; } catch { return ""; } };
+const ocultos = (key) => new Set(HID[key] || []);
+function guardarOcultos(key, set) { if (set.size) HID[key] = [...set]; else delete HID[key]; try { sessionStorage.setItem(HKEY, JSON.stringify(HID)); } catch {} }
+const nOcultos = (key, nombres) => { const h = ocultos(key); return nombres.filter((n) => h.has(n)).length; };
 // ------------------------------------------------------------------ API: devuelven un marcador que se dibuja al insertarse
 export function combo(spec) {
-  const id = "ch" + ++seq; SPECS.set(id, { t: "combo", spec });
-  const legend = [...(spec.bars || []), ...(spec.lines || [])].map((s) => `<span class="lg"><i style="background:${colorOf(s)}"></i>${esc(s.name)}</span>`).join("");
-  return `<div class="chart" data-c="${id}"><div class="legend">${legend}</div><div class="cbody" style="height:${spec.height || 230}px"></div><div class="tip"></div></div>`;
+  const id = "ch" + ++seq; const series = [...(spec.bars || []), ...(spec.lines || [])];
+  const key = `${ruta()}|c|${spec.key ?? series.map((x) => x.name).join("+")}`;
+  SPECS.set(id, { t: "combo", spec, key });
+  return `<div class="chart" data-c="${id}"><div class="legend">${comboLegend(spec, key)}</div><div class="cbody" style="height:${spec.height || 230}px"></div><div class="tip"></div></div>`;
 }
-export function donut(items, opts = {}) {
+function comboLegend(spec, key) {
+  const series = [...(spec.bars || []), ...(spec.lines || [])], h = ocultos(key), tog = series.length > 1;
+  const items = series.map((s) => tog
+    ? `<button type="button" class="lg tg${h.has(s.name) ? " off" : ""}" data-s="${esc(s.name)}" aria-pressed="${!h.has(s.name)}" title="${h.has(s.name) ? "Pulse para volver a mostrar" : "Pulse para ocultar"}"><i style="background:${colorOf(s)}"></i>${esc(s.name)}</button>`
+    : `<span class="lg"><i style="background:${colorOf(s)}"></i>${esc(s.name)}</span>`).join("");
+  const n = tog ? nOcultos(key, series.map((s) => s.name)) : 0;
+  return items + (n ? `<button type="button" class="lg-all">Mostrar todo (${n} oculta${n > 1 ? "s" : ""})</button>` : "");
+}
+// Agrupa en «Resto» a partir de la octava partida; los colores se asignan sobre la lista completa para que
+// no cambien al ocultar o mostrar partidas.
+function prepDonut(items) {
   let xs = items.filter((i) => i.v > 0.004).sort((a, b) => b.v - a.v);
   if (xs.length > 8) { const rest = xs.slice(7).reduce((s, i) => s + i.v, 0); xs = [...xs.slice(0, 7), { k: "Resto", v: rest }]; }
-  const tot = xs.reduce((s, i) => s + i.v, 0); if (!tot) return `<p class="hint">Sin datos en el periodo.</p>`;
-  xs = xs.map((x, i) => ({ ...x, color: x.color || PIE[i % PIE.length], p: x.v / tot }));
-  const id = "ch" + ++seq; SPECS.set(id, { t: "donut", xs, tot, opts });
-  const money = opts.money !== false;
-  const leg = xs.map((it, i) => `<li data-i="${i}"><i style="background:${it.color}"></i><span>${esc(it.k)}</span><b>${nf(it.p * 100, 1)} %</b><small>${money ? fmtMoney(it.v) : nf(it.v, 0)}</small></li>`).join("");
-  return `<div class="donut chart" data-c="${id}"><div class="dsvg">${donutSvg(xs, tot, opts, -1)}</div><ul>${leg}</ul><div class="tip"></div></div>`;
+  return xs.map((x, i) => ({ ...x, color: x.color || PIE[i % PIE.length] }));
+}
+function donutVis(all, key) {
+  const h = all.length > 1 ? ocultos(key) : new Set(); const vis = all.filter((x) => !h.has(x.k)); const tot = vis.reduce((s, i) => s + i.v, 0);
+  return { h, xs: vis.map((x) => ({ ...x, p: tot ? x.v / tot : 0 })), tot };
+}
+function donutInner(all, opts, key) {
+  const { h, xs, tot } = donutVis(all, key), money = opts.money !== false, tog = all.length > 1;
+  const pos = new Map(xs.map((x, i) => [x.k, i]));
+  const leg = all.map((it) => { const off = h.has(it.k), i = pos.get(it.k), p = off ? null : xs[i].p;
+    return `<li${off ? ' class="off"' : ` data-i="${i}"`} data-k="${esc(it.k)}"${tog ? ` role="button" tabindex="0" aria-pressed="${!off}" title="${off ? "Pulse para volver a mostrar" : "Pulse para ocultar"}"` : ""}><i style="background:${it.color}"></i><span>${esc(it.k)}</span><b>${off ? "oculta" : nf(p * 100, 1) + " %"}</b><small>${money ? fmtMoney(it.v) : nf(it.v, 0)}</small></li>`; }).join("");
+  const n = tog ? all.filter((x) => h.has(x.k)).length : 0;
+  return { xs, tot, html: `<div class="dsvg">${donutSvg(xs, tot, opts, -1)}</div><div class="dleg"><ul>${leg}</ul>${n ? `<button type="button" class="lg-all">Mostrar todo (${n} oculta${n > 1 ? "s" : ""})</button>` : ""}</div><div class="tip"></div>` };
+}
+export function donut(items, opts = {}) {
+  const all = prepDonut(items); if (!all.reduce((s, i) => s + i.v, 0)) return `<p class="hint">Sin datos en el periodo.</p>`;
+  const id = "ch" + ++seq, key = `${ruta()}|d|${opts.key ?? opts.center ?? ""}`;
+  const r = donutInner(all, opts, key); SPECS.set(id, { t: "donut", all, opts, key });
+  return `<div class="donut chart" data-c="${id}">${r.html}</div>`;
 }
 const SPECS = new Map();
 // ------------------------------------------------------------------ dibujo de barras + líneas
@@ -47,9 +80,16 @@ export function comboSvg(spec, W) {
   g += `<line class="guide" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#0071FF" stroke-dasharray="3 3" opacity="0"/>`;
   return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`, geo: { L, R, cw, n, x } };
 }
-function drawCombo(el, spec) {
+function drawCombo(el, full, key, force) {
   const body = el.querySelector(".cbody"), tip = el.querySelector(".tip"); const W = Math.max(260, Math.floor(body.clientWidth || 600));
-  if (el._w === W) return; el._w = W;
+  if (el._w === W && !force) return; el._w = W;
+  const nS = (full.bars || []).length + (full.lines || []).length, h = nS > 1 ? ocultos(key) : new Set();
+  const spec = { ...full, bars: (full.bars || []).filter((s) => !h.has(s.name)), lines: (full.lines || []).filter((s) => !h.has(s.name)) };
+  if (!el._lg) { el._lg = 1; const lg = el.querySelector(".legend");
+    lg.addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (!b) return; const set = ocultos(key);
+      if (b.classList.contains("lg-all")) set.clear(); else { const n = b.dataset.s; set.has(n) ? set.delete(n) : set.add(n); }
+      guardarOcultos(key, set); lg.innerHTML = comboLegend(full, key); tip.style.display = "none"; drawCombo(el, full, key, true); }); }
+  if (!spec.bars.length && !spec.lines.length) { body.innerHTML = `<p class="hint cempty">Todas las series están ocultas. Pulse una en la leyenda para volver a mostrarla.</p>`; return; }
   const { svg, geo } = comboSvg(spec, W); body.innerHTML = svg;
   const s = body.querySelector("svg"), guide = s.querySelector(".guide");
   const fmt = spec.fmt || (spec.money === false ? (v) => nf(v, 1) : fmtMoney);
@@ -65,11 +105,12 @@ function drawCombo(el, spec) {
   };
   const hide = () => { tip.style.display = "none"; guide.setAttribute("opacity", 0); s.querySelectorAll(".hl").forEach((b) => b.classList.remove("hl")); };
   s.addEventListener("pointermove", show); s.addEventListener("pointerdown", show); s.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch") hide(); });
-  document.addEventListener("pointerdown", (ev) => { if (!el.contains(ev.target)) hide(); });
+  el._hide = hide; if (!el._doc) { el._doc = 1; document.addEventListener("pointerdown", (ev) => { if (!el.contains(ev.target)) el._hide?.(); }); }
 }
 // ------------------------------------------------------------------ anillo
 function donutSvg(xs, tot, opts, hi) {
   const R = 74, r = 46, cx = 90, cy = 90; let a0 = -Math.PI / 2, g = "";
+  if (!xs.length) return `<svg viewBox="0 0 180 180" width="180" height="180"><circle cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" stroke="#E3E8EC" stroke-width="${R - r}"/><text x="90" y="94" text-anchor="middle" font-size="11" fill="#5B6472">Todo oculto</text></svg>`;
   xs.forEach((it, i) => { const a1 = a0 + it.p * Math.PI * 2; const big = a1 - a0 > Math.PI ? 1 : 0; const off = i === hi ? 5 : 0; const am = (a0 + a1) / 2; const dx = Math.cos(am) * off, dy = Math.sin(am) * off;
     const p = (a, rr) => `${(cx + dx + rr * Math.cos(a)).toFixed(2)},${(cy + dy + rr * Math.sin(a)).toFixed(2)}`;
     g += xs.length === 1 ? `<circle data-i="0" cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" stroke="${it.color}" stroke-width="${R - r}"/>`
@@ -78,8 +119,14 @@ function donutSvg(xs, tot, opts, hi) {
   const l1 = h ? (h.k.length > 18 ? h.k.slice(0, 17) + "…" : h.k) : opts.center || "", l2 = h ? nf(h.p * 100, 1) + " %" : money ? fmtMoney(tot) : nf(tot, 0);
   return `<svg viewBox="0 0 180 180" width="180" height="180">${g}<text x="90" y="85" text-anchor="middle" font-size="10.5" fill="#5B6472">${esc(l1)}</text><text x="90" y="104" text-anchor="middle" font-size="${h ? 17 : 13}" font-weight="700" fill="#00003C">${esc(l2)}</text></svg>`;
 }
-function drawDonut(el, d) {
-  if (el._w) return; el._w = 1;
+function drawDonut(el, d, force) {
+  if (el._w && !force) return; el._w = 1;
+  if (force) el.innerHTML = donutInner(d.all, d.opts, d.key).html;
+  d = { ...d, ...donutVis(d.all, d.key) };
+  if (d.all.length > 1) { const toggle = (k) => { const set = ocultos(d.key); k == null ? set.clear() : set.has(k) ? set.delete(k) : set.add(k); guardarOcultos(d.key, set); drawDonut(el, el._spec, true); };
+    el.querySelectorAll("li[data-k]").forEach((li) => { li.addEventListener("click", () => toggle(li.dataset.k)); li.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(li.dataset.k); } }); });
+    el.querySelector(".lg-all")?.addEventListener("click", () => toggle(null)); }
+  if (!d.xs.length) return;
   const box = el.querySelector(".dsvg"), tip = el.querySelector(".tip"), money = d.opts.money !== false;
   const svg = box.querySelector("svg"), texts = svg.querySelectorAll("text"), def = [texts[0].textContent, texts[1].textContent], defSize = texts[1].getAttribute("font-size");
   let cur = -2;
@@ -88,7 +135,7 @@ function drawDonut(el, d) {
       cur = i;
       svg.querySelectorAll("[data-i]").forEach((p) => { const k = +p.dataset.i, it = d.xs[k]; p.setAttribute("opacity", i >= 0 && k !== i ? 0.4 : 1);
         if (k === i && d.xs.length > 1) { const a = (it._a0 + it._a1) / 2; p.setAttribute("transform", `translate(${(Math.cos(a) * 5).toFixed(2)} ${(Math.sin(a) * 5).toFixed(2)})`); } else p.removeAttribute("transform"); });
-      el.querySelectorAll("li").forEach((li) => li.classList.toggle("hl", +li.dataset.i === i));
+      el.querySelectorAll("li[data-i]").forEach((li) => li.classList.toggle("hl", +li.dataset.i === i));
       const h = d.xs[i]; texts[0].textContent = h ? (h.k.length > 18 ? h.k.slice(0, 17) + "…" : h.k) : def[0]; texts[1].textContent = h ? nf(h.p * 100, 1) + " %" : def[1]; texts[1].setAttribute("font-size", h ? 17 : defSize);
     }
     if (i < 0 || !ev) { tip.style.display = "none"; return; }
@@ -98,17 +145,17 @@ function drawDonut(el, d) {
   let a0 = -Math.PI / 2; d.xs.forEach((it) => { it._a0 = a0; it._a1 = a0 + it.p * Math.PI * 2; a0 = it._a1; });
   const pick = (ev) => { const p = ev.target.closest?.("[data-i]"); set(p ? +p.dataset.i : -1, ev); };
   svg.addEventListener("pointermove", pick); svg.addEventListener("pointerdown", pick); svg.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch") set(-1); });
-  document.addEventListener("pointerdown", (ev) => { if (!el.contains(ev.target)) set(-1); });
-  el.querySelectorAll("li").forEach((li) => { li.addEventListener("pointerenter", (ev) => set(+li.dataset.i, ev)); li.addEventListener("pointermove", (ev) => set(+li.dataset.i, ev)); li.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch") set(-1); }); li.addEventListener("pointerdown", (ev) => set(+li.dataset.i, ev)); });
+  el._hide = () => set(-1); if (!el._doc) { el._doc = 1; document.addEventListener("pointerdown", (ev) => { if (!el.contains(ev.target)) el._hide?.(); }); }
+  el.querySelectorAll("li[data-i]").forEach((li) => { li.addEventListener("pointerenter", (ev) => set(+li.dataset.i, ev)); li.addEventListener("pointermove", (ev) => set(+li.dataset.i, ev)); li.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch") set(-1); }); li.addEventListener("pointerdown", (ev) => set(+li.dataset.i, ev)); });
 }
 // ------------------------------------------------------------------ hidratación automática y redibujo al cambiar el ancho
 function hydrate(root) {
   root.querySelectorAll?.(".chart[data-c]").forEach((el) => {
     if (!el._spec) { el._spec = SPECS.get(el.dataset.c); SPECS.delete(el.dataset.c); if (!el._spec) return; if (el._spec.t === "combo") ro.observe(el); }
-    el._spec.t === "combo" ? drawCombo(el, el._spec.spec) : drawDonut(el, el._spec);
+    el._spec.t === "combo" ? drawCombo(el, el._spec.spec, el._spec.key) : drawDonut(el, el._spec);
   });
 }
-const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver((es) => es.forEach((e) => e.target._spec && drawCombo(e.target, e.target._spec.spec))) : { observe() {} };
+const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver((es) => es.forEach((e) => e.target._spec && drawCombo(e.target, e.target._spec.spec, e.target._spec.key))) : { observe() {} };
 if (typeof MutationObserver !== "undefined") { let q = false; new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; hydrate(document); }); }).observe(document.documentElement, { childList: true, subtree: true }); }
 // ------------------------------------------------------------------ versiones estáticas para el informe PDF
 export function staticCombo(spec, W = 680) {

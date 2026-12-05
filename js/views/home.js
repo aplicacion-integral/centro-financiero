@@ -48,7 +48,7 @@ export function renderHome(view) {
   <div class="grid three">
     ${card("Gastos por categoría", donut(Ys.gasCat.map((x) => ({ k: x.k, v: x.v })), { center: "Gastos" }))}
     ${card("Ingresos por categoría", donut(Ys.ingCat.map((x) => ({ k: x.k, v: x.v })), { center: "Ingresos" }))}
-    ${card("Regla 50/30/20 (sobre ingresos)", donut([{ k: "Necesidades (objetivo 50 %)", v: Ys.nec, color: "#00003C" }, { k: "Deseos (objetivo 30 %)", v: Ys.des, color: "#0071FF" }, { k: "Ahorro (objetivo 20 %)", v: Math.max(0, Ys.aho), color: "#1BEB83" }, { k: "Gasto sin clasificar", v: Ys.sinBloque, color: "#C9D1DA" }], { center: "Ingresos" }))}
+    ${card("Regla 50/30/20 (sobre ingresos)", donut([{ k: "Necesidades (objetivo 50 %)", v: Ys.nec, color: "#00003C" }, { k: "Deseos (objetivo 30 %)", v: Ys.des, color: "#0071FF" }, { k: "Ahorro (objetivo 20 %)", v: Math.max(0, Ys.aho), color: "#1BEB83" }, { k: "Gasto sin clasificar", v: Ys.sinBloque, color: "#C9D1DA" }], { center: "Ingresos", key: "50-30-20" }))}
   </div>
   <div class="grid two">
     ${card("Saldos por cuenta", `<div id="h-cu"></div>`)}

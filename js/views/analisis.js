@@ -25,8 +25,8 @@ function general(view, head) {
     <label class="sel">Quesito <select id="a-mes">${opt([[-1, "Año completo"], ...MESES.map((m, i) => [i, m])], A.mes)}</select></label></div>
     ${signed ? `<div class="banner">Con «${esc(A.trans)}» los importes llevan signo según su efecto en la cuenta (entradas + / salidas −). Incluye las operaciones no procesables (traspasos y ajustes).</div>` : ""}
     <div class="grid kpis k4">${kpi(`Total ${A.trans.toLowerCase()} ${A.y}`, fm(R.tot))}${kpi("Operaciones", R.xs.length)}${kpi("Media mensual", fm(R.tot / R.mesesT), `${R.mesesT} meses`)}${kpi(`Elementos de «${dimT}»`, R.list.length)}</div>
-    <div class="grid two">${card(`Reparto por ${dimT.toLowerCase()} · ${A.mes < 0 ? A.y : MESES[A.mes] + " " + A.y}`, donut(donutItems, { center: A.trans }))}
-    ${card("Evolución mensual", combo({ labels: MES3, bars: R.list.slice(0, 5).map((r, i) => ({ name: r.k, color: PIE[i], values: r.m })) , lines: [{ name: "Total", color: "#B42318", values: R.col }] }))}</div>
+    <div class="grid two">${card(`Reparto por ${dimT.toLowerCase()} · ${A.mes < 0 ? A.y : MESES[A.mes] + " " + A.y}`, donut(donutItems, { center: A.trans, key: "reparto-" + A.trans }))}
+    ${card("Evolución mensual", combo({ key: "evolucion", labels: MES3, bars: R.list.slice(0, 5).map((r, i) => ({ name: r.k, color: PIE[i], values: r.m })) , lines: [{ name: "Total", color: "#B42318", values: R.col }] }))}</div>
     ${card(`Detalle por ${dimT.toLowerCase()} y mes`, `<div id="a-t"></div><p class="hint">Pulse una fila para ver sus movimientos.</p>`)}`;
   mountTable($("#a-t"), { rows: R.list, search: true, sort: { k: "total", d: -1 }, onRow: (r) => detalle(r, R),
     cols: [{ k: "k", t: dimT, f: (v) => `<b>${esc(v)}</b>` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", s: (r) => r.m[i], f: (v, r) => (r.m[i] ? fm(r.m[i]).replace(" €", "") : "·") })),
@@ -56,7 +56,7 @@ function bancos(view, head) {
     <div class="grid kpis k4">${kpi("Saldo a 01/01", eur(tot("ini")))}${kpi("Entradas del año", eur(tot("ent")), "Incluye traspasos", OK)}${kpi("Salidas del año", eur(tot("sal")), "Incluye traspasos", RED, "#B42318")}${kpi("Saldo actual / al cierre", eur(tot("fin")), seur(tot("fin") - tot("ini")), "", "#00003C")}</div>
     ${card("Resumen por cuenta (movimientos brutos, con traspasos)", `<div id="b-r"></div>`)}
     ${card("Saldo a fin de cada mes", `<div id="b-m"></div>`)}
-    ${card("Evolución de los saldos", combo({ labels: MES3, lines: act.slice(0, 7).map((r, i) => ({ name: r.nombre, color: PIE[i], values: r.months.map((m) => m?.saldo ?? null) })) }))}
+    ${card("Evolución de los saldos", combo({ key: "saldos", labels: MES3, lines: act.slice(0, 7).map((r, i) => ({ name: r.nombre, color: PIE[i], values: r.months.map((m) => m?.saldo ?? null) })) }))}
     ${card("Detalle de una cuenta", `<div class="filters"><select id="b-c">${opt(rows.map((r) => r.nombre), BK.cuenta)}</select></div>
       ${det ? `<div class="grid kpis k4">${kpi("Saldo 01/01", eur(det.ini))}${kpi("Entradas", eur(det.ent), "", OK)}${kpi("Salidas", eur(det.sal), "", RED, "#B42318")}${kpi("Saldo", eur(det.fin))}</div>
       ${combo({ labels: MES3, bars: [{ name: "Entradas", color: "#1BEB83", values: det.months.map((m) => m?.ent ?? null) }, { name: "Salidas", color: "#00003C", values: det.months.map((m) => (m ? -m.sal : null)) }], lines: [{ name: "Saldo", color: "#0071FF", values: det.months.map((m) => m?.saldo ?? null) }] })}<div id="b-h"></div>` : ""}`)}`;
