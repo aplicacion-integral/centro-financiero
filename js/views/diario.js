@@ -5,7 +5,7 @@ import { journalEvents, journalReport } from "../report.js";
 
 const D = { tipo: "todo", desde: "", hasta: "", dev: "" };
 const TIPOS = [["todo", "Todo"], ["accesos", "Accesos"], ["sync", "Sincronización OneDrive"], ["excel", "Sincronización Excel"], ["actividad", "Actividad"], ["errores", "Solo errores"]];
-const KIND = { sesion: "accesos", login: "sync", sync: "sync", "sync-error": "sync", excel: "excel", "excel-error": "excel", actividad: "actividad", importacion: "actividad" };
+const KIND = { sesion: "accesos", login: "sync", sync: "sync", compactacion: "sync", "sync-error": "sync", excel: "excel", "excel-error": "excel", actividad: "actividad", importacion: "actividad" };
 const dur = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : s >= 60 ? `${Math.round(s / 60)} min` : `${s || 0} s`);
 const hora = (t) => new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 function detalle(e) {
@@ -13,6 +13,7 @@ function detalle(e) {
     case "sesion": return `Sesión en ${esc(e.disp)} · de ${hora(e.inicio)} a ${hora(e.fin)} · <b>${dur(e.activo)}</b> activa`;
     case "login": return `Inicio de sesión de Microsoft: <b>${esc(e.cuenta || "")}</b>`;
     case "sync": return `Sincronización correcta: ${e.sent || 0} enviados, ${e.got || 0} recibidos`;
+    case "compactacion": return `Archivo compactado: ${e.paquetes || 0} paquetes actualizados, ${e.retirados || 0} archivos sueltos retirados de OneDrive`;
     case "sync-error": return `<span style="color:${RED}">${esc(e.error)}</span>`;
     case "excel": return `Importado <b>${esc(e.archivo)}</b>: ${esc(e.resumen || "")}`;
     case "excel-error": return `<span style="color:${RED}">${esc(e.archivo ? e.archivo + ": " : "")}${esc(e.error)}</span>`;
@@ -20,7 +21,7 @@ function detalle(e) {
     default: return `${esc(e.desc || "")}${e.cambios?.length ? `<small>${e.cambios.map((c) => `${esc(c.campo)}: ${esc(c.antes)} → ${esc(c.despues)}`).join(" · ")}</small>` : ""}`;
   }
 }
-const label = { sesion: ["Acceso", "s"], login: ["Inicio de sesión", "s"], sync: ["OneDrive", "i"], "sync-error": ["Error OneDrive", "g"], excel: ["Excel", "i"], "excel-error": ["Error Excel", "g"], actividad: ["Actividad", "n"], importacion: ["Importación", "n"] };
+const label = { sesion: ["Acceso", "s"], login: ["Inicio de sesión", "s"], sync: ["OneDrive", "i"], "sync-error": ["Error OneDrive", "g"], compactacion: ["Archivo", "i"], excel: ["Excel", "i"], "excel-error": ["Error Excel", "g"], actividad: ["Actividad", "n"], importacion: ["Importación", "n"] };
 export function renderDiario(view) {
   const all = journalEvents();
   let ev = all;

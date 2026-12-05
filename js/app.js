@@ -4,6 +4,7 @@ import { store } from "./store.js";
 import { auth } from "./auth.js";
 import { readTables } from "./xlsx.js";
 import { syncNow, onSync } from "./sync.js";
+import { cerrados, fechaDe } from "./archivo.js";
 import { graph } from "./graph.js";
 import { S, ctx } from "./ctx.js";
 import { buildCatalog, recordsFromExcel, defaultRecords, cascadeRename, IMPORT_TABLES } from "./db.js";
@@ -20,7 +21,7 @@ import { renderDatos } from "./views/basedatos.js";
 import { renderAjustes } from "./views/ajustes.js";
 import { renderDiario } from "./views/diario.js";
 import { initLog, logEvent } from "./log.js";
-import { eur } from "./util.js";
+import { eur, round2, stamp } from "./util.js";
 
 const view = () => $("#view");
 // ------------------------------------------------------------------ datos
@@ -28,7 +29,7 @@ async function reload() {
   S.recs = await store.all(); S.pending = new Set((await store.outbox()).map((o) => o.id)); S.demo = !!(await store.getMeta("demo"));
   S.cat = buildCatalog(S.recs); S.E = engine(S.recs, S.cat); S.kpiCache.clear();
 }
-const NOMBRE = { registro: "Movimiento", operacion: "Operación de inversión", valoracion: "Valoración", cuenta: "Cuenta", concepto: "Concepto", clasif: "Clasificación", suscripcion: "Suscripción", activo: "Activo", ajuste: "Ajustes" };
+const NOMBRE = { registro: "Movimiento", operacion: "Operación de inversión", valoracion: "Valoración", cuenta: "Cuenta", concepto: "Concepto", clasif: "Clasificación", suscripcion: "Suscripción", activo: "Activo", ajuste: "Ajustes", cierre: "Cierre de ejercicio" };
 const CAMPOS = { titulo: "título", fecha: "fecha", hora: "hora", cuenta: "cuenta", concepto: "concepto", importe: "importe", notas: "notas", activo: "activo", operacion: "operación", comisiones: "comisiones", valor: "valor", nombre: "nombre",
   estado: "estado", capital: "capital inicial", tipoCuenta: "tipo", entidad: "entidad", transaccion: "transacción", categoria: "categoría", naturaleza: "naturaleza", tipoOp: "tipo de operación", grupo: "grupo contable", periodicidad: "periodicidad",
   bloque: "bloque 50/30/20", presupuesto: "presupuesto", cuantia: "cuantía", pago: "tipo de pago", alta: "alta", baja: "baja", ajuste: "ajuste %", objetivo: "objetivo €", margen: "margen", descripcion: "descripción", justificacion: "justificación" };
@@ -37,6 +38,7 @@ function describe(r) {
   if (r.tipo === "operacion") return `${r.operacion} de ${r.activo} · ${eur(r.importe)} (comisión ${eur(r.comisiones || 0)}) · ${r.fecha} ${r.hora || ""}`;
   if (r.tipo === "valoracion") return `${r.cuenta} · ${r.activo || "total de la cuenta"} · ${eur(r.valor)} · ${r.fecha} ${r.hora || ""}`;
   if (r.tipo === "ajuste") return `Ajustes de ${r.clave}`;
+  if (r.tipo === "cierre") return `Cierre del ejercicio ${r.anio}: ${r.registros || 0} registros archivados · patrimonio a 31/12 ${eur(r.patrimonio || 0)}`;
   return `${NOMBRE[r.tipo] || r.tipo}: ${r.nombre || ""}`;
 }
 const fmtV = (v) => (v == null || v === "" ? "—" : typeof v === "number" ? String(v).replace(".", ",") : Array.isArray(v) ? `${v.length} elementos` : String(v));
@@ -56,7 +58,22 @@ async function save(recs, { log = true } = {}) {
   recs = [].concat(recs).map((r) => ({ ...r, mod: now, dev, creado: r.creado || now }));
   if (log) activity(recs);
   await store.putMany(recs); if (!S.demo) await store.queue(recs.map((r) => r.id));
+  const cerr = cerrados(S.recs), ys = [...new Set(recs.map((r) => r.tipo !== "cierre" && fechaDe(r)).filter(Boolean).map((f) => Number(f.slice(0, 4))).filter((y) => cerr.has(y)))];
+  if (ys.length) toast(`El ejercicio ${ys.join(", ")} está cerrado: el cambio se guarda y se incorporará a su archivo en la próxima compactación.`);
   await reload(); render(); scheduleSync();
+}
+// Cierre de ejercicio: anota los saldos a 31/12 y funde los seis paquetes bimestrales del año en uno solo
+async function cerrarEjercicio(y) {
+  const fin = `${y}-12-31`, E = S.E;
+  const n = S.recs.filter((r) => !r.anulado && ["registro", "operacion", "valoracion"].includes(r.tipo) && (r.fecha || "").startsWith(y + "-")).length;
+  const saldos = S.cat.cuentas.map((c) => ({ cuenta: c.nombre, tipo: c.tipoCuenta || "", saldo: round2(E.balanceDay(c.nombre, fin)),
+    ...(c.tipoCuenta === "Corretaje" ? { aportado: round2(E.aportAt(c.nombre, stamp(fin, "23:59"))) } : {}) }));
+  const pat = round2(E.patrimonioDay(fin));
+  if (!confirm(`Cerrar el ejercicio ${y}\n\n· ${n} movimientos, operaciones y valoraciones pasarán a un único archivo anual en OneDrive.\n· Se anotarán los saldos a 31/12/${y} (patrimonio ${eur(pat)}).\n· No se borra ningún dato: ${y} seguirá visible y comparable con todo su detalle.\n\n¿Continuar?`)) return;
+  await save([{ id: `cierre-${y}`, tipo: "cierre", anio: y, fecha: fin, saldos, patrimonio: pat, registros: n, anulado: false }]);
+  toast(`Cerrando el ejercicio ${y}…`);
+  const r = await syncNow({ compactar: true }); await reload(); render();
+  toast(r.ok && !r.compactacion?.error ? `Ejercicio ${y} cerrado y archivado.` : `El cierre queda anotado; el archivo se completará en la próxima sincronización. ${r.error || r.compactacion?.error || ""}`);
 }
 async function saveItem(tipo, rec) {
   const old = S.recs.find((r) => r.id === rec.id); const kind = tipo === "clasif" ? rec.lista : tipo;
@@ -69,13 +86,15 @@ let syncT; function scheduleSync(ms = 800) { clearTimeout(syncT); syncT = setTim
 async function afterSync(r) { if (r && (r.got || r.sent)) { await reload(); render(); } else paintSync(); }
 let liveT; onSync((st) => { S.sync = st; paintSync();
   if (S.cat?.vacio && st.state !== "syncing" && !location.hash.startsWith("#/ajustes")) render();
-  if (location.hash.startsWith("#/ajustes/sincronizacion")) { clearTimeout(liveT); liveT = setTimeout(() => render(), st.state === "syncing" ? 400 : 0); }
+  if (location.hash.startsWith("#/ajustes/sincronizacion")) { if (st.state !== "syncing") { clearTimeout(liveT); liveT = null; render(); } else if (!liveT) liveT = setTimeout(() => { liveT = null; render(); }, 700); }
   if (st.state === "ok" && (st.sent || st.got)) logEvent("sync", { sent: st.sent, got: st.got });
+  if (st.state === "ok" && st.compactacion?.hecho) logEvent("compactacion", { paquetes: st.compactacion.paquetes, retirados: st.compactacion.retirados });
+  if (st.state === "ok" && st.compactacion?.error) logEvent("sync-error", { error: "Compactación del archivo: " + st.compactacion.error });
   if (st.state === "error" || st.state === "signedout") { if (lastErr !== st.error) logEvent("sync-error", { error: st.state === "signedout" ? "La sesión de Microsoft ha caducado: hay que volver a entrar" : st.error }); lastErr = st.error; } else if (st.state === "ok") lastErr = null; });
 let lastErr = null;
 async function persistLog(rec) { rec = { ...rec, mod: new Date().toISOString() }; await store.put(rec); if (!S.demo) { await store.queue(rec.id); S.pending.add(rec.id); }
   const i = S.recs.findIndex((r) => r.id === rec.id); if (i >= 0) S.recs[i] = rec; else S.recs.push(rec); paintSync(); }
-Object.assign(ctx, { logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
+Object.assign(ctx, { cerrarEjercicio, logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
 
 async function logout() {
   const pend = [...S.pending].filter((id) => !id.startsWith("log-")).length;

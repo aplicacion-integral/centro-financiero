@@ -1,8 +1,19 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.2.0", f: "05/12/2026", t: "Archivo compacto en OneDrive y cierre de ejercicio", items: [
+    "Compactación automática: cada bimestre (enero–febrero, marzo–abril…) se empaqueta en un único archivo de la carpeta «archivo» 15 días después de terminar, y se retiran sus archivos sueltos de «datos». Las bases de datos (cuentas, conceptos, clasificaciones, suscripciones y activos) se empaquetan en «catalogo.json».",
+    "Seguridad de la compactación: el paquete se sube con todo lo que hay para ese periodo, se vuelve a descargar y se comprueba (número de registros y huella), se verifica que no falta nada del paquete anterior y solo entonces se retiran los sueltos, cada uno solo si no ha cambiado desde entonces. Un aviso en OneDrive impide que dos dispositivos compacten a la vez.",
+    "Los cambios en periodos ya empaquetados se guardan como archivos sueltos, prevalecen sobre lo archivado y se incorporan al paquete en la siguiente compactación.",
+    "Cierre de ejercicio: a partir del 15 de enero, Inicio y Ajustes › Sincronización ofrecen cerrar el año anterior; se anotan los saldos de cada cuenta, lo aportado al bróker y el patrimonio a 31/12 y los paquetes bimestrales se funden en uno anual. No se borra ningún dato: el año sigue visible y comparable.",
+    "Nueva tarjeta «Archivo en OneDrive» en Ajustes › Sincronización: paquetes, archivos sueltos, estado de cada periodo y fecha prevista de empaquetado, botón «Compactar ahora».",
+    "Un dispositivo nuevo descarga unos pocos paquetes en lugar de cientos de archivos.",
+    "Las compactaciones quedan registradas en el Diario y en su informe PDF."] },
   { v: "2.1.1", f: "05/12/2026", t: "Sincronización que no se queda colgada", items: [
     "Cada petición a OneDrive y al inicio de sesión de Microsoft tiene un tiempo máximo (30 s, con un reintento); si no responde, la sincronización termina con un error que indica la operación, en lugar de quedarse «Sincronizando…» indefinidamente.",
     "Ajustes › Sincronización muestra en directo el paso en curso (localizar la carpeta, subir n de m, consultar cambios, descargar) y conserva el último error con el paso en que se produjo.",
+    "Descarga mucho más rápida en un dispositivo nuevo: los archivos se bajan de ocho en ocho por su enlace directo de OneDrive (antes, uno a uno a través de Graph) y las subidas van de cuatro en cuatro.",
+    "El avance se guarda cada 50 archivos: si la sincronización se interrumpe (cerrar la pestaña, perder la conexión), continúa donde se quedó en lugar de empezar de cero.",
+    "La sincronización solo se da por colgada si pasa 2 minutos sin ningún avance, no por durar mucho.",
     "Nuevo botón «Restablecer conexión», que vuelve a localizar la carpeta de OneDrive y la recorre entera sin tocar los datos.",
     "El nombre de la cuenta de Microsoft se completa consultando el perfil cuando el inicio de sesión no lo facilita.",
     "Nuevo pie de página azul en todas las pantallas con el usuario conectado y el estado de su sesión y de la sincronización, la fecha y la hora en tiempo real y la versión de la aplicación.",

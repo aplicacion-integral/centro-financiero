@@ -27,12 +27,12 @@ export const graph = {
   me: () => call("/me?$select=displayName,userPrincipalName"),
   appRoot: () => call("/me/drive/special/approot"),
   // Graph ya no admite crear carpetas con POST en special/approot/children: la carpeta se crea subiendo un archivo dentro.
-  async ensureFolder(name, rootId) {
+  async ensureFolder(name, rootId, texto) {
     try { return await call(`/me/drive/special/approot:/${enc(name)}`); }
     catch (e) { if (e.status !== 404) throw e; }
     try {
       await call(`/me/drive/special/approot:/${enc(name)}/LEEME.txt:/content`, { method: "PUT", headers: { "Content-Type": "text/plain" },
-        body: "Carpeta de datos de Centro Financiero: un archivo .json por anotación. No borre ni edite estos archivos a mano." });
+        body: texto || "Carpeta de datos de Centro Financiero: un archivo .json por anotación. No borre ni edite estos archivos a mano." });
       return await call(`/me/drive/special/approot:/${enc(name)}`);
     } catch (e) {
       if (!rootId) throw e;
@@ -41,12 +41,22 @@ export const graph = {
     }
   },
   async listAll(itemId) {
-    let url = `/me/drive/items/${itemId}/children?$top=200&$select=id,name,file,folder,eTag,cTag,lastModifiedDateTime,size,parentReference`, out = [];
+    let url = `/me/drive/items/${itemId}/children?$top=200`, out = [];   // sin $select: así incluye el enlace directo de descarga
     while (url) { const p = await call(url); out.push(...(p.value || [])); url = p["@odata.nextLink"] || null; }
     return out;
   },
-  putJson: (relPath, obj) => call(`/me/drive/special/approot:/${enc(relPath)}:/content`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj, null, 1) }),
+  putJson: (relPath, obj, { fail = false } = {}) => call(`/me/drive/special/approot:/${enc(relPath)}:/content${fail ? "?@microsoft.graph.conflictBehavior=fail" : ""}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj, null, 1) }),
   getJson: (itemId) => call(`/me/drive/items/${itemId}/content`),
+  getPath: (relPath) => call(`/me/drive/special/approot:/${enc(relPath)}:/content`),
+  // Borra un archivo solo si no ha cambiado desde que se leyó (If-Match): devuelve false si otro dispositivo lo modificó
+  async delItem(itemId, eTag) {
+    try { await call(`/me/drive/items/${itemId}`, { method: "DELETE", headers: eTag ? { "If-Match": eTag } : {} }); return true; }
+    catch (e) { if (e.status === 404) return true; if (e.status === 412) return false; throw e; }
+  },
+  async delPath(relPath) {
+    try { await call(`/me/drive/special/approot:/${enc(relPath)}`, { method: "DELETE" }); return true; }
+    catch (e) { if (e.status === 404) return true; throw e; }
+  },
   getBytes: (itemId) => call(`/me/drive/items/${itemId}/content`, {}, "buf"),
   children: (itemId) => call(`/me/drive/items/${itemId}/children?$top=200&$select=id,name,file,folder,eTag,cTag,lastModifiedDateTime,size`),
   delta: (link) => call(link || "/me/drive/special/approot/delta"),

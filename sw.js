@@ -1,7 +1,7 @@
 // Service worker: la aplicación abre y funciona sin conexión. Los datos van en IndexedDB, no aquí.
-const CACHE = "cf-2.1.1";
+const CACHE = "cf-2.2.0";
 const SHELL = ["./", "index.html", "styles.css", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
-  "js/app.js", "js/auth.js", "js/charts.js", "js/config.js", "js/ctx.js", "js/db.js", "js/engine.js", "js/graph.js", "js/kpis.js", "js/log.js", "js/report.js", "js/store.js", "js/sync.js", "js/ui.js", "js/util.js", "js/versions.js", "js/xlsx.js",
+  "js/app.js", "js/auth.js", "js/charts.js", "js/config.js", "js/ctx.js", "js/db.js", "js/engine.js", "js/graph.js", "js/kpis.js", "js/log.js", "js/report.js", "js/store.js", "js/sync.js", "js/archivo.js", "js/ui.js", "js/util.js", "js/versions.js", "js/xlsx.js",
   "js/views/ajustes.js", "js/views/analisis.js", "js/views/anotar.js", "js/views/basedatos.js", "js/views/diario.js", "js/views/home.js", "js/views/indicadores.js", "js/views/inversion.js", "js/views/movimientos.js", "js/views/presupuesto.js"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

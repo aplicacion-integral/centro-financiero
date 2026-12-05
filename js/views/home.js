@@ -1,5 +1,6 @@
 import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
-import { S } from "../ctx.js";
+import { S, ctx } from "../ctx.js";
+import { cerrables } from "../archivo.js";
 import { card, kpi, sgn, OK, RED, mountTable, yearOpts, MES3, bar } from "../ui.js";
 import { combo, donut } from "../charts.js";
 import { computeKpis } from "../kpis.js";
@@ -14,6 +15,7 @@ export function renderHome(view) {
   const years = [...new Set(E.L.map((x) => x.y))];
   const mt = Ys.months.filter((m) => !m.fut), maxAho = Math.max(1, ...mt.map((m) => Math.abs(m.aho)));
   view.innerHTML = `
+  ${!S.demo ? cerrables(S.recs).map((y) => `<div class="banner">El ejercicio ${y} está listo para cerrarse: sus paquetes bimestrales se fundirán en un único archivo anual y se anotarán los saldos a 31/12/${y}. No se borra ningún dato. <button class="pri" data-cierre="${y}" style="margin-left:8px">Cerrar el ejercicio ${y}</button></div>`).join("") : ""}
   ${S.demo ? `<div class="banner">Modo demostración: los datos son ficticios y no se guardan en OneDrive.</div>` : ""}
   ${E.L.some((x) => x.control === "Concepto no registrado") ? `<div class="banner warn">Hay movimientos con un concepto que no existe en la base de datos y no suman en ningún saldo. Revíselos en Movimientos.</div>` : ""}
   <div class="pagehead"><h1>Resumen general</h1><div class="btns" style="margin:0"><label class="sel">Año <select id="h-y">${yearOpts(years, Y)}</select></label><button class="pri" id="h-pdf">Informe PDF</button></div></div>
@@ -53,6 +55,7 @@ export function renderHome(view) {
     ${card(`Top 8 conceptos de gasto · ${Y}`, `<div id="h-top"></div>`)}
   </div>`;
   $("#h-y").onchange = (e) => { Y = +e.target.value; renderHome(view); };
+  view.querySelectorAll("[data-cierre]").forEach((b) => (b.onclick = () => ctx.cerrarEjercicio(Number(b.dataset.cierre))));
   $("#h-pdf").onclick = () => modal("Informe económico en PDF", `<form id="ef" class="grid2"><label class="f"><span>Año</span><select name="y">${yearOpts(years, Y)}</select></label>
     <div class="full"><label class="chk"><input type="checkbox" name="reg" checked> Incluir el registro contable completo (todos los movimientos, por mes y por día)</label></div></form>
     <p class="hint">Incluye resumen general, evolución mensual comentada, reparto por categorías y regla 50/30/20, análisis por categoría, bancos, patrimonio, inversión e indicadores. Se abrirá una ventana: elija «Guardar como PDF».</p>

@@ -8,6 +8,7 @@ import { card, field, opt, toast, subtabs } from "../ui.js";
 import { APP_VERSIONS, EXCEL_VERSIONS } from "../versions.js";
 import { effects } from "../db.js";
 import { journalEvents } from "../report.js";
+import { claveDe, cerrados, elegible, etiqueta, fechaPaquete, cerrables } from "../archivo.js";
 import { currentDevice, setDeviceName } from "../log.js";
 import { mountTable, kpi, chip } from "../ui.js";
 import { fdate } from "../util.js";
@@ -34,7 +35,7 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-real", async () => { if (!confirm("Se borrarán los datos de ejemplo de este dispositivo. ¿Continuar?")) return; await store.clearAll(); auth.login(); });
   on("#s-sync", async () => { await syncNow(); await ctx.reload(); renderAjustes(view); });
   on("#s-out", () => ctx.logout());
-  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "ctags", "files", "mode", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
+  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
   $("#s-dev").onchange = async (e) => { await store.setMeta("device", e.target.value.trim()); setDeviceName(e.target.value.trim()); toast("Guardado"); };
@@ -62,12 +63,39 @@ async function sincro(view, head) {
        <li><div><b>Último error</b><small>${lastErr ? `${new Date(lastErr.t).toLocaleString("es-ES")} · ${esc(lastErr.error)} · ${esc(lastErr.devName)}` : "Ninguno"}</small></div></li></ul>
      <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button><button id="s-reset">Restablecer conexión</button><a class="btn ghost" href="#/diario">Ver el diario</a></div>
      <p class="hint">«Restablecer conexión» vuelve a localizar la carpeta en OneDrive y la recorre entera, sin tocar sus datos. Úselo si la sincronización falla de forma repetida.</p>`)}
+  ${S.demo ? "" : await archivoCard()}
   ${card("Libro de Excel de base", base ? `<div class="grid kpis k4">${kpi("Archivo", esc(base.archivo), base.tam ? (base.tam / 1024).toFixed(0) + " KB" : "")}${kpi("Modificado", base.modificado ? new Date(base.modificado).toLocaleString("es-ES") : "—", "Fecha del archivo")}${kpi("Importado", new Date(base.t).toLocaleString("es-ES"), esc(base.devName || ""))}${kpi("Estado", "Importado", "Sin conexión automática")}</div>
      <p>${esc(base.resumen || "")}</p><p class="hint">El libro no se sincroniza solo: la aplicación es ahora la base de datos principal. Si añade datos en el Excel, vuelva a importarlo en Ajustes › General; solo entrará lo nuevo.</p><h3>Historial de importaciones</h3><div id="s-ex"></div>`
     : `<p>Aún no se ha importado ningún libro de Excel.</p><p class="hint">Puede importarlo en Ajustes › General.</p>`)}
   ${card("Dispositivos que usan la aplicación", devs.length ? `<ul class="rows">${devs.map((e) => `<li><div><b>${esc(e.devName || "Sin nombre")}</b><small>${esc(e.disp)}</small></div><span class="amt"><small>Último uso ${new Date(e.fin).toLocaleString("es-ES")}</small></span></li>`).join("")}</ul>` : `<p class="hint">Sin datos todavía.</p>`)}`;
   const on = (id, fn) => $(id)?.addEventListener("click", fn);
-  on("#s-sync", async () => { await syncNow(); await ctx.reload(); }); on("#s-out", () => ctx.logout());
-  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "ctags", "files", "mode", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
+  on("#s-sync", async () => { await syncNow(); await ctx.reload(); });
+  on("#s-comp", async () => { await syncNow({ compactar: true }); await ctx.reload(); });
+  document.querySelectorAll("[data-cierre]").forEach((b) => b.addEventListener("click", () => ctx.cerrarEjercicio(Number(b.dataset.cierre)))); on("#s-out", () => ctx.logout());
+  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
   if ($("#s-ex")) mountTable($("#s-ex"), { rows: ex, cols: [{ k: "t", t: "Fecha", f: (v) => new Date(v).toLocaleString("es-ES") }, { k: "archivo", t: "Archivo" }, { k: "k", t: "Resultado", f: (v, e) => (v === "excel" ? chip("Correcto", "i") + " " + esc(e.resumen || "") : chip("Error", "g") + " " + esc(e.error)) }, { k: "devName", t: "Dispositivo" }] });
+}
+
+// Archivo en OneDrive: qué está empaquetado, qué sigue suelto y cuándo se empaquetará
+async function archivoCard() {
+  const tags = (await store.getMeta("ctags")) || {}, ptags = (await store.getMeta("ptags")) || {}, lc = await store.getMeta("lastCompact");
+  const cerr = cerrados(S.recs), byId = new Map(S.recs.map((r) => [r.id, r])), G = new Map();
+  const g = (k) => G.get(k) || G.set(k, { k, n: 0, sueltos: 0, listos: 0 }).get(k);
+  for (const r of S.recs) { const k = claveDe(r, cerr); if (k) g(k).n++; }
+  for (const id of Object.keys(tags)) { const r = byId.get(id); const k = r && claveDe(r, cerr); if (k) { g(k).sueltos++; if (elegible(k, r)) g(k).listos++; } }
+  const orden = (k) => (k === "catalogo" ? "0" : k.startsWith("a-") ? "1" + k.slice(2) + "9" : "1" + k.slice(2, 6) + k.slice(7));
+  const rows = [...G.values()].sort((a, b) => (orden(b.k) < orden(a.k) ? -1 : 1));
+  const estado = (x) => {
+    const pk = !!ptags[x.k];
+    if (!x.sueltos) return pk ? chip("Empaquetado", "i") : chip("Sin archivos", "n");
+    if (x.listos) return chip(`${pk ? "Empaquetado; " : ""}${x.listos} sueltos se empaquetarán en la próxima compactación`, "n");
+    const f = fechaPaquete(x.k);
+    return f ? chip(`${pk ? "Empaquetado; " : ""}Se empaquetará a partir del ${f.toLocaleDateString("es-ES")}`, "n") : chip(`${pk ? "Empaquetado; " : ""}${x.sueltos} cambios recientes, se empaquetarán a partir de mañana`, "n");
+  };
+  const sueltos = Object.keys(tags).length, paquetes = Object.keys(ptags).length;
+  const cy = cerrables(S.recs);
+  return card("Archivo en OneDrive", `<div class="grid kpis k4">${kpi("Paquetes", paquetes, "En la carpeta «archivo»")}${kpi("Archivos sueltos", sueltos, "En la carpeta «datos»")}${kpi("Última compactación", lc?.at ? new Date(lc.at).toLocaleString("es-ES") : "Nunca", lc?.at ? `${lc.paquetes || 0} paquetes, ${lc.retirados || 0} sueltos retirados` : "")}${kpi("Ejercicios cerrados", cerr.size ? [...cerr].sort().join(", ") : "Ninguno", cy.length ? `Listo para cerrar: ${cy.join(", ")}` : "")}</div>
+    <p class="hint">Cada bimestre se empaqueta en un solo archivo 15 días después de terminar (enero–febrero, el 15 de marzo; noviembre–diciembre, el 15 de enero). Antes de retirar los archivos sueltos se comprueba que el paquete se ha guardado bien y está completo; si algo no cuadra, no se borra nada. La compactación se hace sola tras sincronizar, como mucho una vez al día.</p>
+    <div class="tbl"><table><thead><tr><th>Periodo</th><th class="num">Registros</th><th class="num">Sueltos</th><th>Estado</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${esc(etiqueta(x.k))}</td><td class="num">${x.n}</td><td class="num">${x.sueltos}</td><td>${estado(x)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="btns"><button id="s-comp">Compactar ahora</button>${cy.map((y) => `<button class="pri" data-cierre="${y}">Cerrar el ejercicio ${y}</button>`).join("")}</div>`);
 }
