@@ -1,4 +1,4 @@
-import { $, esc, fdate, today } from "../util.js";
+import { $, esc, fdate, today, fechaCompleta } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { card, kpi, mountTable, opt, chip, modal, closeModal, toast, OK, RED } from "../ui.js";
 import { journalEvents, journalReport } from "../report.js";
@@ -42,7 +42,7 @@ export function renderDiario(view) {
     group: { key: (e) => e.t.slice(0, 10), label: (k, g) => `${fdate(k)} <small class="gsub">${g.length} registro${g.length === 1 ? "" : "s"}</small>`, order: (a, b) => b.localeCompare(a) },
     cols: [{ k: "t", t: "Hora", f: (v) => hora(v) }, { k: "k", t: "Tipo", f: (v) => chip(...(label[v] || [v, "n"])) }, { k: "accion", t: "Acción", f: (v, e) => esc(v || (e.k === "sesion" ? "Uso" : "")) }, { k: "desc", t: "Detalle", s: (e) => e.desc || e.error || e.archivo || "", f: (v, e) => `<span class="wrap">${detalle(e)}</span>` },
       { k: "devName", t: "Dispositivo", f: (v, e) => `${esc(v || "")}<small>${esc((e.devKind || "").split(" · ").slice(0, 2).join(" · "))}</small>` }] });
-  const ch = (id, k) => ($(id).onchange = (e) => { D[k] = e.target.value; renderDiario(view); }); ch("#d-t", "tipo"); ch("#d-d", "desde"); ch("#d-h", "hasta"); ch("#d-v", "dev");
+  const ch = (id, k) => ($(id).onchange = (e) => { if (e.target.type === "date" && (!fechaCompleta(e.target.value) || e.target.value === (D[k] || ""))) return; D[k] = e.target.value; renderDiario(view); }); ch("#d-t", "tipo"); ch("#d-d", "desde"); ch("#d-h", "hasta"); ch("#d-v", "dev");
   $("#d-pdf").onclick = () => {
     const first = all.length ? all[all.length - 1].t.slice(0, 10) : today();
     modal("Informe PDF del diario", `<form id="ef" class="grid2"><label class="f"><span>Desde</span><input type="date" name="desde" value="${D.desde || first}"></label><label class="f"><span>Hasta</span><input type="date" name="hasta" value="${D.hasta || today()}"></label>

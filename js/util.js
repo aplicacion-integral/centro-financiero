@@ -31,3 +31,7 @@ export async function fetchT(url, opt = {}, ms = 30000, read = null) {
     throw e;
   } finally { clearTimeout(t); }
 }
+
+// Campos de fecha: mientras se teclea el año, el navegador da por buena una fecha como 0002-10-01 y avisa de un cambio
+// en cada pulsación. Solo se acepta la fecha cuando el año está completo (1900–2100) o el campo se vacía.
+export const fechaCompleta = (v) => v === "" || (/^\d{4}-\d{2}-\d{2}$/.test(v) && +v.slice(0, 4) >= 1900 && +v.slice(0, 4) <= 2100);

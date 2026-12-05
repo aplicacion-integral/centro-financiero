@@ -1,4 +1,4 @@
-import { $, esc, eur, seur, fdate, stamp, MESES, today } from "../util.js";
+import { fechaCompleta, $, esc, eur, seur, fdate, stamp, MESES, today } from "../util.js";
 import { S } from "../ctx.js";
 import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi } from "../ui.js";
 
@@ -84,7 +84,7 @@ export function renderMovs(view) {
       + (rs.length > F.show ? `<div class="btns center"><button id="more-r">Mostrar más (${rs.length - F.show} restantes)</button></div>` : "");
     bindItems($("#mv")); $("#more-r") && ($("#more-r").onclick = () => { F.show += 300; renderMovs(view); });
   }
-  const ch = (id, k, fn = (e) => e.target.value) => ($(id).onchange = (e) => { F[k] = fn(e); F.show = 300; renderMovs(view); });
+  const ch = (id, k, fn = (e) => e.target.value) => ($(id).onchange = (e) => { if (e.target.type === "date" && (!fechaCompleta(e.target.value) || e.target.value === (F[k] || ""))) return; F[k] = fn(e); F.show = 300; renderMovs(view); });
   ch("#f-tipo", "tipo"); ch("#f-tr", "trans"); ch("#f-cta", "cuenta"); ch("#f-con", "concepto"); ch("#f-cat", "categoria"); ch("#f-mes", "mes"); ch("#f-d", "desde"); ch("#f-h", "hasta"); ch("#f-v", "vista"); ch("#f-inc", "incid", (e) => e.target.checked);
   $("#f-clr") && ($("#f-clr").onclick = () => { Object.assign(F, { tipo: "todos", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false }); renderMovs(view); });
 }

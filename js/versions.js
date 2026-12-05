@@ -1,5 +1,8 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.7.1", f: "05/12/2026", t: "Corrección de las fechas", items: [
+    "Corregido: en los filtros «Desde» y «Hasta» del Registro contable y del Diario no se podía terminar de escribir el año (se quedaba en 0002 o 0020) porque la página se actualizaba con cada cifra. Ahora el filtro se aplica cuando el año está completo.",
+    "Las anotaciones no admiten fechas con años fuera de 1900–2100."] },
   { v: "2.7.0", f: "05/12/2026", t: "Inversión renovada", items: [
     "Comprar y vender acciones, ETF, bonos, fondos o criptomonedas desde cada cuenta de corretaje: cuenta del bróker, activo (o alta de uno nuevo con su identificación, ticker o ISIN, y tipo), títulos, precio por título, comisiones, fecha y hora.",
     "Control de efectivo: el formulario muestra el efectivo disponible en el bróker en esa fecha y no permite comprar por encima de él; tampoco vender más títulos de los que se tienen.",

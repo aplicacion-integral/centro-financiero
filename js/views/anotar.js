@@ -1,4 +1,4 @@
-import { $, $$, esc, eur, seur, pct, round2, today, nowHM, fdate, stamp, num, uid } from "../util.js";
+import { fechaCompleta, $, $$, esc, eur, seur, pct, round2, today, nowHM, fdate, stamp, num, uid } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { store } from "../store.js";
 import { card, field, fieldDiv, opt, toast, sgn, chip, OK, RED } from "../ui.js";
@@ -101,7 +101,7 @@ export async function renderForm(view, editId, tabArg) {
   $("#del")?.addEventListener("click", async () => { if (!confirm("¿Anular esta anotación? Dejará de contar en los saldos (queda registrada como anulada).")) return; await ctx.save((pair || [rec]).map((r) => ({ ...r, anulado: true }))); toast("Anotación anulada"); location.hash = "#/movimientos"; });
   F.addEventListener("submit", async (e) => {
     e.preventDefault(); const err = (m) => { $("#err").textContent = m; return false; };
-    const fecha = val("fecha"), hora = val("hora"), notas = val("notas"); if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return err("Indique una fecha válida.");
+    const fecha = val("fecha"), hora = val("hora"), notas = val("notas"); if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !fechaCompleta(fecha)) return err("Indique una fecha válida (año entre 1900 y 2100).");
     let out = [];
     if (tab === "movimiento") { const c = val("concepto"), imp = num(val("importe"));
       if (!cat.concepto.has(c)) return err("Elija un concepto de la lista (debe existir en la base de datos).");
