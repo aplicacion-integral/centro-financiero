@@ -27,8 +27,10 @@ th{background:#00003C;color:#fff;font-weight:600;text-align:left;padding:1.6mm 2
 @media screen{body{background:#E6E9ED}.hoja{max-width:210mm;margin:8mm auto;background:#fff;padding:12mm;box-shadow:0 2px 12px rgba(0,0,0,.15)}.barra{position:sticky;top:0;background:#00003C;color:#fff;padding:3mm 6mm;font:10pt system-ui;display:flex;gap:4mm;align-items:center;z-index:9}.barra button{font:600 10pt system-ui;padding:2mm 4mm;border-radius:6px;border:0;background:#1BEB83;color:#00003C;cursor:pointer}}
 @media print{.barra{display:none}.hoja{padding:0}}`;
 const sg = (v) => (v > 0.004 ? "pos" : v < -0.004 ? "neg" : "");
-export function openPrint(title, body) {
+export function openPrint(title, body, salida = "imprimir") {
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body><div class="barra"><b>${esc(title)}</b><span>Para guardarlo en PDF elija «Guardar como PDF» en el destino de impresión.</span><button id="imprimir">Imprimir / Guardar PDF</button></div><div class="hoja">${body}</div></body></html>`;
+  // Para enviarlo por correo: el mismo documento, con el botón de imprimir funcionando al abrir el archivo adjunto
+  if (salida === "html") return { title, html: html.replace("</body>", `<script>document.getElementById("imprimir")?.addEventListener("click",function(){print()})</script></body>`) };
   const w = window.open("", "_blank");
   if (!w) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = title.replace(/[^\w\s.-]+/g, "") + ".html"; a.click(); return; }
   w.document.open(); w.document.write(html); w.document.close();
@@ -40,7 +42,7 @@ const table = (heads, rows, foot) => `<table><thead><tr>${heads.map((h) => `<th 
 const tr = (cells, cls = "") => `<tr class="${cls}">${cells.map((c) => (typeof c === "object" && c !== null ? `<td class="${c.c || ""}">${c.v}</td>` : `<td>${c ?? ""}</td>`)).join("")}</tr>`;
 
 // ================================================================== INFORME ECONÓMICO
-export function economicReport({ y, registro = true }) {
+export function economicReport({ y, registro = true, salida }) {
   const E = S.E, Y = E.year(y), K = computeKpis(E, y, S.cat.ajustes.indicadores), B = E.budget(), P = E.patrimony(y, 0, 11);
   const meses = Y.months.filter((m) => !m.fut), last = meses[meses.length - 1];
   const gen = new Date().toLocaleString("es-ES");
@@ -104,11 +106,11 @@ export function economicReport({ y, registro = true }) {
     h += `<section><h2>9. Registro contable completo ${y}</h2><p class="txt">Todos los movimientos del año, agrupados por mes y por día. El importe lleva signo según su efecto en la cuenta; en gris, los no procesables (traspasos y ajustes), que no cuentan como ingreso ni gasto. «Saldo» es el de la cuenta tras cada movimiento.</p>
       ${table([{ t: "Hora" }, { t: "Título" }, { t: "Concepto" }, { t: "Cuenta" }, { t: "Transacción" }, { t: "Importe", r: 1 }, { t: "Saldo", r: 1 }], rows)}</section>`;
   }
-  openPrint(`Informe económico ${y}`, h);
+  return openPrint(`Informe económico ${y}`, h, salida);
 }
 
 // ================================================================== DIARIO DEL SISTEMA
-export function journalReport({ desde, hasta, partes }) {
+export function journalReport({ desde, hasta, partes, salida }) {
   const ev = journalEvents().filter((e) => e.t.slice(0, 10) >= desde && e.t.slice(0, 10) <= hasta);
   const dur = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.round(s / 60)} min`);
   const hora = (t) => new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
@@ -120,7 +122,7 @@ export function journalReport({ desde, hasta, partes }) {
   if (partes.includes("sync")) h += `<section class="cont"><h2>Sincronización con OneDrive</h2>${byDay(sy, [{ t: "Fecha" }, { t: "Hora" }, { t: "Resultado" }, { t: "Dispositivo" }], (e) => tr(["", hora(e.t), e.k === "sync-error" ? `<span class="neg">Error: ${esc(e.error)}</span>` : e.k === "login" ? `Inicio de sesión de Microsoft: ${esc(e.cuenta || "")}` : e.k === "compactacion" ? `Archivo compactado: ${e.paquetes || 0} paquetes, ${e.retirados || 0} archivos sueltos retirados` : `Correcta: ${e.sent || 0} enviados, ${e.got || 0} recibidos`, esc(e.devName || "")]))}</section>`;
   if (partes.includes("excel")) h += `<section class="cont"><h2>Sincronización con el Excel</h2>${byDay(ex, [{ t: "Fecha" }, { t: "Hora" }, { t: "Archivo" }, { t: "Resultado" }], (e) => tr(["", hora(e.t), esc(e.archivo || ""), e.k === "excel-error" ? `<span class="neg">Error: ${esc(e.error)}</span>` : esc(e.resumen || "")]))}</section>`;
   if (partes.includes("actividad")) h += `<section class="cont"><h2>Actividad</h2>${byDay(ac, [{ t: "Fecha" }, { t: "Hora" }, { t: "Acción" }, { t: "Detalle" }, { t: "Dispositivo" }], (e) => tr(["", hora(e.t), esc(e.accion || "Importación"), esc(e.desc || "") + (e.cambios?.length ? `<div class="nota">${e.cambios.map((c) => `${esc(c.campo)}: ${esc(c.antes)} → ${esc(c.despues)}`).join(" · ")}</div>` : ""), esc(e.devName || "")]))}</section>`;
-  openPrint(`Diario del sistema ${fdate(desde)}–${fdate(hasta)}`, h);
+  return openPrint(`Diario del sistema ${fdate(desde)}–${fdate(hasta)}`, h, salida);
 }
 export function journalEvents() {
   return S.recs.filter((r) => r.tipo === "diario" && !r.anulado).flatMap((r) => (r.items || []).map((it) => ({ ...it, devName: r.dev || "", devKind: r.devKind || "", devId: r.devId }))).sort((a, b) => b.t.localeCompare(a.t));

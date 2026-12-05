@@ -1,5 +1,5 @@
 import { $, esc, fdate, today } from "../util.js";
-import { S } from "../ctx.js";
+import { S, ctx } from "../ctx.js";
 import { card, kpi, mountTable, opt, chip, modal, closeModal, toast, OK, RED } from "../ui.js";
 import { journalEvents, journalReport } from "../report.js";
 
@@ -48,8 +48,10 @@ export function renderDiario(view) {
     modal("Informe PDF del diario", `<form id="ef" class="grid2"><label class="f"><span>Desde</span><input type="date" name="desde" value="${D.desde || first}"></label><label class="f"><span>Hasta</span><input type="date" name="hasta" value="${D.hasta || today()}"></label>
       <div class="full"><label class="chk"><input type="checkbox" name="accesos" checked> Diario de accesos</label><label class="chk"><input type="checkbox" name="sync" checked> Diario de sincronizaciones con OneDrive</label>
       <label class="chk"><input type="checkbox" name="excel" checked> Sincronización con el Excel</label><label class="chk"><input type="checkbox" name="actividad" checked> Diario de actividad</label></div></form>
-      <div class="btns"><button class="pri" id="e-go">Generar PDF</button><button id="e-x">Cancelar</button></div>`, { onMount: (d) => {
+      <div class="btns"><button class="pri" id="e-go">Generar PDF</button><button id="e-mail">✉ Enviar a mi correo</button><button id="e-x">Cancelar</button></div>`, { onMount: (d) => {
         $("#e-x", d).onclick = closeModal;
+        $("#e-mail", d).onclick = () => { const f = $("#ef", d).elements; const partes = ["accesos", "sync", "excel", "actividad"].filter((k) => f[k].checked); if (!partes.length) return toast("Elija al menos un apartado.");
+          closeModal(); ctx.enviarCorreo({ tipo: "diario", params: { desde: f.desde.value, hasta: f.hasta.value, partes } }); };
         $("#e-go", d).onclick = () => { const f = $("#ef", d).elements; const partes = ["accesos", "sync", "excel", "actividad"].filter((k) => f[k].checked); if (!partes.length) return toast("Elija al menos un apartado.");
           closeModal(); journalReport({ desde: f.desde.value, hasta: f.hasta.value, partes }); };
       } });

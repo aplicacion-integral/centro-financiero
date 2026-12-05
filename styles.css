@@ -168,3 +168,4 @@ body.menu-on main{max-width:none;padding-left:0;padding-right:0}
 .adj-x{border:0;background:none;color:var(--muted);padding:8px;font-size:15px}
 .adj-big{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:8px}
 .clip{font-size:12px;color:var(--muted);white-space:nowrap}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media (max-width:640px){.row3{grid-template-columns:1fr}}

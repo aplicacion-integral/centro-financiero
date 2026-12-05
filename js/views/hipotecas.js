@@ -5,6 +5,7 @@ import { S, ctx } from "../ctx.js";
 import { card, kpi, chip, opt, modal, closeModal, toast, OK, RED } from "../ui.js";
 import { OFERTAS_BASE, TERRITORIOS, EURIBOR_RESPALDO, FUENTES_IMPUESTOS, FUENTE_GASTOS } from "../hipotecas-datos.js";
 import { analizar, costesCompra, territorio } from "../hipoteca.js";
+import { indicesBdE } from "../indices.js";
 
 const AHORRO_TIPOS = ["Ordinaria", "Remunerada", "Ahorro", "Efectivo"];   // por defecto, el dinero disponible (no inversión)
 const DEF = { territorio: "País Vasco · Bizkaia", estado: "usada", uso: "habitual", supuesto: -1, tipoManual: "", precio: null, plazo: 30, finPedida: null, bonificada: true,
@@ -60,8 +61,8 @@ export async function renderHipotecas(view) {
 
   view.innerHTML = `<div class="pagehead"><h1>Gestiones Hipotecarias</h1><div class="btns" style="margin:0"><button id="hp-of">Ofertas (${offs.length})</button></div></div>
   <div class="banner">Cálculo con las ofertas <b>publicadas</b> por las entidades (fuente y fecha en cada una) y con sus datos del registro contable. Es una estimación: el banco fija las condiciones finales según su perfil y su tasación.</div>
-  ${card("Euríbor a 12 meses", `<div class="grid kpis k4">${kpi("Valor usado", t3(eurib.valor), `${esc(eurib.fuente || "")}${eurib.mes ? " · " + esc(eurib.mes) : ""}`, "", "#0071FF")}${kpi("Escenario +1 punto", t3(eurib.valor + 1))}${kpi("Escenario −1 punto", t3(Math.max(0, eurib.valor - 1)))}${kpi("Origen", eurib.origen === "bce" ? "En línea (BCE)" : eurib.origen === "manual" ? "Indicado por usted" : "Dato de respaldo", eurib.consultado ? "Consultado el " + new Date(eurib.consultado).toLocaleString("es-ES") : "")}</div>
-    <div class="btns"><button id="hp-eon">Actualizar en línea</button><button id="hp-eman">Indicar a mano</button></div><p class="hint" id="hp-emsg">Las revisiones de las hipotecas usan la media mensual oficial del euríbor a 12 meses.</p>`)}
+  ${card("Euríbor a 12 meses", `<div class="grid kpis k4">${kpi("Valor usado", t3(eurib.valor), `${esc(eurib.fuente || "")}${eurib.mes ? " · " + esc(eurib.mes) : ""}`, "", "#0071FF")}${kpi("Escenario +1 punto", t3(eurib.valor + 1))}${kpi("Escenario −1 punto", t3(Math.max(0, eurib.valor - 1)))}${kpi("IRPH entidades", eurib.irph ? t3(eurib.irph.valor) : "—", eurib.irph ? `Banco de España · ${esc(eurib.irph.mes)}` : "Se obtiene al actualizar en línea")}${kpi("Origen", eurib.origen === "bde" ? "En línea (Banco de España)" : eurib.origen === "bce" ? "En línea (BCE)" : eurib.origen === "manual" ? "Indicado por usted" : "Dato de respaldo", eurib.consultado ? "Consultado el " + new Date(eurib.consultado).toLocaleString("es-ES") : "")}</div>
+    <div class="btns"><button id="hp-eon">Actualizar en línea</button><button id="hp-eman">Indicar a mano</button></div><p class="hint" id="hp-emsg">Las revisiones de las hipotecas usan la media mensual oficial del euríbor a un año que publica el Banco de España en el BOE. El IRPH es el tipo medio de los préstamos hipotecarios a más de tres años del conjunto de entidades.</p>`)}
   ${card("Su situación", `<div class="grid kpis k4">
       ${kpi("Ingresos netos al mes", eur(sit.ingresos), c.ingresos != null ? "Indicados por usted" : sit.nMeses ? `Media de ${sit.nMeses} meses (${mesTxt(sit.desde)} – ${mesTxt(sit.hasta)})` : "Sin datos: indíquelos")}
       ${kpi("Gasto medio al mes", eur(sit.gasAuto), "Registro contable")}
@@ -140,24 +141,31 @@ export async function renderHipotecas(view) {
   $("#hp-of").onclick = () => editorOfertas(c);
 }
 
-// Euríbor 12 meses, media mensual, del portal de datos del BCE
+// Euríbor a un año e IRPH: primero el Banco de España (tipos oficiales del BOE); si no responde, el BCE
 async function euriborEnLinea() {
-  const msg = $("#hp-emsg"); msg.textContent = "Consultando el Banco Central Europeo…";
+  const msg = $("#hp-emsg"); msg.textContent = "Consultando el Banco de España…";
   try {
-    const url = "https://data-api.ecb.europa.eu/service/data/FM/M.U2.EUR.RT.MM.EURIBOR1YD_.HSTA?lastNObservations=3&format=csvdata";
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
-    const r = await fetch(url, { signal: ctl.signal }); clearTimeout(t);
-    if (!r.ok) throw new Error("respuesta " + r.status);
-    const lines = (await r.text()).trim().split(/\r?\n/), head = lines[0].split(","), iT = head.indexOf("TIME_PERIOD"), iV = head.indexOf("OBS_VALUE");
-    const obs = lines.slice(1).map((l) => l.split(",")).map((x) => [x[iT], Number(x[iV])]).filter(([p, v]) => p && isFinite(v)).sort();
-    if (!obs.length) throw new Error("sin datos");
-    const [mes, valor] = obs[obs.length - 1];
-    const d = new Date(), lim = new Date(d.getFullYear(), d.getMonth() - 3, 1).toISOString().slice(0, 7);
-    if (mes < lim) throw new Error(`el último dato publicado es de ${mes}, demasiado antiguo`);
-    await guardar({ euribor: { valor: round2(valor * 1000) / 1000, mes, fuente: "Banco Central Europeo (portal de datos)", origen: "bce", consultado: new Date().toISOString() } });
-    toast(`Euríbor actualizado: ${String(valor).replace(".", ",")} % (${mes})`);
-  } catch (e) {
-    msg.textContent = `No se ha podido consultar en línea (${e.name === "AbortError" ? "sin respuesta" : e.message}). Se mantiene el valor actual; puede indicarlo a mano con el dato del Banco de España.`;
+    const { euribor, irph } = await indicesBdE();
+    await guardar({ euribor: { valor: euribor.valor, mes: euribor.mes, fuente: "Banco de España (tipo oficial de referencia)", origen: "bde", consultado: new Date().toISOString(), irph } });
+    return toast(`Euríbor ${String(euribor.valor).replace(".", ",")} % (${euribor.mes})${irph ? ` · IRPH ${String(irph.valor).replace(".", ",")} %` : ""}`);
+  } catch (e1) {
+    msg.textContent = `Banco de España no disponible (${e1.name === "AbortError" ? "sin respuesta" : e1.message}); probando el BCE…`;
+    try {
+      const url = "https://data-api.ecb.europa.eu/service/data/FM/M.U2.EUR.RT.MM.EURIBOR1YD_.HSTA?lastNObservations=3&format=csvdata";
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch(url, { signal: ctl.signal }); clearTimeout(t);
+      if (!r.ok) throw new Error("respuesta " + r.status);
+      const lines = (await r.text()).trim().split(/\r?\n/), head = lines[0].split(","), iT = head.indexOf("TIME_PERIOD"), iV = head.indexOf("OBS_VALUE");
+      const obs = lines.slice(1).map((l) => l.split(",")).map((x) => [x[iT], Number(x[iV])]).filter(([p, v]) => p && isFinite(v)).sort();
+      if (!obs.length) throw new Error("sin datos");
+      const [mes, valor] = obs[obs.length - 1];
+      const d = new Date(), lim = new Date(d.getFullYear(), d.getMonth() - 3, 1).toISOString().slice(0, 7);
+      if (mes < lim) throw new Error(`el último dato publicado es de ${mes}, demasiado antiguo`);
+      await guardar({ euribor: { valor: round2(valor * 1000) / 1000, mes, fuente: "Banco Central Europeo (portal de datos)", origen: "bce", consultado: new Date().toISOString() } });
+      toast(`Euríbor actualizado: ${String(valor).replace(".", ",")} % (${mes})`);
+    } catch (e) {
+      msg.textContent = `No se ha podido consultar en línea (Banco de España: ${e1.message}; BCE: ${e.name === "AbortError" ? "sin respuesta" : e.message}). Se mantiene el valor actual; puede indicarlo a mano.`;
+    }
   }
 }
 

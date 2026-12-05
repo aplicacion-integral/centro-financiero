@@ -37,13 +37,52 @@ export function engine(recs, cat, nowD = new Date()) {
   const flowsBy = new Map(); for (const x of L) { if (!flowsBy.has(x.cuenta)) flowsBy.set(x.cuenta, []); flowsBy.get(x.cuenta).push(x); }
   const adj = (o) => (o.operacion === "Compra" || o.operacion.startsWith("Venta") ? -(o.comisiones || 0) : o.operacion === "Dividendo" ? (o.importe || 0) - (o.comisiones || 0) : 0);
   const aport = (c, T) => capital(c) + sum((flowsBy.get(c) || []).filter((x) => x.st <= T), (x) => x.flow);
-  function valueAt(c, T) {
-    let v0 = null; for (let i = vals.length - 1; i >= 0; i--) { const v = vals[i]; if (v.cuenta === c && !v.activo && v.st <= T) { v0 = v; break; } }
-    const t0 = v0 ? v0.st : -Infinity; const after = (x) => x.st > t0 && x.st <= T;
-    const a = sum(ops.filter((o) => o.cuenta === c && after(o)), adj);
-    if (!v0) return aport(c, T) + a;
-    return v0.valor + sum((flowsBy.get(c) || []).filter(after), (x) => x.flow) + a;
+  // ---- Activos: títulos, precios y valor. Con títulos y precio (compras/ventas con unidades y «precios» anotados) el valor
+  // es títulos × último precio; sin ellos (datos antiguos) se usa la última valoración en euros del activo más lo comprado/vendido después.
+  const opsA = new Map(); for (const o of ops) { if (!opsA.has(o.activo)) opsA.set(o.activo, []); opsA.get(o.activo).push(o); }
+  const valsA = new Map(); for (const v of vals) if (v.activo) { if (!valsA.has(v.activo)) valsA.set(v.activo, []); valsA.get(v.activo).push(v); }
+  const conTitulos = (a) => { const os = (opsA.get(a) || []).filter((o) => o.operacion !== "Dividendo"); return os.length > 0 && os.every((o) => o.unidades > 0 || o.operacion === "Venta total"); };
+  const precios = new Map();
+  const preciosDe = (a) => { if (!precios.has(a)) precios.set(a, [
+      ...(opsA.get(a) || []).filter((o) => o.unidades > 0 && o.operacion !== "Dividendo").map((o) => ({ st: o.st, precio: (o.precio ?? o.importe / o.unidades), fecha: o.fecha, hora: o.hora, origen: o.operacion, creado: o.creado || "" })),
+      ...(valsA.get(a) || []).filter((v) => v.precio != null).map((v) => ({ st: v.st, precio: v.precio, fecha: v.fecha, hora: v.hora, origen: "Precio", id: v.id, creado: v.creado || "" }))].sort((x, y) => x.st - y.st || x.creado.localeCompare(y.creado))); return precios.get(a); };
+  const ultimo = (arr, T, f = () => true) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i].st <= T && f(arr[i])) return arr[i]; return null; };
+  // Estado de un activo en el instante T: títulos, coste pendiente (precio medio), realizado, dividendos y comisiones
+  function estadoActivo(a, T) {
+    let u = 0, coste = 0, comprado = 0, realizado = 0, div = 0, com = 0; const os = (opsA.get(a) || []).filter((o) => o.st <= T);
+    for (const o of os) {
+      com += o.comisiones || 0;
+      if (o.operacion === "Compra") { coste += o.importe + (o.comisiones || 0); comprado += o.importe + (o.comisiones || 0); u += o.unidades || 0; }
+      else if (o.operacion === "Dividendo") div += o.importe - (o.comisiones || 0);
+      else {
+        let f = 1;
+        if (o.operacion === "Venta parcial") f = o.unidades > 0 && u > 0 ? Math.min(1, o.unidades / u) : (() => { const antes = valorActivo(a, o.st - 1e-6); return antes > 0 ? Math.min(1, o.importe / antes) : 1; })();
+        const cv = coste * f; realizado += o.importe - (o.comisiones || 0) - cv; coste -= cv; u = o.operacion === "Venta total" ? 0 : Math.max(0, u - (o.unidades || 0));
+      }
+    }
+    return { u, coste: coste < 0.005 ? 0 : coste, comprado, realizado, div, com, nops: os.length };
   }
+  function valorActivo(a, T) {
+    const st = estadoActivo(a, T); if (st.coste <= 0 && st.u <= 0) return 0;
+    const leg = ultimo(valsA.get(a) || [], T, (v) => v.precio == null), lp = ultimo(preciosDe(a), T);
+    if (conTitulos(a) && lp && (!leg || lp.st >= leg.st)) return st.u * lp.precio;
+    if (!leg) return st.coste;
+    const os = (opsA.get(a) || []).filter((o) => o.st > leg.st && o.st <= T);
+    return Math.max(0, leg.valor + sum(os.filter((x) => x.operacion === "Compra"), (x) => x.importe) - sum(os.filter((x) => x.operacion.startsWith("Venta")), (x) => x.importe));
+  }
+  const activosDe = (c) => cat.activos.filter((x) => x.cuenta === c).map((x) => x.nombre);
+  // Efectivo del bróker: lo aportado menos lo invertido, más lo vendido y los dividendos (todo neto de comisiones)
+  const efectivoAt = (c, T) => aport(c, T) + sum(ops.filter((o) => o.cuenta === c && o.st <= T), (o) => (o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0)));
+  // Valor de una cuenta de corretaje: si la última valoración de la cuenta entera es igual o más reciente que cualquier precio
+  // o valoración de sus activos, se parte de ella; si no, efectivo + valor de cada activo.
+  function valueAt(c, T) {
+    const v0 = ultimo(vals, T, (v) => v.cuenta === c && !v.activo);
+    let tA = -Infinity; for (const a of activosDe(c)) { const x = ultimo(valsA.get(a) || [], T); if (x && x.st > tA) tA = x.st; }
+    if (v0 && v0.st >= tA) { const after = (x) => x.st > v0.st && x.st <= T; return v0.valor + sum((flowsBy.get(c) || []).filter(after), (x) => x.flow) + sum(ops.filter((o) => o.cuenta === c && after(o)), adj); }
+    if (!v0 && tA === -Infinity && !activosDe(c).some(conTitulos)) return aport(c, T) + sum(ops.filter((o) => o.cuenta === c && o.st <= T), adj);
+    return efectivoAt(c, T) + sum(activosDe(c), (a) => valorActivo(a, T));
+  }
+  E.efectivoAt = efectivoAt; E.estadoActivo = estadoActivo; E.valorActivo = valorActivo; E.preciosDe = preciosDe; E.conTitulos = conTitulos;
   E.aportAt = aport; E.valueAt = valueAt;
   const isBroker = (c) => cat.cuenta.get(c)?.tipoCuenta === "Corretaje";
   // saldo de una cuenta al final del día D (o en el instante T)
@@ -213,29 +252,27 @@ export function engine(recs, cat, nowD = new Date()) {
     const ap = aport(c.nombre, 1e12), valor = round2(valueAt(c.nombre, 1e12));
     const vs = vals.filter((v) => v.cuenta === c.nombre && !v.activo); let prev = null;
     const historial = vs.map((v) => { const a = aport(c.nombre, v.st); const res = v.valor - a; const o = { id: v.id, fecha: v.fecha, hora: v.hora, valor: v.valor, aportado: round2(a), resultado: round2(res), cambio: prev == null ? null : round2(res - prev) }; prev = res; return o; });
-    const mensual = Array.from({ length: 12 }, (_, m) => { const start = `${y}-${pad(m + 1)}-01`; if (start > E.today) return null; const T = Math.min(dayStamp(endOfMonth(y, m)), NOWST); const v = valueAt(c.nombre, T), a = aport(c.nombre, T); return { valor: round2(v), aportado: round2(a), resultado: round2(v - a) }; });
+    const fin0 = dayStamp(`${y - 1}-12-31`); let resPrev = valueAt(c.nombre, fin0) - aport(c.nombre, fin0);
+    const flows = flowsBy.get(c.nombre) || [];
+    const mensual = Array.from({ length: 12 }, (_, m) => {
+      const start = `${y}-${pad(m + 1)}-01`; if (start > E.today) return null;
+      const T = Math.min(dayStamp(endOfMonth(y, m)), NOWST), T0 = dayStamp(m ? endOfMonth(y, m - 1) : `${y - 1}-12-31`);
+      const v = valueAt(c.nombre, T), a = aport(c.nombre, T), res = v - a;
+      const fm = flows.filter((x) => x.st > T0 && x.st <= T);
+      const o = { valor: round2(v), aportado: round2(a), resultado: round2(res), entradas: round2(sum(fm.filter((x) => x.flow > 0), (x) => x.flow)), salidas: round2(-sum(fm.filter((x) => x.flow < 0), (x) => x.flow)),
+        pyg: round2(res - resPrev), efectivo: round2(efectivoAt(c.nombre, T)) }; resPrev = res; return o; });
     const posiciones = cat.activos.filter((a) => a.cuenta === c.nombre).map((a) => position(a));
-    const efectivo = ap + sum(ops.filter((o) => o.cuenta === c.nombre), (o) => (o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0)));
+    const efectivo = efectivoAt(c.nombre, 1e12);
     return { cuenta: c.nombre, aportado: round2(ap), valor, ganancia: round2(valor - ap), rent: ap > 0 ? (valor - ap) / ap : null, ultima: historial[historial.length - 1] || null, historial, mensual, posiciones,
-      efectivo: round2(efectivo), noAsignado: round2(valor - efectivo - sum(posiciones, (p) => p.valor)) };
+      efectivo: round2(efectivo), noAsignado: round2(valor - efectivo - sum(posiciones, (p) => p.valor)), movimientos: flows.map((x) => ({ ...x })) };
   });
   function position(a) {
-    const os = ops.filter((o) => o.activo === a.nombre), av = vals.filter((v) => v.activo === a.nombre);
-    let coste = 0, comprado = 0, realizado = 0, div = 0, com = 0;
-    os.forEach((o, idx) => {
-      com += o.comisiones || 0;
-      if (o.operacion === "Compra") { coste += o.importe + (o.comisiones || 0); comprado += o.importe + (o.comisiones || 0); }
-      else if (o.operacion === "Dividendo") div += o.importe - (o.comisiones || 0);
-      else { let f = 1;
-        if (o.operacion === "Venta parcial") { let va = null; for (let i = av.length - 1; i >= 0; i--) if (av[i].st < o.st) { va = av[i]; break; } const ta = va ? va.st : -Infinity;
-          const mov = os.filter((x, j) => j < idx && x.st > ta); const antes = Math.max(0, (va ? va.valor : 0) + sum(mov.filter((x) => x.operacion === "Compra"), (x) => x.importe) - sum(mov.filter((x) => x.operacion.startsWith("Venta")), (x) => x.importe));
-          f = antes > 0 ? Math.min(1, o.importe / antes) : 1; }
-        const cv = round2(coste * f); realizado += o.importe - (o.comisiones || 0) - cv; coste -= coste * f; }
-    });
-    const va = av[av.length - 1]; const valor = coste < 0.01 ? 0 : !va ? coste : Math.max(0, va.valor + sum(os.filter((x) => x.st > va.st && x.operacion === "Compra"), (x) => x.importe) - sum(os.filter((x) => x.st > va.st && x.operacion.startsWith("Venta")), (x) => x.importe));
-    const latente = coste < 0.01 ? 0 : valor - coste;
-    return { ...a, comprado: round2(comprado), coste: round2(coste), valor: round2(valor), latente: round2(latente), realizado: round2(realizado), dividendos: round2(div), comisiones: round2(com), total: round2(latente + realizado + div),
-      valorado: va ? { fecha: va.fecha, hora: va.hora } : null, estado: coste >= 0.01 ? "En cartera" : os.length ? "Cerrada" : "Sin operaciones" };
+    const st = estadoActivo(a.nombre, 1e12), valor = valorActivo(a.nombre, 1e12), lp = ultimo(preciosDe(a.nombre), 1e12), leg = ultimo(valsA.get(a.nombre) || [], 1e12, (v) => v.precio == null);
+    const latente = st.coste <= 0 && st.u <= 0 ? 0 : valor - st.coste, tit = conTitulos(a.nombre);
+    const valorado = tit && lp && (!leg || lp.st >= leg.st) ? { fecha: lp.fecha, hora: lp.hora } : leg ? { fecha: leg.fecha, hora: leg.hora } : null;
+    return { ...a, unidades: tit ? round2(st.u * 1e6) / 1e6 : null, precioMedio: tit && st.u > 0 ? st.coste / st.u : null, ultimoPrecio: tit && lp ? lp.precio : null,
+      comprado: round2(st.comprado), coste: round2(st.coste), valor: round2(valor), latente: round2(latente), realizado: round2(st.realizado), dividendos: round2(st.div), comisiones: round2(st.com), total: round2(latente + st.realizado + st.div),
+      valorado, estado: st.coste > 0 || st.u > 0 ? "En cartera" : st.nops ? "Cerrada" : "Sin operaciones" };
   }
   E.positions = () => cat.activos.map(position);
   return E;

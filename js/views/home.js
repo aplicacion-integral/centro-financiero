@@ -59,7 +59,9 @@ export function renderHome(view) {
   $("#h-pdf").onclick = () => modal("Informe económico en PDF", `<form id="ef" class="grid2"><label class="f"><span>Año</span><select name="y">${yearOpts(years, Y)}</select></label>
     <div class="full"><label class="chk"><input type="checkbox" name="reg" checked> Incluir el registro contable completo (todos los movimientos, por mes y por día)</label></div></form>
     <p class="hint">Incluye resumen general, evolución mensual comentada, reparto por categorías y regla 50/30/20, análisis por categoría, bancos, patrimonio, inversión e indicadores. Se abrirá una ventana: elija «Guardar como PDF».</p>
-    <div class="btns"><button class="pri" id="e-go">Generar informe</button><button id="e-x">Cancelar</button></div>`, { onMount: (d) => { d.querySelector("#e-x").onclick = closeModal;
+    <div class="btns"><button class="pri" id="e-go">Generar informe</button><button id="e-mail">✉ Enviar a mi correo</button><button id="e-x">Cancelar</button></div>
+    <p class="hint">«Enviar a mi correo» lo manda, como archivo adjunto, a la dirección de la cuenta de Microsoft con la que ha iniciado sesión.</p>`, { onMount: (d) => { d.querySelector("#e-x").onclick = closeModal;
+      d.querySelector("#e-mail").onclick = () => { const f = d.querySelector("#ef").elements; closeModal(); ctx.enviarCorreo({ tipo: "economico", params: { y: +f.y.value, registro: f.reg.checked } }); };
       d.querySelector("#e-go").onclick = () => { const f = d.querySelector("#ef").elements; closeModal(); economicReport({ y: +f.y.value, registro: f.reg.checked }); }; } });
   let acc = 0;
   mountTable($("#h-mm"), { rows: Ys.months.map((m) => ({ ...m, mes: MESES[m.m] })), rowClass: (r) => (r.fut ? "fut" : ""),

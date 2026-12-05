@@ -1,24 +1,88 @@
+// Inversión: brókeres (juntos o por separado), posiciones con títulos y precios, movimientos entre el bróker y el resto de
+// cuentas y ganancias o pérdidas por la variación de los precios.
 import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
 import { S } from "../ctx.js";
-import { card, kpi, mountTable, sgn, MES3, estadoChip } from "../ui.js";
+import { card, kpi, mountTable, sgn, MES3, estadoChip, opt, modal, closeModal } from "../ui.js";
 import { combo, donut } from "../charts.js";
 
+const F = { broker: "", y: new Date().getFullYear(), por: "activo" };
+const num6 = (x) => (x == null ? "—" : (Math.round(x * 1e4) / 1e4).toLocaleString("es-ES", { maximumFractionDigits: 4 }));
+const sumN = (xs) => (xs.every((x) => x == null) ? null : xs.reduce((s, x) => s + (x || 0), 0));
+
 export function renderInv(view) {
-  const bs = S.E.brokers(); const m = new Date().getMonth();
-  if (!bs.length) { view.innerHTML = `<div class="pagehead"><h1>Inversión</h1></div>` + card("", `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/datos/cuentas">Base de datos › Cuentas</a> y sus activos en <a href="#/datos/activos">Activos</a>.</p>`); return; }
-  view.innerHTML = `<div class="pagehead"><h1>Inversión</h1><div class="btns"><a class="btn" href="#/anotar/valoracion">Anotar valoración</a><a class="btn ghost" href="#/anotar/operacion">Compra / venta</a></div></div>` + bs.map((b, bi) => {
-    const mm = b.mensual.slice(0, m + 1); const pos = b.posiciones.filter((p) => p.estado !== "Sin operaciones");
-    return `${card(esc(b.cuenta), `<div class="grid kpis k4">${kpi("Vale ahora", eur(b.valor), b.ultima ? `Valoración del ${fdate(b.ultima.fecha)} ${b.ultima.hora}` : "Sin valoraciones: valor a coste")}${kpi("Aportado por usted", eur(b.aportado), "Neto: aportaciones − retiradas")}${kpi("Ganancia / pérdida", seur(b.ganancia), b.rent != null ? pct(b.rent) + " sobre lo aportado" : "", sgn(b.ganancia), "#1BEB83")}${kpi("Efectivo sin invertir", eur(b.efectivo), Math.abs(b.noAsignado) > 0.004 ? "No asignado a activos: " + seur(b.noAsignado) : "")}</div>`)}
-    <div class="grid two">${card("Lo que vale frente a lo aportado", combo({ labels: mm.map((_, i) => MES3[i]), bars: [{ name: "Aportado", color: "#C9D1DA", values: mm.map((x) => x?.aportado ?? null) }], lines: [{ name: "Valor", color: "#00003C", values: mm.map((x) => x?.valor ?? null) }] }))}
-    ${card("Ganancia acumulada en cada valoración", b.historial.length ? combo({ labels: b.historial.slice(-12).map((h) => fdate(h.fecha).slice(0, 5)), bars: [{ name: "Cambio", color: (v) => (v >= 0 ? "#1BEB83" : "#F87171"), values: b.historial.slice(-12).map((h) => h.cambio) }], lines: [{ name: "Ganancia acumulada", color: "#003C32", values: b.historial.slice(-12).map((h) => h.resultado) }] }) : `<p class="hint">Anote valoraciones para ver la evolución.</p>`)}</div>
-    <div class="grid two">${card("Posiciones", `<div id="ip${bi}"></div>`)}${card("Reparto del valor", donut(pos.map((p) => ({ k: p.nombre, v: p.valor })).concat(b.efectivo > 0 ? [{ k: "Efectivo", v: b.efectivo }] : []), { center: "Valor" }))}</div>
-    ${card("Valoraciones anotadas", `<div id="iv${bi}"></div>`)}`;
-  }).join("");
-  bs.forEach((b, bi) => {
-    mountTable($("#ip" + bi), { rows: b.posiciones.filter((p) => p.estado !== "Sin operaciones"), empty: "Sin operaciones.", onRow: () => (location.hash = "#/datos/activos"),
-      cols: [{ k: "nombre", t: "Activo", f: (v, p) => `<b>${esc(v)}</b><small>${esc(p.tipoActivo)} · ${p.valorado ? "valorado " + fdate(p.valorado.fecha) : "a coste"}</small>` }, { k: "coste", t: "Coste", a: "r", f: eur }, { k: "valor", t: "Valor", a: "r", f: eur },
-        { k: "latente", t: "Latente", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "rd", t: "Realizado + div.", a: "r", s: (p) => p.realizado + p.dividendos, f: (v, p) => `<span style="color:${sgn(p.realizado + p.dividendos)}">${seur(p.realizado + p.dividendos)}</span>` }, { k: "estado", t: "Estado", f: estadoChip }] });
-    mountTable($("#iv" + bi), { rows: [...b.historial].reverse(), pageSize: 30, onRow: (h) => (location.hash = "#/editar/" + h.id), empty: "Sin valoraciones.",
-      cols: [{ k: "fecha", t: "Fecha", f: (v, h) => `${fdate(v)} <small>${h.hora}</small>` }, { k: "valor", t: "Valor", a: "r", f: eur }, { k: "aportado", t: "Aportado", a: "r", f: eur }, { k: "resultado", t: "Ganancia", a: "r", f: (v) => `<b style="color:${sgn(v)}">${seur(v)}</b>` }, { k: "cambio", t: "Cambio", a: "r", f: (v) => (v == null ? "—" : `<span style="color:${sgn(v)}">${seur(v)}</span>`) }] });
-  });
+  const E = S.E, todos = E.brokers(F.y), now = new Date();
+  if (!todos.length) { view.innerHTML = `<div class="pagehead"><h1>Inversión</h1></div>` + card("", `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/datos/cuentas">Base de datos › Cuentas</a>: es la cuenta del bróker desde la que comprará y venderá.</p>`); return; }
+  if (F.broker && !todos.some((b) => b.cuenta === F.broker)) F.broker = "";
+  const bs = F.broker ? todos.filter((b) => b.cuenta === F.broker) : todos;
+  const years = [...new Set([...E.L.map((x) => x.y), ...E.ops.map((o) => Number(o.fecha.slice(0, 4))), now.getFullYear()])].sort((a, b) => b - a);
+  const nM = F.y === now.getFullYear() ? now.getMonth() + 1 : 12;
+  // agregado (todos los brókeres o uno)
+  const M = Array.from({ length: nM }, (_, m) => { const xs = bs.map((b) => b.mensual[m]).filter(Boolean); if (!xs.length) return null;
+    const o = {}; for (const k of ["valor", "aportado", "resultado", "entradas", "salidas", "pyg", "efectivo"]) o[k] = sumN(xs.map((x) => x[k])); return o; });
+  const pos = bs.flatMap((b) => b.posiciones.map((p) => ({ ...p, broker: b.cuenta }))).filter((p) => p.estado !== "Sin operaciones");
+  const T = { valor: sumN(bs.map((b) => b.valor)), aportado: sumN(bs.map((b) => b.aportado)), efectivo: sumN(bs.map((b) => b.efectivo)) };
+  T.ganancia = T.valor - T.aportado;
+  const latente = pos.reduce((s, p) => s + p.latente, 0), realiz = pos.reduce((s, p) => s + p.realizado + p.dividendos, 0), pygAno = M.reduce((s, x) => s + (x?.pyg || 0), 0);
+  const entAno = M.reduce((s, x) => s + (x?.entradas || 0), 0), salAno = M.reduce((s, x) => s + (x?.salidas || 0), 0);
+  let acc = 0; const pygAcc = M.map((x) => (x ? (acc += x.pyg) : null));
+  // reparto del valor
+  const reparto = F.por === "broker" ? bs.map((b) => ({ k: b.cuenta, v: b.valor }))
+    : (() => { const m = new Map(); for (const p of pos) { const k = F.por === "tipo" ? p.tipoActivo || "Otro" : p.nombre; m.set(k, (m.get(k) || 0) + p.valor); } if (T.efectivo > 0) m.set("Efectivo sin invertir", T.efectivo); return [...m].map(([k, v]) => ({ k, v })); })();
+  const lab = F.broker ? esc(F.broker) : "todos los brókeres";
+
+  view.innerHTML = `<div class="pagehead"><h1>Inversión</h1><div class="btns" style="margin:0"><a class="btn" href="#/anotar/operacion">Comprar / vender</a><a class="btn ghost" href="#/anotar/valoracion">Anotar precio o valor</a></div></div>
+  <div class="card"><div class="filters">
+    <label class="sel">Bróker <select id="iv-b">${opt([["", "Todos juntos"], ...todos.map((b) => [b.cuenta, b.cuenta])], F.broker)}</select></label>
+    <label class="sel">Año <select id="iv-y">${opt(years.map((y) => [y, y]), F.y)}</select></label>
+    <label class="sel">Reparto por <select id="iv-p">${opt([["activo", "Activo"], ["tipo", "Tipo de activo"], ["broker", "Bróker"]], F.por)}</select></label></div></div>
+  <div class="grid kpis k4">
+    ${kpi("Vale ahora", eur(T.valor), lab, "", "#0071FF")}${kpi("Aportado por usted", eur(T.aportado), "Neto: aportaciones − retiradas")}
+    ${kpi("Ganancia / pérdida total", seur(T.ganancia), T.aportado > 0 ? pct(T.ganancia / T.aportado) + " sobre lo aportado" : "", sgn(T.ganancia), "#1BEB83")}
+    ${kpi("Efectivo disponible", eur(T.efectivo), "Para comprar sin traspasar más", T.efectivo < -0.005 ? "#B42318" : "")}
+    ${kpi("Ganancia latente", seur(latente), "Posiciones abiertas, a último precio", sgn(latente))}${kpi("Realizada + dividendos", seur(realiz), "Ventas y cobros ya hechos", sgn(realiz))}
+    ${kpi(`Resultado de ${F.y} por precios`, seur(pygAno), "Variación del valor sin contar traspasos", sgn(pygAno))}${kpi(`Traspasos ${F.y}`, `${eur(entAno)} / ${eur(salAno)}`, "Entradas al bróker / salidas")}</div>
+  <div class="grid two">
+    ${card(`Movimientos entre el bróker y sus cuentas · ${F.y}`, combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Entradas al bróker", color: "#0071FF", values: M.map((x) => x?.entradas ?? null) }, { name: "Salidas a otras cuentas", color: "#F87171", values: M.map((x) => (x ? -x.salidas : null)) }], lines: [{ name: "Aportado acumulado", color: "#00003C", values: M.map((x) => x?.aportado ?? null) }] }))}
+    ${card(`Ganancias y pérdidas por variación de precios · ${F.y}`, combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Resultado del mes", color: (v) => (v >= 0 ? "#1BEB83" : "#F87171"), values: M.map((x) => x?.pyg ?? null) }], lines: [{ name: "Acumulado del año", color: "#003C32", values: pygAcc }] }))}</div>
+  <div class="grid two">
+    ${card("Lo que vale frente a lo aportado", combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Aportado", color: "#C9D1DA", values: M.map((x) => x?.aportado ?? null) }], lines: [{ name: "Valor", color: "#00003C", values: M.map((x) => x?.valor ?? null) }, { name: "Efectivo", color: "#0071FF", values: M.map((x) => x?.efectivo ?? null) }] }))}
+    ${card(`Reparto del valor por ${{ activo: "activo", tipo: "tipo de activo", broker: "bróker" }[F.por]}`, donut(reparto, { center: "Valor" }))}</div>
+  ${card("Posiciones", `<div id="iv-pos"></div><p class="hint">Pulse un activo para ver la evolución de su precio y sus operaciones. Con títulos y precio, el valor es títulos × último precio; las posiciones antiguas sin títulos se valoran con su última valoración en euros.</p>`)}
+  ${card(`Mes a mes · ${F.y}`, `<div id="iv-mes"></div>`)}
+  ${card("Movimientos del bróker", `<div id="iv-mov"></div>`)}`;
+
+  $("#iv-b").onchange = (e) => { F.broker = e.target.value; renderInv(view); };
+  $("#iv-y").onchange = (e) => { F.y = Number(e.target.value); renderInv(view); };
+  $("#iv-p").onchange = (e) => { F.por = e.target.value; renderInv(view); };
+  mountTable($("#iv-pos"), { rows: pos, empty: "Todavía no hay operaciones.", onRow: (p) => historiaActivo(p),
+    cols: [{ k: "nombre", t: "Activo", f: (v, p) => `<b>${esc(v)}</b><small>${esc(p.identificador || "")}${p.identificador ? " · " : ""}${esc(p.tipoActivo || "")}</small>` },
+      ...(F.broker ? [] : [{ k: "broker", t: "Bróker" }]),
+      { k: "unidades", t: "Títulos", a: "r", f: num6 }, { k: "precioMedio", t: "Precio medio", a: "r", f: (v) => (v == null ? "—" : eur(v)) },
+      { k: "ultimoPrecio", t: "Último precio", a: "r", f: (v, p) => (v == null ? "—" : `${eur(v)}<small>${p.valorado ? fdate(p.valorado.fecha) : ""}</small>`) },
+      { k: "valor", t: "Valor", a: "r", f: eur }, { k: "coste", t: "Invertido", a: "r", f: eur },
+      { k: "latente", t: "Latente", a: "r", f: (v, p) => `<span style="color:${sgn(v)}">${seur(v)}</span><small>${p.coste > 0 ? pct(v / p.coste) : ""}</small>` },
+      { k: "rd", t: "Realizado + div.", a: "r", s: (p) => p.realizado + p.dividendos, f: (v, p) => `<span style="color:${sgn(p.realizado + p.dividendos)}">${seur(p.realizado + p.dividendos)}</span>` },
+      { k: "estado", t: "Estado", f: estadoChip }] });
+  mountTable($("#iv-mes"), { rows: M.map((x, m) => (x ? { m, ...x, neto: x.entradas - x.salidas } : null)).filter(Boolean), empty: "Sin datos.",
+    cols: [{ k: "m", t: "Mes", f: (v) => MESES[v] }, { k: "entradas", t: "Entradas", a: "r", f: eur }, { k: "salidas", t: "Salidas", a: "r", f: eur }, { k: "neto", t: "Neto traspasado", a: "r", f: seur },
+      { k: "valor", t: "Valor a fin de mes", a: "r", f: eur }, { k: "efectivo", t: "Efectivo", a: "r", f: eur }, { k: "pyg", t: "Resultado por precios", a: "r", f: (v) => `<b style="color:${sgn(v)}">${seur(v)}</b>` }] });
+  // movimientos: traspasos, compras/ventas, precios y valoraciones de los brókeres elegidos
+  const cs = new Set(bs.map((b) => b.cuenta)), actsC = new Set(S.cat.activos.filter((a) => cs.has(a.cuenta)).map((a) => a.nombre));
+  const mov = [
+    ...bs.flatMap((b) => b.movimientos.map((x) => ({ id: x.id, fecha: x.fecha, hora: x.hora, st: x.st, broker: b.cuenta, tipo: x.flow >= 0 ? "Entrada" : "Salida", desc: x.titulo || x.concepto, imp: x.flow }))),
+    ...E.ops.filter((o) => cs.has(o.cuenta)).map((o) => ({ id: o.id, fecha: o.fecha, hora: o.hora, st: o.st, broker: o.cuenta, tipo: o.operacion, desc: `${o.activo}${o.unidades ? ` · ${num6(o.unidades)} × ${eur(o.precio ?? o.importe / o.unidades)}` : ""}${o.comisiones ? ` · comisión ${eur(o.comisiones)}` : ""}`, imp: o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0) })),
+    ...E.vals.filter((v) => (v.activo ? actsC.has(v.activo) : cs.has(v.cuenta))).map((v) => ({ id: v.id, fecha: v.fecha, hora: v.hora, st: v.st, broker: v.cuenta, tipo: v.activo ? (v.precio != null ? "Precio" : "Valoración activo") : "Valoración cuenta", desc: v.activo ? `${v.activo}${v.precio != null ? " · " + eur(v.precio) + " por título" : " · " + eur(v.valor)}` : `Valor total ${eur(v.valor)}`, imp: null })),
+  ].sort((a, b) => b.st - a.st);
+  mountTable($("#iv-mov"), { rows: mov, pageSize: 25, search: true, onRow: (r) => (location.hash = "#/editar/" + r.id), empty: "Sin movimientos.",
+    cols: [{ k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora || ""}</small>`, s: (r) => r.st }, ...(F.broker ? [] : [{ k: "broker", t: "Bróker" }]), { k: "tipo", t: "Tipo" }, { k: "desc", t: "Detalle" },
+      { k: "imp", t: "Efectivo", a: "r", f: (v) => (v == null ? "—" : `<span style="color:${sgn(v)}">${seur(v)}</span>`) }] });
+}
+
+function historiaActivo(p) {
+  const E = S.E, pts = E.preciosDe(p.nombre), os = E.ops.filter((o) => o.activo === p.nombre);
+  const last = pts.slice(-40);
+  modal(`${esc(p.nombre)}${p.identificador ? " · " + esc(p.identificador) : ""}`, `<div class="grid kpis k4">${kpi("Títulos", num6(p.unidades))}${kpi("Precio medio", p.precioMedio == null ? "—" : eur(p.precioMedio))}${kpi("Último precio", p.ultimoPrecio == null ? "—" : eur(p.ultimoPrecio), p.valorado ? fdate(p.valorado.fecha) : "")}${kpi("Valor", eur(p.valor), seur(p.latente) + " latente", sgn(p.latente))}</div>
+    ${last.length > 1 ? combo({ labels: last.map((x) => fdate(x.fecha).slice(0, 5)), lines: [{ name: "Precio por título", color: "#0071FF", values: last.map((x) => x.precio) }], bars: [] }) : `<p class="hint">Anote precios del activo (Anotar › Precio / valoración) para ver su evolución.</p>`}
+    <h3>Operaciones</h3><ul class="rows">${os.map((o) => `<li><div><b>${esc(o.operacion)}${o.unidades ? ` · ${num6(o.unidades)} títulos a ${eur(o.precio ?? o.importe / o.unidades)}` : ""}</b><small>${fdate(o.fecha)} ${o.hora || ""}${o.comisiones ? " · comisión " + eur(o.comisiones) : ""}</small></div><span class="amt">${eur(o.importe)}</span></li>`).join("") || `<li><div class="hint">Sin operaciones.</div></li>`}</ul>
+    <div class="btns"><a class="btn" href="#/anotar/valoracion">Anotar precio</a><a class="btn ghost" href="#/anotar/operacion">Comprar / vender</a></div>`, { wide: true, onMount: (d) => d.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeModal)) });
 }

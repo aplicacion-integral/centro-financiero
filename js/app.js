@@ -23,6 +23,8 @@ import { renderDatos } from "./views/basedatos.js";
 import { renderAjustes } from "./views/ajustes.js";
 import { renderDiario } from "./views/diario.js";
 import { initLog, logEvent } from "./log.js";
+import { economicReport, journalReport } from "./report.js";
+import { enviarInforme } from "./correo.js";
 import { eur, round2, stamp } from "./util.js";
 
 const view = () => $("#view");
@@ -96,7 +98,17 @@ let liveT; onSync((st) => { S.sync = st; paintSync();
 let lastErr = null;
 async function persistLog(rec) { rec = { ...rec, mod: new Date().toISOString() }; await store.put(rec); if (!S.demo) { await store.queue(rec.id); S.pending.add(rec.id); }
   const i = S.recs.findIndex((r) => r.id === rec.id); if (i >= 0) S.recs[i] = rec; else S.recs.push(rec); paintSync(); }
-Object.assign(ctx, { cerrarEjercicio, logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
+// Informe por correo a la propia cuenta
+async function enviarCorreo(accion) {
+  if (S.demo || !auth.signedIn()) return toast("Para enviar informes por correo hay que iniciar sesión con su cuenta de Microsoft.");
+  toast("Preparando el informe…");
+  try {
+    const doc = accion.tipo === "economico" ? economicReport({ ...accion.params, salida: "html" }) : journalReport({ ...accion.params, salida: "html" });
+    const r = await enviarInforme(doc, accion);
+    if (r.enviado) { toast(`Informe enviado a ${r.to}`); logEvent("actividad", { accion: "Informe enviado por correo", desc: `${doc.title} → ${r.to}` }); }
+  } catch (e) { toast("No se ha enviado: " + e.message); logEvent("sync-error", { error: "Envío por correo: " + e.message }); }
+}
+Object.assign(ctx, { enviarCorreo, cerrarEjercicio, logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
 
 async function logout() {
   const pend = [...S.pending].filter((id) => !id.startsWith("log-")).length;
@@ -223,6 +235,9 @@ async function importExcel(file, historico) {
     const r = await syncNow(); await reload(); render();
     if (!r.ok && S.cat.vacio) view().innerHTML = card("No se pudo conectar", `<p>${esc(r.error || r.state)}</p><div class="btns"><button class="pri" onclick="location.reload()">Reintentar</button></div>`);
   }
+  // Si se acaba de conceder el permiso de correo, se completa el envío que lo pidió
+  const cp = await store.getMeta("correoPendiente");
+  if (cp) { await store.delMeta("correoPendiente"); if (loggedIn != null && Date.now() - cp.at < 15 * 60000 && !S.cat.vacio) enviarCorreo(cp); }
   setInterval(() => { if (document.visibilityState === "visible") syncNow().then(afterSync); }, 120000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(300); });
   if ("serviceWorker" in navigator && !window.__TEST_TOKEN__ && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js");

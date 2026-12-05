@@ -1,5 +1,17 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.7.0", f: "05/12/2026", t: "Inversión renovada", items: [
+    "Comprar y vender acciones, ETF, bonos, fondos o criptomonedas desde cada cuenta de corretaje: cuenta del bróker, activo (o alta de uno nuevo con su identificación, ticker o ISIN, y tipo), títulos, precio por título, comisiones, fecha y hora.",
+    "Control de efectivo: el formulario muestra el efectivo disponible en el bróker en esa fecha y no permite comprar por encima de él; tampoco vender más títulos de los que se tienen.",
+    "Precios de cada activo: se elige en una lista, con fecha, hora y precio por título; la posición pasa a valer títulos × último precio y con ella el saldo del bróker y el patrimonio. Sigue pudiendo anotarse el valor total de la cuenta cuando no se tienen los precios.",
+    "Nueva pestaña Inversión, para todos los brókeres juntos o uno a uno: movimientos mensuales entre el bróker y el resto de cuentas, ganancias o pérdidas mensuales por variación de precios, valor frente a lo aportado, reparto por activo, tipo o bróker, posiciones (títulos, precio medio, último precio, latente y realizado), tabla mes a mes, historial de precios por activo y lista de movimientos.",
+    "Corregido: en «Compra / venta» la elección de la operación (venta, dividendo) volvía siempre a «Compra».",
+    "Menú de inicio: cada mosaico lleva un dibujo en azul que indica el tema de la sección."] },
+  { v: "2.6.0", f: "05/12/2026", t: "Índices oficiales en línea e informes por correo", items: [
+    "Gestiones Hipotecarias: el euríbor a un año y el IRPH del conjunto de entidades se consultan en la API del Banco de España (tipos oficiales de referencia del mercado hipotecario); si no responde, el euríbor se toma del Banco Central Europeo.",
+    "Indicadores: el IPC (variación anual del índice general) se obtiene del INE para la provincia elegida o para el conjunto de España, y se pone al día solo cuando el dato tiene más de 15 días.",
+    "Informes por correo: el informe económico de Inicio y el del Diario se pueden enviar, como archivo adjunto, a la dirección de la cuenta de Microsoft con la que se ha iniciado sesión. El permiso de envío se pide solo la primera vez.",
+    "El nombre de la cuenta obtenido del perfil de Microsoft ya no se pierde al renovar la sesión."] },
   { v: "2.5.0", f: "05/12/2026", t: "Adjuntos y menú claro", items: [
     "Adjuntos en todas las anotaciones (movimientos, traspasos, compras y ventas, valoraciones): fotos, tiques, facturas y documentos (PDF, Word, Excel, texto) de hasta 25 MB.",
     "En el móvil, botón «Hacer foto» que abre directamente la cámara trasera; además se pueden elegir fotos de la galería o archivos.",

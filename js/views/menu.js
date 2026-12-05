@@ -33,32 +33,35 @@ const TILES = [
 let orden = "seccion", filtro = "";
 
 // ---- dibujos de fondo (viewBox 280×170, trazos tenues)
-const W = 280, H = 170, st = 'stroke="rgba(0,0,60,.14)" fill="none" stroke-width="2"', tx = 'fill="rgba(0,0,60,.22)" font-family="system-ui" font-weight="600"';
+const W = 280, H = 170, st = 'stroke="rgba(0,113,255,0.36)" fill="none" stroke-width="2.5"', tx = 'fill="rgba(0,113,255,0.57)" font-family="system-ui" font-weight="600"';
 const svg = (inner) => `<svg class="deco" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`;
 function spark(vals, y0 = 30, y1 = 150) {
   if (vals.length < 2) return "";
   const mn = Math.min(...vals), mx = Math.max(...vals), sp = mx - mn || 1;
   const pts = vals.map((v, i) => [10 + (i * (W - 20)) / (vals.length - 1), y1 - ((v - mn) / sp) * (y1 - y0)]);
-  return `<polyline points="${pts.map((p) => p.join(",")).join(" ")}" ${st}/>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="rgba(0,0,60,.22)"/>`).join("")}`;
+  return `<polyline points="${pts.map((p) => p.join(",")).join(" ")}" ${st}/>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="rgba(0,113,255,0.57)"/>`).join("")}`;
 }
 function deco(k, D) {
   const d = new Date();
   switch (k) {
     case "inicio": return svg(`<text x="14" y="40" ${tx} font-size="12">PATRIMONIO</text><text x="14" y="62" ${tx} font-size="20">${esc(D.pat)}</text><text x="190" y="140" ${tx} font-size="12">AHORRO</text><text x="190" y="160" ${tx} font-size="16">${esc(D.aho)}</text>`);
-    case "anotar": return svg([40, 85, 130].map((y) => `<path d="M24 ${y - 12}l-8 14h8l-6 14" ${st}/><rect x="52" y="${y - 6}" width="${120 + (y % 70)}" height="12" rx="6" fill="rgba(0,0,60,.08)"/>`).join(""));
-    case "registro": return svg([-1, 1].map((o, i) => `<rect x="${i ? 196 : 4}" y="44" width="80" height="80" rx="14" fill="rgba(0,0,60,.06)"/><text x="${i ? 236 : 44}" y="98" text-anchor="middle" ${tx} font-size="28">${new Date(d.getFullYear(), d.getMonth(), d.getDate() + o).getDate()}</text>`).join("") + `<text x="140" y="26" text-anchor="middle" ${tx} font-size="18">${MESES[d.getMonth()].slice(0, 3).toLowerCase()}</text>`);
-    case "general": { let a0 = -Math.PI / 2; const cx = 140, cy = 85, r = 70; return svg(D.cats.map(([n, p], i) => { const a1 = a0 + p * 2 * Math.PI; const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1 - 0.04), y1 = cy + r * Math.sin(a1 - 0.04); const lab = `<text x="${cx + (r + 22) * Math.cos((a0 + a1) / 2)}" y="${cy + (r + 22) * Math.sin((a0 + a1) / 2)}" text-anchor="middle" ${tx} font-size="11">${Math.round(p * 100)}%</text>`; const out = `<path d="M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}" stroke="rgba(0,0,60,${0.1 + i * 0.05})" stroke-width="22" fill="none"/>${lab}`; a0 = a1; return out; }).join("")); }
-    case "bancos": return svg(D.ent.slice(0, 5).map((e, i) => `<circle cx="${30 + i * 55}" cy="85" r="22" fill="rgba(0,0,60,${i === 2 ? 0 : 0.1})"/><text x="${30 + i * 55}" y="91" text-anchor="middle" ${tx} font-size="15">${esc(e.slice(0, 2).toUpperCase())}</text>`).join(""));
-    case "patrimonio": return svg(spark(D.serie));
+    case "anotar": return svg([40, 85, 130].map((y) => `<path d="M24 ${y - 12}l-8 14h8l-6 14" ${st}/><rect x="52" y="${y - 6}" width="${120 + (y % 70)}" height="12" rx="6" fill="rgba(0,113,255,0.21)"/>`).join(""));
+    case "registro": return svg([-1, 1].map((o, i) => `<rect x="${i ? 196 : 4}" y="44" width="80" height="80" rx="14" fill="rgba(0,113,255,0.16)"/><text x="${i ? 236 : 44}" y="98" text-anchor="middle" ${tx} font-size="28">${new Date(d.getFullYear(), d.getMonth(), d.getDate() + o).getDate()}</text>`).join("") + `<text x="140" y="26" text-anchor="middle" ${tx} font-size="18">${MESES[d.getMonth()].slice(0, 3).toLowerCase()}</text>`);
+    case "general": { let a0 = -Math.PI / 2; const cx = 140, cy = 85, r = 70; return svg(D.cats.map(([n, p], i) => { const a1 = a0 + p * 2 * Math.PI; const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1 - 0.04), y1 = cy + r * Math.sin(a1 - 0.04); const lab = `<text x="${cx + (r + 22) * Math.cos((a0 + a1) / 2)}" y="${cy + (r + 22) * Math.sin((a0 + a1) / 2)}" text-anchor="middle" ${tx} font-size="11">${Math.round(p * 100)}%</text>`; const out = `<path d="M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}" stroke="rgba(0,113,255,${0.22 + i * 0.1})" stroke-width="22" fill="none"/>${lab}`; a0 = a1; return out; }).join("")); }
+    case "bancos": if (!D.ent.length) return svg([0, 1, 2, 3, 4].map((i) => `<path d="M${18 + i * 52} 70l22-14 22 14M${22 + i * 52} 74v40M${36 + i * 52} 74v40M${50 + i * 52} 74v40M${16 + i * 52} 118h48" ${st}/>`).join(""));
+      return svg(D.ent.slice(0, 5).map((e, i) => `<circle cx="${30 + i * 55}" cy="85" r="22" fill="rgba(0,113,255,${i === 2 ? 0 : 0.18})"/><text x="${30 + i * 55}" y="91" text-anchor="middle" ${tx} font-size="15">${esc(e.slice(0, 2).toUpperCase())}</text>`).join(""));
+    case "patrimonio": return svg(spark(D.serie.length > 1 ? D.serie : [3, 4, 3.6, 5, 5.4, 6.2, 6, 7.4]));
     case "inversion": return svg(`<path d="M0 150 C 70 140, 120 40, 280 20" ${st} stroke-dasharray="5 7"/><path d="M0 120 C 90 120, 150 90, 280 60" ${st}/><path d="M0 160 L 280 90" ${st} stroke-dasharray="2 6"/>`);
-    case "presupuesto": return svg(D.bars.map((v, i) => `<rect x="${16 + i * 22}" y="${150 - v * 110}" width="14" height="${v * 110}" rx="3" fill="rgba(0,0,60,.1)"/>`).join(""));
+    case "presupuesto": return svg((D.bars.length ? D.bars : [0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.55, 0.75, 0.65, 0.85, 0.5, 0.7]).map((v, i) => `<rect x="${16 + i * 22}" y="${150 - v * 110}" width="14" height="${v * 110}" rx="3" fill="rgba(0,113,255,0.26)"/>`).join(""));
     case "indicadores": return svg(`<path d="M50 140 A 90 90 0 0 1 230 140" ${st} stroke-width="14"/><path d="M50 140 A 90 90 0 0 1 ${140 + 90 * Math.cos(Math.PI * (1 - D.salud))} ${140 - 90 * Math.sin(Math.PI * (1 - D.salud))}" stroke="rgba(27,235,131,.75)" stroke-width="14" fill="none"/>`);
     case "hipotecas": return svg([0, 1, 2, 3, 4].map((i) => `<path d="M${10 + i * 58} 120l26-22 26 22v34h-52z" ${st}/>`).join("") + `<text x="140" y="44" text-anchor="middle" ${tx} font-size="14">EURÍBOR ${esc(D.eur)}</text>`);
-    case "cuentas": return svg(D.ctas.slice(0, 4).map((c, i) => `<text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(c[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(c[1])}</text>`).join(""));
-    case "conceptos": return svg(D.conc.slice(0, 6).map((c, i) => `<rect x="${(i % 2) * 140 + 10}" y="${20 + Math.floor(i / 2) * 48}" width="${Math.min(124, 20 + c.length * 7)}" height="28" rx="14" fill="rgba(0,0,60,.08)"/><text x="${(i % 2) * 140 + 22}" y="${39 + Math.floor(i / 2) * 48}" ${tx} font-size="12">${esc(c.slice(0, 15))}</text>`).join(""));
-    case "suscripciones": return svg(D.subs.slice(0, 4).map((s, i) => `<text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(s[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(s[1])}</text>`).join(""));
-    case "diario": return svg(D.log.slice(0, 5).map((l, i) => `<text x="12" y="${30 + i * 30}" fill="rgba(0,0,60,.18)" font-family="ui-monospace,monospace" font-size="13">${esc(l.slice(0, 34))}</text>`).join(""));
-    case "sincro": { let s = ""; for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 6 * Math.sqrt(i); s += `<circle cx="${140 + r * Math.cos(a) * 1.6}" cy="${85 + r * Math.sin(a)}" r="2" fill="rgba(0,0,60,${0.06 + (i % 5) * 0.03})"/>`; } return svg(s); }
+    case "cuentas": if (!D.ctas.length) return svg([0, 1].map((i) => `<rect x="${24 + i * 130}" y="${40 + i * 14}" width="110" height="70" rx="10" ${st}/><path d="M${24 + i * 130} ${62 + i * 14}h110" ${st}/>`).join(""));
+      return svg(D.ctas.slice(0, 4).map((c, i) => `<text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(c[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(c[1])}</text>`).join(""));
+    case "conceptos": return svg((D.conc.length ? D.conc : ["Supermercado", "Nómina", "Restaurantes", "Transporte", "Ocio", "Hogar"]).slice(0, 6).map((c, i) => `<rect x="${(i % 2) * 140 + 10}" y="${20 + Math.floor(i / 2) * 48}" width="${Math.min(124, 20 + c.length * 7)}" height="28" rx="14" fill="rgba(0,113,255,0.21)"/><text x="${(i % 2) * 140 + 22}" y="${39 + Math.floor(i / 2) * 48}" ${tx} font-size="12">${esc(c.slice(0, 15))}</text>`).join(""));
+    case "suscripciones": if (!D.subs.length) return svg(`<circle cx="70" cy="85" r="40" ${st}/><path d="M70 45a40 40 0 0 1 38 28" ${st} stroke-width="6"/><circle cx="210" cy="85" r="40" ${st}/><path d="M210 45a40 40 0 0 1 38 28" ${st} stroke-width="6"/>`);
+      return svg(D.subs.slice(0, 4).map((s, i) => `<text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(s[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(s[1])}</text>`).join(""));
+    case "diario": return svg((D.log.length ? D.log : ["09:12 sesion · Ordenador", "09:13 sync · 2 enviados", "12:40 actividad · Alta", "18:05 sync · 1 recibido", "21:30 sesion · Móvil"]).slice(0, 5).map((l, i) => `<text x="12" y="${30 + i * 30}" fill="rgba(0,113,255,0.47)" font-family="ui-monospace,monospace" font-size="13">${esc(l.slice(0, 34))}</text>`).join(""));
+    case "sincro": { let s = ""; for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 6 * Math.sqrt(i); s += `<circle cx="${140 + r * Math.cos(a) * 1.6}" cy="${85 + r * Math.sin(a)}" r="2" fill="rgba(0,113,255,${0.18 + (i % 5) * 0.08})"/>`; } return svg(s); }
   }
   return "";
 }

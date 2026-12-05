@@ -9,6 +9,8 @@ export const estadoChip = (e) => chip(e || "—", { Activa: "i", Activo: "i", "E
 export const avisoChip = (a) => (a === "OK" ? chip("OK", "i") : chip(a, "w"));
 export function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2800); }
 export const opt = (arr, sel, ph) => (ph != null ? `<option value="">${esc(ph)}</option>` : "") + arr.map((v) => { const [val, lab] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(val)}" ${String(val) === String(sel ?? "") ? "selected" : ""}>${esc(lab)}</option>`; }).join("");
+// Para grupos de botones de opción: un <label> dentro de otro hace que el clic marque siempre la primera opción
+export const fieldDiv = (label, input, hint = "", cls = "") => `<div class="f ${cls}"><span>${label}</span>${input}${hint ? `<small>${hint}</small>` : ""}</div>`;
 export const field = (label, input, hint = "", cls = "") => `<label class="f ${cls}"><span>${label}</span>${input}${hint ? `<small>${hint}</small>` : ""}</label>`;
 export const inText = (n, v, a = "") => `<input name="${n}" value="${esc(v ?? "")}" ${a}>`;
 export const inNum = (n, v, a = "") => `<input name="${n}" inputmode="decimal" autocomplete="off" value="${v != null && v !== "" ? String(v).replace(".", ",") : ""}" ${a}>`;

@@ -1,7 +1,7 @@
 import { $, $$, esc, eur, seur, pct, round2, today, nowHM, fdate, stamp, num, uid } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { store } from "../store.js";
-import { card, field, opt, toast, sgn, chip } from "../ui.js";
+import { card, field, fieldDiv, opt, toast, sgn, chip, OK, RED } from "../ui.js";
 import { effects, OPERACIONES } from "../db.js";
 import { adjBlock, bindAdj } from "./adjuntos-ui.js";
 import { confirmar } from "../adjuntos.js";
@@ -19,7 +19,7 @@ export async function renderForm(view, editId, tabArg) {
   const brokers = cat.cuentas.filter((c) => c.tipoCuenta === "Corretaje" && c.estado !== "Baja").map((c) => c.nombre);
   const concAct = cat.conceptos.filter((c) => c.estado === "Activo" || c.nombre === rec?.concepto);
   const last = (await store.getMeta("ultimaCuenta")) || cuentasAct[0];
-  const tabs = [["movimiento", "Movimiento"], ["traspaso", "Traspaso"], ["operacion", "Compra / venta"], ["valoracion", "Valoración"]];
+  const tabs = [["movimiento", "Movimiento"], ["traspaso", "Traspaso"], ["operacion", "Compra / venta"], ["valoracion", "Precio / valoración"]];
   const sen = (c) => effects(cat, cat.concepto.get(c)).sen;
   let body = "";
   if (!cuentasAct.length) body = `<p class="hint">Primero dé de alta al menos una cuenta en <a href="#/datos/cuentas">Base de datos › Cuentas</a>.</p>`;
@@ -34,20 +34,28 @@ export async function renderForm(view, editId, tabArg) {
     ${field("Importe (€)", money("importe", out?.importe))}
     <div class="row2">${field("Fecha", dateIn("fecha", out?.fecha))}${field("Hora", timeIn("hora", out?.hora))}</div>
     ${field("Notas", `<input name="notas" value="${esc(out?.notas || "")}">`, `Se anotan dos filas con los conceptos «${esc(cat.ajustes.traspaso.salida || "?")}» y «${esc(cat.ajustes.traspaso.entrada || "?")}». No cuenta como gasto ni como ingreso.`)}`; }
-  else if (tab === "operacion") body = !cat.activos.length ? `<p class="hint">No hay activos. Dé de alta sus acciones, fondos o criptomonedas en <a href="#/datos/activos">Base de datos › Activos</a>.</p>` : `
-    ${field("Activo", `<select name="activo" required>${opt(cat.activos.map((a) => a.nombre), rec?.activo, "Elija…")}</select>`, `<span id="act-info"></span>`)}
-    ${field("Operación", `<div class="seg">${OPERACIONES.map((o) => `<label><input type="radio" name="operacion" value="${o}" ${(rec?.operacion || "Compra") === o ? "checked" : ""}><span>${o}</span></label>`).join("")}</div>`)}
-    <div class="row2">${field("Importe (€)", money("importe", rec?.importe), "Euros invertidos o cobrados, sin comisión")}${field("Comisiones (€)", money("comisiones", rec?.comisiones ?? "", false))}</div>
+  else if (tab === "operacion") { const ra = rec ? cat.activo.get(rec.activo) : null; const cta0 = ra?.cuenta || brokers[0];
+    body = !brokers.length ? `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/datos/cuentas">Base de datos › Cuentas</a>: es la cuenta del bróker desde la que se compra y se vende.</p>` : `
+    ${field("Cuenta de corretaje (bróker)", `<select name="cuenta" required>${opt(brokers, cta0)}</select>`, `<span id="cash-info"></span>`)}
+    ${field("Activo", `<select name="activo" required></select>`, `<span id="act-info"></span>`)}
+    <div id="act-new" class="row3" hidden>${field("Nombre del activo", `<input name="an_nombre" placeholder="Ej.: Apple, iShares MSCI World, Bono 10 años">`)}${field("Identificación (ticker / ISIN)", `<input name="an_id" placeholder="Ej.: AAPL o IE00B4L5Y983">`)}${field("Tipo de activo", `<select name="an_tipo">${opt(cat.clasif.tipoActivo.map((t) => t.nombre), "Acción")}</select>`)}</div>
+    ${fieldDiv("Operación", `<div class="seg">${OPERACIONES.map((o) => `<label><input type="radio" name="operacion" value="${o}" ${(rec?.operacion || "Compra") === o ? "checked" : ""}><span>${o}</span></label>`).join("")}</div>`)}
+    <div class="row3" id="op-ud">${field("Títulos (unidades)", `<input name="unidades" inputmode="decimal" autocomplete="off" value="${rec?.unidades != null ? String(rec.unidades).replace(".", ",") : ""}" placeholder="0">`)}${field("Precio por título (€)", money("precio", rec?.precio ?? (rec?.unidades ? round2(rec.importe / rec.unidades) : ""), false))}${field("Importe (€)", money("importe", rec?.importe), "Títulos × precio, sin comisión")}</div>
+    ${field("Comisiones (€)", money("comisiones", rec?.comisiones ?? "", false))}
     <div class="total" id="op-total"></div>
     <div class="row2">${field("Fecha", dateIn("fecha", rec?.fecha))}${field("Hora", timeIn("hora", rec?.hora))}</div>
-    ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`;
-  else if (tab === "valoracion") body = !brokers.length ? `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/datos/cuentas">Base de datos › Cuentas</a>.</p>` : `
-    ${field("Cuenta de corretaje", `<select name="cuenta" required>${opt(brokers, rec?.cuenta || brokers[0])}</select>`)}
+    ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`; }
+  else if (tab === "valoracion") { const modo0 = rec ? (rec.activo ? "precio" : "cuenta") : cat.activos.length ? "precio" : "cuenta"; const legado = rec?.activo && rec.precio == null;
+    const actOpts = cat.activos.map((a) => [a.nombre, `${a.nombre}${a.identificador ? " (" + a.identificador + ")" : ""} · ${a.cuenta || "sin cuenta"}`]);
+    body = !brokers.length ? `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/datos/cuentas">Base de datos › Cuentas</a>.</p>` : `
+    ${rec ? `<input type="hidden" name="modo" value="${modo0}">` : fieldDiv("¿Qué quiere anotar?", `<div class="seg"><label><input type="radio" name="modo" value="precio" ${modo0 === "precio" ? "checked" : ""} ${cat.activos.length ? "" : "disabled"}><span>Precio de un activo</span></label><label><input type="radio" name="modo" value="cuenta" ${modo0 === "cuenta" ? "checked" : ""}><span>Valor total de la cuenta</span></label></div>`, "Si no tiene el precio de cada activo, anote lo que vale la cuenta entera del bróker.")}
+    <div id="m-precio" ${modo0 === "precio" ? "" : "hidden"}>${field("Activo", `<select name="vactivo">${opt(actOpts, rec?.activo, "Elija…")}</select>`)}
+      ${legado ? field(`Valor de la posición (€)`, money("valor", rec.valor), "Anotación antigua en euros (sin precio por título)") : field("Precio por título (€)", money("precio", rec?.precio, false))}</div>
+    <div id="m-cuenta" ${modo0 === "cuenta" ? "" : "hidden"}>${field("Cuenta de corretaje", `<select name="cuenta">${opt(brokers, rec?.cuenta || brokers[0])}</select>`)}
+      ${field("Valor total de la cuenta (€)", money("vtotal", rec && !rec.activo ? rec.valor : "", false), "Lo que le muestra el bróker en este momento: posiciones + efectivo")}</div>
     <div class="row2">${field("Fecha", dateIn("fecha", rec?.fecha))}${field("Hora", timeIn("hora", rec?.hora))}</div>
-    ${rec?.activo ? field(`Valor de «${esc(rec.activo)}» (€)`, money("valor", rec.valor)) : field("Valor total de la cuenta (€)", money("valor", rec?.valor), "Lo que le muestra el bróker en este momento: posiciones + efectivo")}
     <div class="result" id="val-res"></div>
-    ${rec ? "" : `<details class="assets"><summary>Detalle por activo (opcional)</summary><div id="val-assets"></div></details>`}
-    ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`;
+    ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`; }
   view.innerHTML = `${rec ? "" : `<div class="tabs">${tabs.map(([k, t]) => `<a href="#/anotar/${k}" class="${k === tab ? "on" : ""}">${t}</a>`).join("")}</div>`}
     ${card(rec ? "Editar anotación" : "", `<form id="frm" novalidate>${body}${body.includes('name="fecha"') ? adjBlock() : ""}<p class="err" id="err"></p>
       <div class="btns"><button class="pri" type="submit">${rec ? "Guardar cambios" : "Guardar"}</button>${rec ? `<button type="button" class="danger" id="del">Anular</button><button type="button" id="cancel">Cancelar</button>` : ""}</div></form>`, "narrow")}
@@ -59,13 +67,33 @@ export async function renderForm(view, editId, tabArg) {
     if (tab === "movimiento" && $("#conc-info")) { const c = cat.concepto.get(val("concepto")); const sub = c ? E.subFor(c.nombre) : null;
       $("#conc-info").innerHTML = c ? `${chip(c.transaccion, c.transaccion === "Gasto" ? "g" : c.transaccion === "Ingreso" ? "i" : "n")} ${esc(c.categoria)}${c.estado !== "Activo" ? " · " + chip(c.estado, "w") : ""}${sub ? ` · Suscripción <b>${esc(sub.nombre)}</b>: ${eur(sub.cuantia)} ${sub.pago.toLowerCase()}` : ""}` : val("concepto") ? chip("No existe en la base de datos", "w") : "";
       if (sub && ev?.target?.name === "concepto" && !rec) { const imp = F.elements.importe; if (!imp.value || imp.value === autoImp) { imp.value = String(sub.cuantia).replace(".", ","); autoImp = imp.value; } if (sub.cuenta && cuentasAct.includes(sub.cuenta)) F.elements.cuenta.value = sub.cuenta; } }
-    if (tab === "operacion" && $("#act-info")) { const a = cat.activo.get(val("activo")); $("#act-info").textContent = a ? `${a.tipoActivo} · ${a.cuenta}` : ""; const op = F.elements.operacion?.value || "Compra"; const i = num(val("importe")) || 0, c = num(val("comisiones")) || 0;
+    if (tab === "operacion" && $("#act-info")) {
+      const cta = val("cuenta"), op = F.elements.operacion?.value || "Compra", st = stamp(val("fecha"), val("hora"));
+      const sel = F.elements.activo; if (sel.dataset.cta !== cta) { sel.dataset.cta = cta; const as = cat.activos.filter((a) => a.cuenta === cta); const cur = sel.value || rec?.activo || "";
+        sel.innerHTML = opt(as.map((a) => [a.nombre, `${a.nombre}${a.identificador ? " (" + a.identificador + ")" : ""}`]), cur, as.length ? "Elija…" : null) + `<option value="__nuevo" ${!as.length ? "selected" : ""}>＋ Nuevo activo…</option>`; }
+      const nuevo = sel.value === "__nuevo"; $("#act-new").hidden = !nuevo || op !== "Compra"; const a = nuevo ? null : cat.activo.get(sel.value);
+      $("#op-ud").querySelectorAll("label")[0].hidden = $("#op-ud").querySelectorAll("label")[1].hidden = op === "Dividendo";
+      // títulos y efectivo en ese momento, sin contar esta misma anotación si se está editando
+      const recSt = rec?.tipo === "operacion" ? stamp(rec.fecha, rec.hora) : Infinity, recEf = !rec || recSt > st ? 0 : rec.operacion === "Compra" ? rec.importe + (rec.comisiones || 0) : -(rec.importe - (rec.comisiones || 0));
+      const ef = E.efectivoAt(cta, st) + recEf; let uIni = a ? E.estadoActivo(a.nombre, st).u : 0;
+      if (rec && a && rec.activo === a.nombre && recSt <= st && rec.unidades) uIni += rec.operacion === "Compra" ? -rec.unidades : rec.unidades;
+      if (op === "Venta total" && a && uIni > 0) { F.elements.unidades.value = String(Math.round(uIni * 1e6) / 1e6).replace(".", ","); }
+      const u = num(val("unidades")), pr = num(val("precio")), c = num(val("comisiones")) || 0;
+      if (op !== "Dividendo" && u > 0 && pr > 0 && (ev?.target?.name === "unidades" || ev?.target?.name === "precio" || ev?.target?.name === "operacion" || !val("importe"))) F.elements.importe.value = String(round2(u * pr)).replace(".", ",");
+      const i = num(val("importe")) || 0, coste = op === "Compra" ? i + c : 0;
+      $("#cash-info").innerHTML = `Efectivo disponible en el bróker ${val("fecha") ? "ese día" : ""}: <b style="color:${ef - coste < -0.005 ? RED : OK}">${eur(ef)}</b>${op === "Compra" && i ? ` · tras la compra: ${eur(ef - coste)}` : ""}`;
+      $("#act-info").innerHTML = nuevo ? "Se dará de alta en Base de datos › Activos." : a ? `${esc(a.tipoActivo || "")}${a.identificador ? " · " + esc(a.identificador) : ""} · en cartera: <b>${String(Math.round(uIni * 1e6) / 1e6).replace(".", ",")} títulos</b>` : "";
       $("#op-total").innerHTML = i ? `${op === "Compra" ? "Total cargado por el bróker" : "Total abonado por el bróker"}: <b>${eur(op === "Compra" ? i + c : i - c)}</b>` : ""; }
-    if (tab === "valoracion" && $("#val-res")) { const cta = val("cuenta"), v = num(val("valor")); const st = stamp(val("fecha"), val("hora"));
-      if (!rec?.activo && v != null) { const ap = E.aportAt(cta, st); const b = E.brokers().find((x) => x.cuenta === cta); const prev = b?.historial.filter((h) => stamp(h.fecha, h.hora) < st && h.id !== rec?.id).pop();
-        const g = v - ap; $("#val-res").innerHTML = `<div>Aportado por usted hasta ese momento: <b>${eur(ap)}</b></div><div class="big" style="color:${sgn(g)}">${g >= 0 ? "Ha ganado" : "Ha perdido"} ${eur(Math.abs(g))} <small>${ap > 0 ? pct(g / ap) : ""}</small></div>${prev ? `<div>Desde la valoración anterior (${fdate(prev.fecha)}): <b style="color:${sgn(g - prev.resultado)}">${seur(g - prev.resultado)}</b></div>` : ""}`; }
-      else $("#val-res").innerHTML = "";
-      const box = $("#val-assets"); if (box && box.dataset.cta !== cta) { box.dataset.cta = cta; const as = cat.activos.filter((a) => a.cuenta === cta); box.innerHTML = as.length ? as.map((a, k) => field(esc(a.nombre), `<input name="va_${k}" data-activo="${esc(a.nombre)}" inputmode="decimal" placeholder="Sin anotar">`)).join("") : `<p class="hint">Esta cuenta no tiene activos.</p>`; } }
+    if (tab === "valoracion" && $("#val-res")) {
+      const modo = F.elements.modo?.value || (F.querySelector("input[name=modo]:checked")?.value) || "cuenta"; $("#m-precio").hidden = modo !== "precio"; $("#m-cuenta").hidden = modo !== "cuenta";
+      const st = stamp(val("fecha"), val("hora"));
+      if (modo === "precio") { const a = cat.activo.get(val("vactivo")), pr = num(val("precio"));
+        if (a && pr != null) { const u = E.estadoActivo(a.nombre, st).u, prev = E.preciosDe(a.nombre).filter((p) => p.st < st && p.id !== rec?.id).pop(), cost = E.estadoActivo(a.nombre, st).coste;
+          $("#val-res").innerHTML = `<div>${String(Math.round(u * 1e6) / 1e6).replace(".", ",")} títulos × ${eur(pr)} = <b>${eur(u * pr)}</b> en «${esc(a.cuenta || "")}»</div>${prev ? `<div>Precio anterior: ${eur(prev.precio)} (${fdate(prev.fecha)}) · <span style="color:${sgn(pr - prev.precio)}">${pct((pr - prev.precio) / prev.precio)}</span></div>` : ""}${cost > 0 ? `<div class="big" style="color:${sgn(u * pr - cost)}">${u * pr - cost >= 0 ? "Gana" : "Pierde"} ${eur(Math.abs(u * pr - cost))} <small>${pct((u * pr - cost) / cost)} sobre lo invertido</small></div>` : ""}`; }
+        else $("#val-res").innerHTML = ""; }
+      else { const cta = val("cuenta"), v = num(val("vtotal"));
+        if (v != null) { const ap = E.aportAt(cta, st); const g = v - ap; $("#val-res").innerHTML = `<div>Aportado por usted hasta ese momento: <b>${eur(ap)}</b></div><div class="big" style="color:${sgn(g)}">${g >= 0 ? "Ha ganado" : "Ha perdido"} ${eur(Math.abs(g))} <small>${ap > 0 ? pct(g / ap) : ""}</small></div>`; }
+        else $("#val-res").innerHTML = ""; } }
   };
   if (!F) return;
   F.addEventListener("input", live); F.addEventListener("change", live); live();
@@ -86,12 +114,28 @@ export async function renderForm(view, editId, tabArg) {
       const g = rec?.grupo || uid("t"); const o = pair?.find((r) => sen(r.concepto) === "Salida"), i = pair?.find((r) => sen(r.concepto) === "Entrada");
       out = [{ ...(o || { id: uid("m") }), tipo: "registro", grupo: g, titulo: `Traspaso a ${h}`, fecha, hora, cuenta: d, concepto: tc.salida, importe: round2(imp), notas, anulado: false },
              { ...(i || { id: uid("m") }), tipo: "registro", grupo: g, titulo: `Traspaso desde ${d}`, fecha, hora, cuenta: h, concepto: tc.entrada, importe: round2(imp), notas, anulado: false }]; }
-    if (tab === "operacion") { const a = val("activo"), op = F.elements.operacion.value, imp = num(val("importe")), com = num(val("comisiones")) || 0;
-      if (!a) return err("Elija el activo."); if (!(imp > 0)) return err("El importe debe ser mayor que cero."); if (com < 0) return err("Las comisiones no pueden ser negativas.");
-      out = [{ ...(rec || { id: uid("o") }), tipo: "operacion", fecha, hora, activo: a, operacion: op, importe: round2(imp), comisiones: round2(com), notas, anulado: false }]; }
-    if (tab === "valoracion") { const cta = val("cuenta"), v = num(val("valor")); if (v == null || v < 0) return err("Indique el valor en euros.");
-      out = [{ ...(rec || { id: uid("v") }), tipo: "valoracion", fecha, hora, cuenta: cta, activo: rec?.activo || "", valor: round2(v), notas, anulado: false }];
-      if (!rec) $$("#val-assets input").forEach((inp) => { const x = num(inp.value); if (x != null) out.push({ id: uid("v"), tipo: "valoracion", fecha, hora, cuenta: cta, activo: inp.dataset.activo, valor: round2(x), notas: "", anulado: false }); }); }
+    if (tab === "operacion") { const cta = val("cuenta"), op = F.elements.operacion.value, com = num(val("comisiones")) || 0; let a = val("activo"); const extra = [];
+      if (!cta) return err("Elija la cuenta del bróker.");
+      if (a === "__nuevo") { if (op !== "Compra") return err("Un activo nuevo solo puede empezar con una compra."); const nm = val("an_nombre"); if (!nm) return err("Indique el nombre del activo.");
+        if (cat.activo.has(nm)) return err("Ya existe un activo con ese nombre: elíjalo en la lista."); a = nm;
+        extra.push({ id: uid("ka"), tipo: "activo", nombre: nm, identificador: val("an_id"), tipoActivo: val("an_tipo"), cuenta: cta, notas: "", anulado: false }); }
+      if (!a) return err("Elija el activo.");
+      const u = num(val("unidades")), pr = num(val("precio")), imp = num(val("importe"));
+      if (op !== "Dividendo" && !(u > 0)) return err("Indique el número de títulos.");
+      if (!(imp > 0)) return err("El importe debe ser mayor que cero."); if (com < 0) return err("Las comisiones no pueden ser negativas.");
+      const st = stamp(fecha, hora), recSt = rec ? stamp(rec.fecha, rec.hora) : Infinity, recEf = !rec || recSt > st ? 0 : rec.operacion === "Compra" ? rec.importe + (rec.comisiones || 0) : -(rec.importe - (rec.comisiones || 0));
+      const ef = E.efectivoAt(cta, st) + recEf;
+      if (op === "Compra" && imp + com > ef + 0.005) return err(`No hay efectivo suficiente en «${cta}»: dispone de ${eur(ef)} y la compra cuesta ${eur(imp + com)}. Anote antes un traspaso al bróker (pestaña Traspaso).`);
+      if (op.startsWith("Venta") && extra.length === 0) { let held = E.estadoActivo(a, st).u; if (rec && rec.activo === a && recSt <= st && rec.unidades) held += rec.operacion === "Compra" ? -rec.unidades : rec.unidades;
+        if (E.conTitulos(a) && u > held + 1e-9) return err(`Solo tiene ${String(Math.round(held * 1e6) / 1e6).replace(".", ",")} títulos de «${a}» en esa fecha.`); }
+      out = [{ ...(rec || { id: uid("o") }), tipo: "operacion", fecha, hora, activo: a, operacion: op, ...(op !== "Dividendo" ? { unidades: u, precio: pr ?? round2(imp / u) } : {}), importe: round2(imp), comisiones: round2(com), notas, anulado: false }, ...extra]; }
+    if (tab === "valoracion") { const modo = F.elements.modo?.value || F.querySelector("input[name=modo]:checked")?.value || "cuenta";
+      if (modo === "precio") { const a = cat.activo.get(val("vactivo")); if (!a) return err("Elija el activo.");
+        if (rec?.activo && rec.precio == null) { const v = num(val("valor")); if (v == null || v < 0) return err("Indique el valor en euros."); out = [{ ...rec, fecha, hora, cuenta: a.cuenta, activo: a.nombre, valor: round2(v), notas, anulado: false }]; }
+        else { const pr = num(val("precio")); if (!(pr >= 0) || pr == null) return err("Indique el precio por título."); const { valor, ...base } = rec || {};
+          out = [{ ...(rec ? base : { id: uid("v") }), tipo: "valoracion", fecha, hora, cuenta: a.cuenta, activo: a.nombre, precio: pr, notas, anulado: false }]; } }
+      else { const cta = val("cuenta"), v = num(val("vtotal")); if (v == null || v < 0) return err("Indique el valor total de la cuenta en euros.");
+        out = [{ ...(rec || { id: uid("v") }), tipo: "valoracion", fecha, hora, cuenta: cta, activo: "", valor: round2(v), notas, anulado: false }]; } }
     if (!out.length) return;
     if (ADJ) { const dest = out.find((r) => r.id === rec?.id) || out[0]; for (const r of out) if (r !== dest && r.adjuntos) r.adjuntos = []; dest.adjuntos = ADJ.finales(); await confirmar(ADJ.nuevos, ADJ.quitados); }
     await ctx.save(out); toast(rec ? "Cambios guardados" : "Anotación guardada");
