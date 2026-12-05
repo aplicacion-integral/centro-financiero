@@ -6,6 +6,7 @@ export const APP_VERSIONS = [
     "Bancos: resumen y saldos mensuales agrupables por tipo de cuenta, estado o entidad, con buscador y opción de ocultar las cuentas de baja.",
     "Nueva página Ajustes › Sincronización: cuenta de Microsoft vinculada, estado y último error de OneDrive, carpeta y archivos, libro de Excel de base con su historial de importaciones y dispositivos que usan la aplicación.",
     "Nueva pestaña Diario: sesiones (móvil u ordenador, duración activa), sincronizaciones y errores de OneDrive, importaciones y errores del Excel y actividad detallada (altas, cambios con valor anterior y nuevo, anulaciones).",
+    "Varios usuarios: si en un mismo navegador entra otra cuenta de Microsoft, se borran los datos locales de la anterior; al cerrar sesión se borran los datos del dispositivo (siguen en OneDrive).",
     "Informes en PDF: diario del sistema (accesos, sincronizaciones, Excel, actividad o todo) e informe económico anual desde Inicio con portada, comentarios automáticos, tablas, gráficos, quesitos y el registro contable completo por mes y día."] },
   { v: "2.0.0", f: "05/12/2026", t: "La aplicación replica el libro completo", items: [
     "Nueva sección «Base de datos» con Cuentas, Conceptos, Clasificaciones, Suscripciones y Activos, todo editable desde la web. Los cambios de nombre se propagan solos a todos los movimientos.",

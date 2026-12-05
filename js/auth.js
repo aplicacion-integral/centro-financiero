@@ -36,7 +36,7 @@ export const auth = {
     const j = await r.json();
     if (!r.ok) { const e = new Error(j.error_description || j.error || "Error de autenticación"); e.code = j.error; throw e; }
     let account = tok?.account || null;
-    if (j.id_token) { try { const p = JSON.parse(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); account = { name: p.name, user: p.preferred_username || p.email }; } catch {} }
+    if (j.id_token) { try { const p = JSON.parse(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); account = { name: p.name, user: p.preferred_username || p.email, id: p.oid || p.sub || p.preferred_username }; } catch {} }
     tok = { access_token: j.access_token, refresh_token: j.refresh_token || tok?.refresh_token, exp: Date.now() + (j.expires_in - 120) * 1000, account };
     await store.setMeta("token", tok);
   },

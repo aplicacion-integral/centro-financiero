@@ -33,7 +33,7 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-demo", () => ctx.startDemo());
   on("#s-real", async () => { if (!confirm("Se borrarán los datos de ejemplo de este dispositivo. ¿Continuar?")) return; await store.clearAll(); auth.login(); });
   on("#s-sync", async () => { await syncNow(); await ctx.reload(); renderAjustes(view); });
-  on("#s-out", async () => { await auth.logout(); renderAjustes(view); }); on("#s-in", () => auth.login());
+  on("#s-out", () => ctx.logout()); on("#s-in", () => auth.login());
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
   $("#s-dev").onchange = async (e) => { await store.setMeta("device", e.target.value.trim()); setDeviceName(e.target.value.trim()); toast("Guardado"); };
@@ -64,6 +64,6 @@ async function sincro(view, head) {
     : `<p>Aún no se ha importado ningún libro de Excel.</p><p class="hint">Puede importarlo en Ajustes › General.</p>`)}
   ${card("Dispositivos que usan la aplicación", devs.length ? `<ul class="rows">${devs.map((e) => `<li><div><b>${esc(e.devName || "Sin nombre")}</b><small>${esc(e.disp)}</small></div><span class="amt"><small>Último uso ${new Date(e.fin).toLocaleString("es-ES")}</small></span></li>`).join("")}</ul>` : `<p class="hint">Sin datos todavía.</p>`)}`;
   const on = (id, fn) => $(id)?.addEventListener("click", fn);
-  on("#s-sync", async () => { await syncNow(); await ctx.reload(); }); on("#s-out", async () => { await auth.logout(); renderAjustes(view, "sincronizacion"); }); on("#s-in", () => auth.login());
+  on("#s-sync", async () => { await syncNow(); await ctx.reload(); }); on("#s-out", () => ctx.logout()); on("#s-in", () => auth.login());
   if ($("#s-ex")) mountTable($("#s-ex"), { rows: ex, cols: [{ k: "t", t: "Fecha", f: (v) => new Date(v).toLocaleString("es-ES") }, { k: "archivo", t: "Archivo" }, { k: "k", t: "Resultado", f: (v, e) => (v === "excel" ? chip("Correcto", "i") + " " + esc(e.resumen || "") : chip("Error", "g") + " " + esc(e.error)) }, { k: "devName", t: "Dispositivo" }] });
 }

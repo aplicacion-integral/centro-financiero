@@ -72,8 +72,14 @@ onSync((st) => { S.sync = st; paintSync();
 let lastErr = null;
 async function persistLog(rec) { rec = { ...rec, mod: new Date().toISOString() }; await store.put(rec); if (!S.demo) { await store.queue(rec.id); S.pending.add(rec.id); }
   const i = S.recs.findIndex((r) => r.id === rec.id); if (i >= 0) S.recs[i] = rec; else S.recs.push(rec); paintSync(); }
-Object.assign(ctx, { save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
+Object.assign(ctx, { logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
 
+async function logout() {
+  const pend = [...S.pending].filter((id) => !id.startsWith("log-")).length;
+  if (pend && !confirm(`Hay ${pend} anotaciones sin enviar a OneDrive que se perderán si cierra la sesión ahora. ¿Cerrar igualmente?`)) return;
+  if (!pend && !confirm("Se cerrará la sesión y se borrarán los datos guardados en este dispositivo (siguen en su OneDrive). ¿Continuar?")) return;
+  await auth.logout(); await store.clearAll(); location.hash = "#/inicio"; location.reload();
+}
 // ------------------------------------------------------------------ navegación
 const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
   inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11", indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3", datos: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
@@ -160,7 +166,11 @@ async function importExcel(file, historico) {
 (async function boot() {
   shell();
   let loggedIn = null;
-  try { await auth.load(); const t = await auth.handleRedirect(); if (t) { loggedIn = t.account?.user || ""; if (!(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); } }
+  try { await auth.load(); const t = await auth.handleRedirect(); if (t) { loggedIn = t.account?.user || "";
+      // Si entra otra cuenta en este navegador, se borran los datos locales de la anterior (siguen a salvo en su OneDrive)
+      const owner = await store.getMeta("owner"), me = t.account?.id || loggedIn;
+      if (owner && owner !== me) { const tok = await store.getMeta("token"); await store.clearAll(); await store.setMeta("token", tok); toast("Se ha cambiado de cuenta: se han cargado los datos de la nueva cuenta."); }
+      await store.setMeta("owner", me); if (!(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); } }
   catch (e) { toast("Inicio de sesión: " + e.message); }
   await store.delMeta("catalog"); await store.delMeta("excel");
   await reload(); render();
