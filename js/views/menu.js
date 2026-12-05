@@ -1,0 +1,112 @@
+// Menú de inicio: pantalla de entrada con accesos rápidos y un mosaico de secciones.
+// Cada mosaico lleva de fondo un dibujo tenue hecho con sus propios datos (no imágenes).
+import { $, esc, eur, MESES } from "../util.js";
+import { S } from "../ctx.js";
+import { auth } from "../auth.js";
+
+const I = {   // iconos (trazo 24×24)
+  inicio: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6",
+  anotar: "M12 5v14M5 12h14",
+  registro: "M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  general: "M21 12a9 9 0 1 1-9-9v9z M15 3.5A9 9 0 0 1 20.5 9H15z",
+  bancos: "M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z",
+  patrimonio: "M3 3v18h18M7 15l4-4 3 3 6-7",
+  inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2",
+  presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11",
+  indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3",
+  hipotecas: "M3 11l9-7 9 7M6 9.5V20h12V9.5M9 14h6M12 11v6",
+  cuentas: "M3 6h18v12H3zM3 10h18M7 15h4",
+  conceptos: "M20 12l-8 8-9-9V3h8zM7.5 7.5h.01",
+  suscripciones: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
+  diario: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8",
+  sincro: "M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3M8 17l4-4 4 4M12 13v9",
+};
+const ico = (k, s = 30) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${I[k]}"/></svg>`;
+
+const TILES = [
+  ["inicio", "Inicio", "Resumen", "#/inicio"], ["anotar", "Anotar", "Movimientos", "#/anotar"], ["registro", "Registro contable", "", "#/movimientos"],
+  ["general", "Análisis", "General", "#/analisis/general"], ["bancos", "Análisis", "Bancos", "#/analisis/bancos"], ["patrimonio", "Análisis", "Patrimonio", "#/analisis/patrimonio"],
+  ["inversion", "Inversión", "", "#/inversion"], ["presupuesto", "Presupuesto", "", "#/presupuesto"], ["indicadores", "Indicadores", "", "#/indicadores"],
+  ["hipotecas", "Gestiones Hipotecarias", "", "#/hipotecas"], ["cuentas", "Base de datos", "Cuentas", "#/datos/cuentas"], ["conceptos", "Base de datos", "Conceptos", "#/datos/conceptos"],
+  ["suscripciones", "Base de datos", "Suscripciones", "#/datos/suscripciones"], ["diario", "Diario", "", "#/diario"], ["sincro", "Ajustes", "Sincronización", "#/ajustes/sincronizacion"],
+];
+let orden = "seccion", filtro = "";
+
+// ---- dibujos de fondo (viewBox 280×170, trazos tenues)
+const W = 280, H = 170, st = 'stroke="rgba(244,247,249,.16)" fill="none" stroke-width="2"', tx = 'fill="rgba(244,247,249,.2)" font-family="system-ui" font-weight="600"';
+const svg = (inner) => `<svg class="deco" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`;
+function spark(vals, y0 = 30, y1 = 150) {
+  if (vals.length < 2) return "";
+  const mn = Math.min(...vals), mx = Math.max(...vals), sp = mx - mn || 1;
+  const pts = vals.map((v, i) => [10 + (i * (W - 20)) / (vals.length - 1), y1 - ((v - mn) / sp) * (y1 - y0)]);
+  return `<polyline points="${pts.map((p) => p.join(",")).join(" ")}" ${st}/>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="rgba(244,247,249,.22)"/>`).join("")}`;
+}
+function deco(k, D) {
+  const d = new Date();
+  switch (k) {
+    case "inicio": return svg(`<text x="14" y="40" ${tx} font-size="12">PATRIMONIO</text><text x="14" y="62" ${tx} font-size="20">${esc(D.pat)}</text><text x="190" y="140" ${tx} font-size="12">AHORRO</text><text x="190" y="160" ${tx} font-size="16">${esc(D.aho)}</text>`);
+    case "anotar": return svg([40, 85, 130].map((y) => `<path d="M24 ${y - 12}l-8 14h8l-6 14" ${st}/><rect x="52" y="${y - 6}" width="${120 + (y % 70)}" height="12" rx="6" fill="rgba(244,247,249,.08)"/>`).join(""));
+    case "registro": return svg([-1, 1].map((o, i) => `<rect x="${i ? 196 : 4}" y="44" width="80" height="80" rx="14" fill="rgba(244,247,249,.06)"/><text x="${i ? 236 : 44}" y="98" text-anchor="middle" ${tx} font-size="28">${new Date(d.getFullYear(), d.getMonth(), d.getDate() + o).getDate()}</text>`).join("") + `<text x="140" y="26" text-anchor="middle" ${tx} font-size="18">${MESES[d.getMonth()].slice(0, 3).toLowerCase()}</text>`);
+    case "general": { let a0 = -Math.PI / 2; const cx = 140, cy = 85, r = 70; return svg(D.cats.map(([n, p], i) => { const a1 = a0 + p * 2 * Math.PI; const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1 - 0.04), y1 = cy + r * Math.sin(a1 - 0.04); const lab = `<text x="${cx + (r + 22) * Math.cos((a0 + a1) / 2)}" y="${cy + (r + 22) * Math.sin((a0 + a1) / 2)}" text-anchor="middle" ${tx} font-size="11">${Math.round(p * 100)}%</text>`; const out = `<path d="M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}" stroke="rgba(244,247,249,${0.1 + i * 0.05})" stroke-width="22" fill="none"/>${lab}`; a0 = a1; return out; }).join("")); }
+    case "bancos": return svg(D.ent.slice(0, 5).map((e, i) => `<circle cx="${30 + i * 55}" cy="85" r="22" fill="rgba(244,247,249,${i === 2 ? 0 : 0.1})"/><text x="${30 + i * 55}" y="91" text-anchor="middle" ${tx} font-size="15">${esc(e.slice(0, 2).toUpperCase())}</text>`).join(""));
+    case "patrimonio": return svg(spark(D.serie));
+    case "inversion": return svg(`<path d="M0 150 C 70 140, 120 40, 280 20" ${st} stroke-dasharray="5 7"/><path d="M0 120 C 90 120, 150 90, 280 60" ${st}/><path d="M0 160 L 280 90" ${st} stroke-dasharray="2 6"/>`);
+    case "presupuesto": return svg(D.bars.map((v, i) => `<rect x="${16 + i * 22}" y="${150 - v * 110}" width="14" height="${v * 110}" rx="3" fill="rgba(244,247,249,.1)"/>`).join(""));
+    case "indicadores": return svg(`<path d="M50 140 A 90 90 0 0 1 230 140" ${st} stroke-width="14"/><path d="M50 140 A 90 90 0 0 1 ${140 + 90 * Math.cos(Math.PI * (1 - D.salud))} ${140 - 90 * Math.sin(Math.PI * (1 - D.salud))}" stroke="rgba(27,235,131,.35)" stroke-width="14" fill="none"/>`);
+    case "hipotecas": return svg([0, 1, 2, 3, 4].map((i) => `<path d="M${10 + i * 58} 120l26-22 26 22v34h-52z" ${st}/>`).join("") + `<text x="140" y="44" text-anchor="middle" ${tx} font-size="14">EURÍBOR ${esc(D.eur)}</text>`);
+    case "cuentas": return svg(D.ctas.slice(0, 4).map((c, i) => `<text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(c[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(c[1])}</text>`).join(""));
+    case "conceptos": return svg(D.conc.slice(0, 6).map((c, i) => `<rect x="${(i % 2) * 140 + 10}" y="${20 + Math.floor(i / 2) * 48}" width="${Math.min(124, 20 + c.length * 7)}" height="28" rx="14" fill="rgba(244,247,249,.08)"/><text x="${(i % 2) * 140 + 22}" y="${39 + Math.floor(i / 2) * 48}" ${tx} font-size="12">${esc(c.slice(0, 15))}</text>`).join(""));
+    case "suscripciones": return svg(D.subs.slice(0, 4).map((s, i) => `<text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(s[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(s[1])}</text>`).join(""));
+    case "diario": return svg(D.log.slice(0, 5).map((l, i) => `<text x="12" y="${30 + i * 30}" fill="rgba(244,247,249,.18)" font-family="ui-monospace,monospace" font-size="13">${esc(l.slice(0, 34))}</text>`).join(""));
+    case "sincro": { let s = ""; for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 6 * Math.sqrt(i); s += `<circle cx="${140 + r * Math.cos(a) * 1.6}" cy="${85 + r * Math.sin(a)}" r="2" fill="rgba(244,247,249,${0.06 + (i % 5) * 0.03})"/>`; } return svg(s); }
+  }
+  return "";
+}
+
+function datos() {
+  const E = S.E, now = new Date(), y = now.getFullYear();
+  const Y = E.year(y), mt = Y.months.filter((m) => !m.fut);
+  const gasCat = new Map(); for (const x of E.L) if (x.y === y && E.isGas(x)) gasCat.set(x.categoria || "Otros", (gasCat.get(x.categoria || "Otros") || 0) + x.imp);
+  const totG = [...gasCat.values()].reduce((a, b) => a + b, 0) || 1;
+  const cats = [...gasCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, v]) => [n, v / totG]);
+  const resto = 1 - cats.reduce((s, c) => s + c[1], 0); if (resto > 0.01) cats.push(["Resto", resto]);
+  const maxG = Math.max(1, ...mt.map((m) => m.gas));
+  const ev = (S.recs.filter((r) => r.tipo === "diario").sort((a, b) => (a.id < b.id ? 1 : -1))[0]?.items || []).slice(-5).reverse();
+  return {
+    pat: eur(E.patrimonioDay(E.today)), aho: eur(mt.reduce((s, m) => s + m.aho, 0)),
+    cats: cats.length ? cats : [["", 1]], ent: [...new Set(S.cat.cuentas.map((c) => c.entidad || c.nombre))].filter(Boolean),
+    serie: mt.map((m) => m.pfin).filter((v) => v != null), bars: mt.map((m) => m.gas / maxG),
+    salud: (() => { try { return Math.max(0, Math.min(1, S.kpiCache?.get(`${y}`)?.salud ?? 0.6)); } catch { return 0.6; } })(),
+    eur: (S.cat.ajustes.hipotecas?.euribor?.valor ?? 3.314).toFixed(3).replace(".", ",") + " %",
+    ctas: E.cuentas.filter((c) => c.estado !== "Baja").map((c) => [c.nombre.slice(0, 22), eur(c.saldo)]),
+    conc: S.cat.conceptos.map((c) => c.nombre), subs: (E.subsActivas || []).map((s) => [s.nombre.slice(0, 22), eur(s.mensual || 0) + "/mes"]),
+    log: ev.map((e) => `${(e.t || "").slice(11, 16)} ${e.k}${e.desc ? " · " + e.desc : ""}`),
+  };
+}
+
+export function renderMenu(view) {
+  const D = datos(), acc = auth.account(), nombre = (acc?.name || "").split(" ")[0];
+  const ult = S.recs.filter((r) => r.tipo === "registro" && !r.anulado).sort((a, b) => (`${b.fecha} ${b.hora || ""}` > `${a.fecha} ${a.hora || ""}` ? 1 : -1))[0];
+  const h = new Date().getHours(), saludo = h < 7 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
+  const fecha = (f) => { const [yy, mm, dd] = f.split("-"); return `${Number(dd)} ${MESES[Number(mm) - 1].slice(0, 3).toLowerCase()} '${yy.slice(2)}`; };
+  view.innerHTML = `<div class="mn">
+    <div class="mn-head"><div><h1>Menú principal</h1><p>${saludo}${nombre ? ", " + esc(nombre) : ""}. ¿Qué quiere consultar?</p></div>
+      <div class="mn-tools"><label class="mn-search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="mn-q" placeholder="Búsqueda" value="${esc(filtro)}" autocomplete="off"></label>
+      <button id="mn-sort" class="mn-round" title="${orden === "seccion" ? "Ordenar alfabéticamente" : "Ordenar por sección"}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 20V4M3 8l4-4 4 4M14 6h7M14 12h5M14 18h3"/></svg></button></div></div>
+    <div class="mn-quick">
+      <a class="mn-new" href="#/anotar"><span>＋</span> Nueva anotación</a>
+      ${ult ? `<a class="mn-card" href="#/editar/${encodeURIComponent(ult.id)}"><i>★</i><b>${esc(ult.titulo || ult.concepto)}</b><small>${esc(ult.cuenta)}, ${eur(ult.importe)} • ${fecha(ult.fecha)}</small></a>` : ""}
+      <a class="mn-card" href="#/analisis/patrimonio"><i>◆</i><b>Patrimonio ${esc(D.pat)}</b><small>Ahorro ${new Date().getFullYear()}: ${esc(D.aho)}</small></a>
+    </div></div>
+  <div class="mn-band"></div>
+  <div class="mn mn-gridwrap"><div class="mn-grid" id="mn-grid"></div></div>`;
+  const pinta = () => {
+    const q = filtro.trim().toLowerCase();
+    let list = TILES.filter(([, a, b]) => !q || `${a} ${b}`.toLowerCase().includes(q));
+    if (orden === "alfa") list = [...list].sort((x, y) => `${x[1]} ${x[2]}`.localeCompare(`${y[1]} ${y[2]}`, "es"));
+    $("#mn-grid").innerHTML = list.map(([k, a, b, href]) => `<a class="mn-tile" href="${href}"><div class="mn-prev">${deco(k, D)}<span class="mn-ico">${ico(k)}</span></div><div class="mn-lab">${esc(a)}${b ? ` <em>·</em> ${esc(b)}` : ""}</div></a>`).join("") || `<p class="mn-empty">Ninguna sección coincide con «${esc(filtro)}».</p>`;
+  };
+  pinta();
+  $("#mn-q").addEventListener("input", (e) => { filtro = e.target.value; pinta(); });
+  $("#mn-sort").onclick = () => { orden = orden === "seccion" ? "alfa" : "seccion"; pinta(); $("#mn-sort").title = orden === "seccion" ? "Ordenar alfabéticamente" : "Ordenar por sección"; };
+}

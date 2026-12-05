@@ -1,5 +1,14 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.4.0", f: "05/12/2026", t: "Menú de inicio", items: [
+    "Al abrir la aplicación o al iniciar sesión se entra por un menú de mosaicos: búsqueda de secciones, orden por sección o alfabético, accesos rápidos (nueva anotación, última anotación y patrimonio) y quince mosaicos con un dibujo de fondo hecho con sus propios datos.",
+    "El menú está siempre a mano desde el logotipo de la barra superior y desde «Menú» en la navegación; en Ajustes › General se puede elegir abrir directamente el resumen."] },
+  { v: "2.3.0", f: "05/12/2026", t: "Gestiones Hipotecarias", items: [
+    "Nueva pestaña «Gestiones Hipotecarias»: con sus ingresos, gastos, capacidad de ahorro y saldos del registro contable calcula el precio máximo de vivienda que puede permitirse y ordena las ofertas de hipoteca publicadas por las entidades.",
+    "Para cada oferta: cuota inicial y tras el periodo fijo, cuota con el euríbor un punto más alto y más bajo, porcentaje de endeudamiento, ingresos netos mínimos, ahorro necesario (entrada, impuestos y gastos), precio máximo y coste total; motivo cuando no es viable (ahorro, endeudamiento, préstamo o ingresos mínimos, edad).",
+    "Impuestos de compra de las 17 comunidades, los tres territorios forales vascos, Ceuta y Melilla: ITP con sus escalas por tramos, supuestos reducidos seleccionables, IVA o IGIC y AJD en obra nueva; gastos de notaría, registro, gestoría y tasación estimados.",
+    "Euríbor a 12 meses: consulta en línea al Banco Central Europeo, con el dato oficial del Banco de España como respaldo y posibilidad de indicarlo a mano.",
+    "Doce ofertas de referencia de nueve entidades con su fuente y fecha (Rankia, 01/12/2026), que se pueden corregir con lo que ofrezca su banco, ocultar o ampliar; los cambios se guardan en OneDrive."] },
   { v: "2.2.0", f: "05/12/2026", t: "Archivo compacto en OneDrive y cierre de ejercicio", items: [
     "Compactación automática: cada bimestre (enero–febrero, marzo–abril…) se empaqueta en un único archivo de la carpeta «archivo» 15 días después de terminar, y se retiran sus archivos sueltos de «datos». Las bases de datos (cuentas, conceptos, clasificaciones, suscripciones y activos) se empaquetan en «catalogo.json».",
     "Seguridad de la compactación: el paquete se sube con todo lo que hay para ese periodo, se vuelve a descargar y se comprueba (número de registros y huella), se verifica que no falta nada del paquete anterior y solo entonces se retiran los sueltos, cada uno solo si no ha cambiado desde entonces. Un aviso en OneDrive impide que dos dispositivos compacten a la vez.",

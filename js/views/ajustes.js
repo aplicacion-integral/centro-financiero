@@ -22,11 +22,12 @@ export async function renderAjustes(view, sub = "general") {
   view.innerHTML = `${head}
   ${card("Conexión con OneDrive", S.demo ? `<p>Está en <b>modo demostración</b>. Los datos son de ejemplo y solo están en este dispositivo.</p><div class="btns"><button class="pri" id="s-real" ${auth.configured() ? "" : "disabled"}>Salir de la demostración y conectar OneDrive</button><button id="s-demo">Reiniciar la demostración</button></div>`
     : `<p>${acc ? `Conectado como <b>${esc(acc.name || "")}</b> (${esc(acc.user || "")}).` : "Sin sesión iniciada."} ${last ? "Última sincronización: " + new Date(last).toLocaleString("es-ES") + "." : ""}</p>
-       <p class="hint">Sus datos están en OneDrive › Aplicaciones › Centro Financiero › ${CONFIG.DATA_FOLDER} (un archivo por anotación o ficha).</p>
+       <p class="hint">Sus datos están en OneDrive › Aplicaciones › Centro Financiero (o el nombre con que registró la aplicación), en las carpetas «${CONFIG.DATA_FOLDER}» (cambios recientes, un archivo por anotación) y «archivo» (paquetes por bimestre y año).</p>
        <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button>${acc ? `<button id="s-out">Cerrar sesión</button>` : `<button id="s-in">Iniciar sesión</button>`}</div>`)}
   ${card("Importar desde el libro de Excel", `<p>Elija su archivo «Centro de Control Financiero.xlsx». Se importan las bases de datos (cuentas, conceptos, clasificaciones, suscripciones y activos) y, si lo marca, el histórico de movimientos, operaciones y valoraciones. Lo que ya exista con el mismo nombre no se sobrescribe y nada se duplica.</p>
      <label class="chk"><input type="checkbox" id="imp-h" checked> Importar también el histórico</label><div class="btns"><label class="btn" for="imp-f">Elegir archivo .xlsx…</label><input type="file" id="imp-f" accept=".xlsx" hidden></div>`)}
   ${card("Traspasos entre cuentas", `<div class="row2">${field("Concepto de salida", `<select id="tc-s">${opt(np, tc.salida)}</select>`)}${field("Concepto de entrada", `<select id="tc-e">${opt(np, tc.entrada)}</select>`)}</div><p class="hint">Conceptos con transacción sin efecto en el patrimonio (No procesable).</p>`)}
+  ${card("Pantalla de inicio", field("Al abrir la aplicación", `<select id="s-menu">${opt([["1", "Mostrar el menú de secciones"], ["0", "Ir directamente al resumen (Inicio)"]], (await store.getMeta("abrirMenu")) === false ? "0" : "1")}</select>`, "Se aplica en este dispositivo."))}
   ${card("Este dispositivo", `${field("Nombre", `<input id="s-dev" value="${esc(dev)}" placeholder="Por ejemplo: Móvil, Portátil">`, "Aparece en cada anotación para saber desde dónde se hizo.")}
      <div class="btns"><button id="s-export">Descargar copia de seguridad (JSON)</button></div>`)}
   <p class="hint center">Centro Financiero ${CONFIG.VERSION} · ${S.recs.length} registros en este dispositivo · ${S.pending.size} pendientes de enviar</p>`;
@@ -38,6 +39,7 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
+  $("#s-menu").onchange = async (e) => { await store.setMeta("abrirMenu", e.target.value === "1"); toast("Guardado"); };
   $("#s-dev").onchange = async (e) => { await store.setMeta("device", e.target.value.trim()); setDeviceName(e.target.value.trim()); toast("Guardado"); };
   on("#s-export", () => { const blob = new Blob([JSON.stringify({ exportado: new Date().toISOString(), version: CONFIG.VERSION, registros: S.recs }, null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `centro-financiero-${today()}.json`; a.click(); });

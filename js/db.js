@@ -33,6 +33,7 @@ const DEF_CLASIF = {
 export const AJUSTES_DEF = {
   traspaso: { salida: "", entrada: "" },
   presupuesto: { anoBase: null, margen: 0.1, ingresosPrevistos: null, orden: "Menor a mayor gasto", verPor: "categoria" },
+  hipotecas: {},
   indicadores: { edad: null, ipc: 0.049, plazo: 0.0218, vista: 0.0029, vivienda: "Cuota de vivienda" },
 };
 const now = () => new Date().toISOString();
