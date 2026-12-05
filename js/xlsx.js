@@ -1,0 +1,94 @@
+// Lector mínimo de .xlsx (solo lectura, valores en caché) sin dependencias: zip + XML.
+async function inflateRaw(bytes) {
+  const ds = new DecompressionStream("deflate-raw");
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+function unzipIndex(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("El archivo no es un .xlsx válido");
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const files = {}, td = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    const off = dv.getUint32(p + 42, true); const name = td.decode(u8.subarray(p + 46, p + 46 + nl));
+    files[name] = { method, csize, off }; p += 46 + nl + el + cl;
+  }
+  return { u8, dv, files };
+}
+async function readEntry(z, name) {
+  const f = z.files[name]; if (!f) return null;
+  const nl = z.dv.getUint16(f.off + 26, true), el = z.dv.getUint16(f.off + 28, true);
+  const start = f.off + 30 + nl + el, data = z.u8.subarray(start, start + f.csize);
+  const out = f.method === 0 ? data : await inflateRaw(data);
+  return new TextDecoder().decode(out);
+}
+const xml = (s) => new DOMParser().parseFromString(s, "application/xml");
+const tags = (node, t) => [...node.getElementsByTagNameNS("*", t)];
+const colNum = (s) => { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+const parseRef = (r) => { const m = /^([A-Z]+)(\d+)$/.exec(r.replace(/\$/g, "")); return { c: colNum(m[1]), r: +m[2] }; };
+const resolve = (base, target) => { if (target.startsWith("/")) return target.slice(1); const parts = base.split("/").slice(0, -1); for (const seg of target.split("/")) { if (seg === "..") parts.pop(); else if (seg !== ".") parts.push(seg); } return parts.join("/"); };
+
+export async function readTables(buf, wanted) {
+  const z = unzipIndex(buf);
+  const ss = []; const sst = await readEntry(z, "xl/sharedStrings.xml");
+  if (sst) for (const si of tags(xml(sst), "si")) ss.push(tags(si, "t").map((t) => t.textContent).join(""));
+  const wb = xml(await readEntry(z, "xl/workbook.xml")), wbr = xml(await readEntry(z, "xl/_rels/workbook.xml.rels"));
+  const relT = {}; for (const r of tags(wbr, "Relationship")) relT[r.getAttribute("Id")] = resolve("xl/workbook.xml", r.getAttribute("Target"));
+  const sheets = tags(wb, "sheet").map((s) => ({ name: s.getAttribute("name"), path: relT[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || s.getAttribute("r:id")] }));
+  const out = {};
+  for (const sh of sheets) {
+    const relPath = sh.path.replace(/([^/]+)$/, "_rels/$1.rels"); const rels = await readEntry(z, relPath); if (!rels) continue;
+    const tblPaths = tags(xml(rels), "Relationship").filter((r) => /\/table$/.test(r.getAttribute("Type"))).map((r) => resolve(sh.path, r.getAttribute("Target")));
+    const tbls = [];
+    for (const tp of tblPaths) {
+      const t = xml(await readEntry(z, tp)).documentElement; const name = t.getAttribute("displayName") || t.getAttribute("name");
+      if (wanted && !wanted.includes(name)) continue;
+      const [a, b] = t.getAttribute("ref").split(":").map(parseRef);
+      tbls.push({ name, c0: a.c, r0: a.r, c1: b.c, r1: b.r, cols: tags(t, "tableColumn").map((c) => c.getAttribute("name")) });
+    }
+    if (!tbls.length) continue;
+    const sx = xml(await readEntry(z, sh.path)); const grid = new Map();
+    for (const row of tags(sx, "row")) {
+      const rn = +row.getAttribute("r"); if (!tbls.some((t) => rn > t.r0 && rn <= t.r1)) continue;
+      for (const c of tags(row, "c")) {
+        const { c: cn } = parseRef(c.getAttribute("r")); const ty = c.getAttribute("t"); const v = tags(c, "v")[0];
+        let val = null;
+        if (ty === "s") val = v ? ss[+v.textContent] : null;
+        else if (ty === "inlineStr") val = tags(c, "t").map((t) => t.textContent).join("");
+        else if (ty === "str") val = v ? v.textContent : null;
+        else if (ty === "b") val = v ? v.textContent === "1" : null;
+        else if (ty === "e") val = null;
+        else if (v && v.textContent !== "") val = Number(v.textContent);
+        if (val !== null && val !== "") grid.set(rn * 100000 + cn, val);
+      }
+    }
+    for (const t of tbls) {
+      const rows = [];
+      for (let r = t.r0 + 1; r <= t.r1; r++) {
+        const o = {}; let any = false;
+        t.cols.forEach((name, j) => { const v = grid.get(r * 100000 + t.c0 + j); if (v !== undefined) { o[name] = v; any = true; } });
+        if (any) { o.__row = r; rows.push(o); }
+      }
+      out[t.name] = { sheet: sh.name, cols: t.cols, rows };
+    }
+  }
+  return out;
+}
+// Conversión de fechas y horas de Excel
+export const xlDate = (v) => {
+  if (v == null || v === "") return "";
+  if (typeof v === "string") { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; return /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : ""; }
+  const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v + 1e-9) * 86400000);
+  return d.toISOString().slice(0, 10);
+};
+export const xlTime = (v) => {
+  if (v == null || v === "") return "";
+  if (typeof v === "string") { const m = /^(\d{1,2}):(\d{2})/.exec(v); return m ? `${m[1].padStart(2, "0")}:${m[2]}` : ""; }
+  const mins = Math.round((v - Math.floor(v)) * 1440) % 1440;
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+};

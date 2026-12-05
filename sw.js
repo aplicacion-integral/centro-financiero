@@ -1,0 +1,15 @@
+// Service worker: la aplicación abre y funciona sin conexión. Los datos van en IndexedDB, no aquí.
+const CACHE = "cf-1.0.0";
+const SHELL = ["./", "index.html", "styles.css", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
+  "js/app.js", "js/auth.js", "js/charts.js", "js/config.js", "js/graph.js", "js/model.js", "js/store.js", "js/sync.js", "js/util.js", "js/xlsx.js"];
+self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("fetch", (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin) return;           // Graph y login: siempre a la red
+  if (e.request.mode === "navigate") { e.respondWith(fetch(e.request).catch(() => caches.match("index.html"))); return; }
+  e.respondWith(caches.match(e.request).then((hit) => {
+    const net = fetch(e.request).then((r) => { if (r.ok) caches.open(CACHE).then((c) => c.put(e.request, r.clone())); return r; }).catch(() => hit);
+    return hit || net;
+  }));
+});
