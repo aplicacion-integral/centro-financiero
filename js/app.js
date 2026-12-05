@@ -17,6 +17,9 @@ import { renderPresupuesto } from "./views/presupuesto.js";
 import { renderIndicadores } from "./views/indicadores.js";
 import { renderDatos } from "./views/basedatos.js";
 import { renderAjustes } from "./views/ajustes.js";
+import { renderDiario } from "./views/diario.js";
+import { initLog, logEvent } from "./log.js";
+import { eur } from "./util.js";
 
 const view = () => $("#view");
 // ------------------------------------------------------------------ datos
@@ -24,9 +27,33 @@ async function reload() {
   S.recs = await store.all(); S.pending = new Set((await store.outbox()).map((o) => o.id)); S.demo = !!(await store.getMeta("demo"));
   S.cat = buildCatalog(S.recs); S.E = engine(S.recs, S.cat); S.kpiCache.clear();
 }
-async function save(recs) {
+const NOMBRE = { registro: "Movimiento", operacion: "Operación de inversión", valoracion: "Valoración", cuenta: "Cuenta", concepto: "Concepto", clasif: "Clasificación", suscripcion: "Suscripción", activo: "Activo", ajuste: "Ajustes" };
+const CAMPOS = { titulo: "título", fecha: "fecha", hora: "hora", cuenta: "cuenta", concepto: "concepto", importe: "importe", notas: "notas", activo: "activo", operacion: "operación", comisiones: "comisiones", valor: "valor", nombre: "nombre",
+  estado: "estado", capital: "capital inicial", tipoCuenta: "tipo", entidad: "entidad", transaccion: "transacción", categoria: "categoría", naturaleza: "naturaleza", tipoOp: "tipo de operación", grupo: "grupo contable", periodicidad: "periodicidad",
+  bloque: "bloque 50/30/20", presupuesto: "presupuesto", cuantia: "cuantía", pago: "tipo de pago", alta: "alta", baja: "baja", ajuste: "ajuste %", objetivo: "objetivo €", margen: "margen", descripcion: "descripción", justificacion: "justificación" };
+function describe(r) {
+  if (r.tipo === "registro") return `${r.titulo || r.concepto} · ${r.concepto} · ${eur(r.importe)} · ${r.cuenta} · ${r.fecha} ${r.hora || ""}`;
+  if (r.tipo === "operacion") return `${r.operacion} de ${r.activo} · ${eur(r.importe)} (comisión ${eur(r.comisiones || 0)}) · ${r.fecha} ${r.hora || ""}`;
+  if (r.tipo === "valoracion") return `${r.cuenta} · ${r.activo || "total de la cuenta"} · ${eur(r.valor)} · ${r.fecha} ${r.hora || ""}`;
+  if (r.tipo === "ajuste") return `Ajustes de ${r.clave}`;
+  return `${NOMBRE[r.tipo] || r.tipo}: ${r.nombre || ""}`;
+}
+const fmtV = (v) => (v == null || v === "" ? "—" : typeof v === "number" ? String(v).replace(".", ",") : Array.isArray(v) ? `${v.length} elementos` : String(v));
+function activity(recs) {
+  if (recs.length > 25) return;
+  for (const r of recs) {
+    if (r.tipo === "diario") continue;
+    const old = S.recs.find((x) => x.id === r.id);
+    const accion = !old || old.anulado ? "Alta" : r.anulado ? "Anulación" : "Modificación";
+    const cambios = accion === "Modificación" ? Object.keys(CAMPOS).filter((k) => JSON.stringify(old[k] ?? "") !== JSON.stringify(r[k] ?? "")).map((k) => ({ campo: CAMPOS[k], antes: fmtV(old[k]), despues: fmtV(r[k]) })) : [];
+    if (accion === "Modificación" && !cambios.length) continue;
+    logEvent("actividad", { accion: `${accion} · ${NOMBRE[r.tipo] || r.tipo}`, tipo: r.tipo, ref: r.id, desc: describe(r), cambios });
+  }
+}
+async function save(recs, { log = true } = {}) {
   const now = new Date().toISOString(), dev = (await store.getMeta("device")) || "dispositivo";
   recs = [].concat(recs).map((r) => ({ ...r, mod: now, dev, creado: r.creado || now }));
+  if (log) activity(recs);
   await store.putMany(recs); if (!S.demo) await store.queue(recs.map((r) => r.id));
   await reload(); render(); scheduleSync();
 }
@@ -39,16 +66,21 @@ async function saveItem(tipo, rec) {
 async function saveAjuste(clave, o) { const { id, tipo, creado, mod, dev, ...rest } = o; await save([{ ...rest, id: `aj-${clave}`, tipo: "ajuste", clave, anulado: false, creado: S.recs.find((r) => r.id === `aj-${clave}`)?.creado }]); }
 let syncT; function scheduleSync(ms = 800) { clearTimeout(syncT); syncT = setTimeout(() => syncNow().then(afterSync), ms); }
 async function afterSync(r) { if (r && (r.got || r.sent)) { await reload(); render(); } else paintSync(); }
-onSync((st) => { S.sync = st; paintSync(); });
+onSync((st) => { S.sync = st; paintSync();
+  if (st.state === "ok" && (st.sent || st.got)) logEvent("sync", { sent: st.sent, got: st.got });
+  if (st.state === "error" || st.state === "signedout") { if (lastErr !== st.error) logEvent("sync-error", { error: st.state === "signedout" ? "La sesión de Microsoft ha caducado: hay que volver a entrar" : st.error }); lastErr = st.error; } else if (st.state === "ok") lastErr = null; });
+let lastErr = null;
+async function persistLog(rec) { rec = { ...rec, mod: new Date().toISOString() }; await store.put(rec); if (!S.demo) { await store.queue(rec.id); S.pending.add(rec.id); }
+  const i = S.recs.findIndex((r) => r.id === rec.id); if (i >= 0) S.recs[i] = rec; else S.recs.push(rec); paintSync(); }
 Object.assign(ctx, { save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
 
 // ------------------------------------------------------------------ navegación
 const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
   inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11", indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3", datos: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
-  ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 12a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", mas: "M5 12h.01M12 12h.01M19 12h.01" };
+  ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 12a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", mas: "M5 12h.01M12 12h.01M19 12h.01", diario: "M6 3h12v18H6zM9 7h6M9 11h6M9 15h4" };
 const NAV = [["inicio", "Inicio"], ["anotar", "Anotar"], ["movimientos", "Registro contable"], ["analisis", "Análisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]]],
   ["inversion", "Inversión"], ["presupuesto", "Presupuesto"], ["indicadores", "Indicadores"], ["datos", "Base de datos", [["cuentas", "Cuentas"], ["conceptos", "Conceptos"], ["clasificaciones", "Clasificaciones"], ["suscripciones", "Suscripciones"], ["activos", "Activos"]]],
-  ["ajustes", "Ajustes", [["general", "General"], ["versiones", "Historial de versiones"]]]];
+  ["diario", "Diario"], ["ajustes", "Ajustes", [["general", "General"], ["sincronizacion", "Sincronización"], ["versiones", "Historial de versiones"]]]];
 const icon = (d) => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 function route() { const h = location.hash.replace(/^#\/?/, "") || "inicio"; const [r, a, ...rest] = h.split("/"); return { r, a: decodeURIComponent(a || ""), b: decodeURIComponent(rest.join("/")) }; }
 function shell() {
@@ -62,7 +94,7 @@ function shell() {
   let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (route().r === "movimientos") render(); }, 300); });
 }
 function paintSync() {
-  const b = $("#syncbtn"); if (!b) return; const n = S.pending.size;
+  const b = $("#syncbtn"); if (!b) return; const n = [...S.pending].filter((id) => !id.startsWith("log-")).length;
   let cls = "ok", txt = "Sincronizado";
   if (S.demo) { cls = "demo"; txt = "Demostración"; } else if (!auth.configured() || (!auth.signedIn() && !window.__TEST_TOKEN__)) { cls = "off"; txt = n ? `Sin conectar · ${n}` : "Sin conectar"; }
   else if (!navigator.onLine) { cls = "off"; txt = n ? `Sin conexión · ${n} pendiente${n > 1 ? "s" : ""}` : "Sin conexión"; }
@@ -81,7 +113,7 @@ function render() {
   if (!S.cat || S.cat.vacio) { if (r === "ajustes") return renderAjustes(v, a || "general"); return renderWelcome(v); }
   try {
     ({ inicio: () => renderHome(v), anotar: () => renderForm(v, null, a), editar: () => renderForm(v, a), movimientos: () => renderMovs(v), analisis: () => renderAnalisis(v, a || "general"),
-       inversion: () => renderInv(v), presupuesto: () => renderPresupuesto(v), indicadores: () => renderIndicadores(v), datos: () => renderDatos(v, a || "cuentas", b), ajustes: () => renderAjustes(v, a || "general") }[r] || (() => renderHome(v)))();
+       inversion: () => renderInv(v), presupuesto: () => renderPresupuesto(v), indicadores: () => renderIndicadores(v), datos: () => renderDatos(v, a || "cuentas", b), ajustes: () => renderAjustes(v, a || "general"), diario: () => renderDiario(v) }[r] || (() => renderHome(v)))();
   } catch (e) { console.error(e); v.innerHTML = card("Se ha producido un error", `<p>${esc(e.message)}</p><pre class="hint">${esc(e.stack || "")}</pre>`); }
 }
 
@@ -116,19 +148,23 @@ async function importExcel(file, historico) {
     const nameKey = (r) => `${r.tipo}|${r.lista || ""}|${(r.nombre || "").toLowerCase()}`; const names = new Set(live.filter((r) => r.nombre).map(nameKey));
     const nuevos = recs.filter((r) => !have.has(r.id) && !(r.nombre && names.has(nameKey(r))));
     const cnt = (tp) => nuevos.filter((r) => r.tipo === tp).length;
-    if (!nuevos.length) { toast("No hay nada nuevo que importar: todo ya estaba."); return; }
+    if (!nuevos.length) { toast("No hay nada nuevo que importar: todo ya estaba."); logEvent("excel", { archivo: file.name, tam: file.size, modificado: file.lastModified ? new Date(file.lastModified).toISOString() : null, resumen: `Sin cambios: los ${recs.length} elementos del libro ya estaban`, nuevos: 0 }); return; }
     if (!confirm(`Se importarán:\n· ${cnt("cuenta")} cuentas, ${cnt("concepto")} conceptos, ${cnt("clasif")} clasificaciones, ${cnt("suscripcion")} suscripciones y ${cnt("activo")} activos\n· ${cnt("registro")} movimientos, ${cnt("operacion")} operaciones y ${cnt("valoracion")} valoraciones\n\n${recs.length - nuevos.length} elementos ya existían y no se tocan. ¿Continuar?`)) return;
-    await save(nuevos); location.hash = "#/inicio"; toast(`${nuevos.length} elementos importados`);
-  } catch (e) { toast("Error al importar: " + e.message); console.error(e); }
+    const resumen = `${cnt("cuenta")} cuentas, ${cnt("concepto")} conceptos, ${cnt("clasif")} clasificaciones, ${cnt("suscripcion")} suscripciones, ${cnt("activo")} activos, ${cnt("registro")} movimientos, ${cnt("operacion")} operaciones y ${cnt("valoracion")} valoraciones nuevas; ${recs.length - nuevos.length} ya existían`;
+    await save(nuevos, { log: false }); logEvent("excel", { archivo: file.name, tam: file.size, modificado: file.lastModified ? new Date(file.lastModified).toISOString() : null, resumen, nuevos: nuevos.length });
+    logEvent("importacion", { accion: "Importación desde Excel", desc: `${file.name}: ${resumen}` }); location.hash = "#/inicio"; toast(`${nuevos.length} elementos importados`);
+  } catch (e) { toast("Error al importar: " + e.message); console.error(e); logEvent("excel-error", { archivo: file?.name || "", error: e.message }); }
 }
 
 // ------------------------------------------------------------------ arranque
 (async function boot() {
   shell();
-  try { await auth.load(); const t = await auth.handleRedirect(); if (t && !(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); }
+  let loggedIn = null;
+  try { await auth.load(); const t = await auth.handleRedirect(); if (t) { loggedIn = t.account?.user || ""; if (!(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); } }
   catch (e) { toast("Inicio de sesión: " + e.message); }
   await store.delMeta("catalog"); await store.delMeta("excel");
   await reload(); render();
+  await initLog(persistLog); if (loggedIn != null) logEvent("login", { cuenta: loggedIn });
   if (!S.demo && auth.configured() && (auth.signedIn() || window.__TEST_TOKEN__)) {
     if (S.cat.vacio) view().innerHTML = card("", `<p>Conectando con OneDrive y descargando sus datos…</p>`);
     const r = await syncNow(); await reload(); render();

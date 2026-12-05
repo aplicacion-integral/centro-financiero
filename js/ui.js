@@ -18,27 +18,36 @@ export const inArea = (n, v, a = "") => `<textarea name="${n}" rows="3" ${a}>${e
 export const F = { eur, seur, pct, fdate, int: (v) => (v == null ? "—" : Math.round(v).toLocaleString("es-ES")), txt: (v) => esc(v ?? "") };
 
 // ------------------------------------------------------------------ tabla ordenable con buscador y totales
-export function mountTable(el, { cols, rows, onRow, search = false, sort = null, foot = null, empty = "Sin datos.", rowClass = null, pageSize = 0 }) {
-  const st = { q: "", k: sort?.k ?? null, d: sort?.d ?? 1, page: 0 };
+export function mountTable(el, { cols, rows, onRow, search = false, sort = null, foot = null, empty = "Sin datos.", rowClass = null, pageSize = 0, group = null }) {
+  // group: { key: (r) => clave, label: (clave, filas) => html, order: (a, b) => número, sums: { k: (filas) => html }, collapsed: false }
+  const st = { q: "", k: sort?.k ?? null, d: sort?.d ?? 1, page: 0, closed: new Set(), allClosed: !!group?.collapsed };
   const val = (c, r) => (c.s ? c.s(r) : r[c.k]);
+  const rowHtml = (r) => `<tr data-i="${rows.indexOf(r)}" class="${onRow ? "item" : ""} ${rowClass ? rowClass(r) : ""}">${cols.map((c) => `<td class="${c.a || ""}">${c.f ? c.f(r[c.k], r) : esc(r[c.k] ?? "")}</td>`).join("")}</tr>`;
   function draw() {
     let xs = rows;
     if (st.q) { const q = st.q.toLowerCase(); xs = xs.filter((r) => cols.some((c) => String(val(c, r) ?? "").toLowerCase().includes(q))); }
     if (st.k != null) { const c = cols.find((x) => x.k === st.k); xs = [...xs].sort((a, b) => { const p = val(c, a), q = val(c, b); if (p == null || p === "") return 1; if (q == null || q === "") return -1; return (typeof p === "number" && typeof q === "number" ? p - q : String(p).localeCompare(String(q), "es")) * st.d; }); }
-    const total = xs.length; if (pageSize) xs = xs.slice(st.page * pageSize, (st.page + 1) * pageSize);
-    el.innerHTML = `${search ? `<div class="tsearch"><input type="search" placeholder="Buscar…" value="${esc(st.q)}"><span>${total} elemento${total === 1 ? "" : "s"}</span></div>` : ""}
+    const total = xs.length; let body;
+    if (group) {
+      const m = new Map(); xs.forEach((r) => { const k = group.key(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+      const keys = [...m.keys()].sort(group.order || ((a, b) => String(a).localeCompare(String(b), "es")));
+      body = keys.map((k) => { const rs = m.get(k), closed = st.allClosed ? !st.closed.has(k) : st.closed.has(k);
+        return `<tr class="grp ${closed ? "closed" : ""}" data-g="${esc(k)}">${cols.map((c, j) => `<td class="${c.a || ""}">${j === 0 ? `<span class="tw">${closed ? "▸" : "▾"}</span> ${group.label(k, rs)}` : group.sums?.[c.k] ? group.sums[c.k](rs) : ""}</td>`).join("")}</tr>${closed ? "" : rs.map(rowHtml).join("")}`; }).join("");
+    } else { if (pageSize) xs = xs.slice(st.page * pageSize, (st.page + 1) * pageSize); body = xs.map(rowHtml).join(""); }
+    el.innerHTML = `${search || group ? `<div class="tsearch">${search ? `<input type="search" placeholder="Buscar…" value="${esc(st.q)}">` : ""}<span>${total} elemento${total === 1 ? "" : "s"}</span>${group ? `<button class="mini" data-x="open">Desplegar todo</button><button class="mini" data-x="close">Plegar todo</button>` : ""}</div>` : ""}
       <div class="tbl"><table><thead><tr>${cols.map((c) => `<th data-k="${c.k}" class="${c.a || ""} ${c.nos ? "" : "srt"}" ${c.w ? `style="min-width:${c.w}px"` : ""}>${c.t}${st.k === c.k ? (st.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
-      <tbody>${xs.length ? xs.map((r, i) => `<tr data-i="${rows.indexOf(r)}" class="${onRow ? "item" : ""} ${rowClass ? rowClass(r) : ""}">${cols.map((c) => `<td class="${c.a || ""}">${c.f ? c.f(r[c.k], r) : esc(r[c.k] ?? "")}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${cols.length}" class="hint">${empty}</td></tr>`}</tbody>
+      <tbody>${total ? body : `<tr><td colspan="${cols.length}" class="hint">${empty}</td></tr>`}</tbody>
       ${foot ? `<tfoot><tr>${cols.map((c, j) => `<td class="${c.a || ""}">${foot(c, j, xs) ?? ""}</td>`).join("")}</tr></tfoot>` : ""}</table></div>
-      ${pageSize && total > pageSize ? `<div class="pager"><button data-p="-1" ${st.page ? "" : "disabled"}>‹ Anterior</button><span>${st.page + 1} / ${Math.ceil(total / pageSize)}</span><button data-p="1" ${(st.page + 1) * pageSize < total ? "" : "disabled"}>Siguiente ›</button></div>` : ""}`;
+      ${!group && pageSize && total > pageSize ? `<div class="pager"><button data-p="-1" ${st.page ? "" : "disabled"}>‹ Anterior</button><span>${st.page + 1} / ${Math.ceil(total / pageSize)}</span><button data-p="1" ${(st.page + 1) * pageSize < total ? "" : "disabled"}>Siguiente ›</button></div>` : ""}`;
     const inp = $("input[type=search]", el); if (inp) inp.oninput = (e) => { st.q = e.target.value; st.page = 0; const pos = e.target.selectionStart; draw(); const n = $("input[type=search]", el); n.focus(); n.setSelectionRange(pos, pos); };
     $$("th.srt", el).forEach((th) => (th.onclick = () => { const k = th.dataset.k; if (st.k === k) st.d = -st.d; else { st.k = k; st.d = 1; } draw(); }));
     if (onRow) $$("tbody tr.item", el).forEach((tr) => (tr.onclick = () => onRow(rows[+tr.dataset.i])));
+    $$("tr.grp", el).forEach((tr) => (tr.onclick = () => { const k = tr.dataset.g; st.closed.has(k) ? st.closed.delete(k) : st.closed.add(k); draw(); }));
+    $$("button[data-x]", el).forEach((b) => (b.onclick = () => { st.closed.clear(); st.allClosed = b.dataset.x === "close"; draw(); }));
     $$(".pager button", el).forEach((b) => (b.onclick = () => { st.page += +b.dataset.p; draw(); }));
   }
   draw(); return { redraw: draw };
 }
-
 // ------------------------------------------------------------------ ventana de edición
 export function modal(title, body, { onMount, wide = false } = {}) {
   let d = $("#modal"); if (!d) { d = document.createElement("dialog"); d.id = "modal"; document.body.appendChild(d); }

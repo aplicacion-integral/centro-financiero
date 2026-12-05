@@ -31,7 +31,7 @@ export async function syncNow({ reason = "" } = {}) {
 
 async function ids() {
   let m = (await store.getMeta("drive")) || {};
-  if (!m.rootId) m.rootId = (await graph.appRoot()).id;
+  if (!m.rootId || !m.webUrl) { const ar = await graph.appRoot(); m.rootId = ar.id; m.webUrl = ar.webUrl; m.rootName = ar.name; }
   if (!m.dataId) m.dataId = (await graph.ensureFolder(CONFIG.DATA_FOLDER, m.rootId)).id;
   await store.setMeta("drive", m); return m;
 }
@@ -43,13 +43,13 @@ async function doSync() {
   let sent = 0;
   for (const { id } of await store.outbox()) {
     const rec = await store.get(id);
-    if (rec) { const item = await graph.putJson(`${CONFIG.DATA_FOLDER}/${id}.json`, rec); tags[id] = item.cTag || item.eTag; sent++; }
+    if (rec) { const item = await graph.putJson(`${CONFIG.DATA_FOLDER}/${id}.json`, rec); tags[id] = item.cTag || item.eTag; if (!id.startsWith("log-")) sent++; }
     await store.dequeue(id);
   }
   await store.setMeta("ctags", tags);
   // 2) traer cambios (delta)
   let link = (await store.getMeta("deltaLink")) || `/me/drive/items/${m.rootId}/delta`;
-  let got = 0;
+  let got = 0, gotLog = 0;
   const pending = new Set((await store.outbox()).map((o) => o.id));
   for (let guard = 0; guard < 500; guard++) {
     let page;
@@ -71,7 +71,7 @@ async function doSync() {
         if (!data || data.id !== id) continue;
         const local = await store.get(id);
         if (pending.has(id) && local && (local.mod || "") >= (data.mod || "")) continue;
-        if (!local || (data.mod || "") >= (local.mod || "")) { batch.push(data); got++; }
+        if (!local || (data.mod || "") >= (local.mod || "")) { batch.push(data); if (!id.startsWith("log-")) got++; else gotLog++; }
       }
     }
     if (batch.length) await store.putMany(batch);
@@ -81,6 +81,7 @@ async function doSync() {
     break;
   }
   await store.setMeta("ctags", tags); await store.setMeta("deltaLink", link);
-  return { sent, got };
+  await store.setMeta("files", Object.keys(tags).length); await store.setMeta("mode", link === "listado" ? "listado completo" : "consulta de cambios (delta)");
+  return { sent, got, gotLog };
 }
 

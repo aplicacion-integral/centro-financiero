@@ -21,3 +21,9 @@ Aplicación web instalable (PWA) para el móvil y el ordenador. Guarda las anota
 ## Instalar en el móvil
 - Android (Chrome): menú ⋮ › «Instalar aplicación».
 - iPhone (Safari): botón Compartir › «Añadir a pantalla de inicio». Úsela siempre desde el icono: así Safari no borra los datos locales.
+
+## Actualizar a una versión nueva
+1. Descomprima el zip en su ordenador.
+2. En el repositorio, «Add file» › «Upload files», arrastre TODO el contenido (no la carpeta) y pulse «Commit changes». Los archivos con el mismo nombre se sustituyen solos; no hace falta borrar nada antes.
+3. Solo si una versión elimina archivos, bórrelos a mano (se indica en el historial de versiones).
+4. Cuando aparezca la marca verde ✓, recargue la aplicación dos veces (Ctrl + F5).

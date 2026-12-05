@@ -45,7 +45,7 @@ details.assets{margin:0 0 12px}details summary{cursor:pointer;font-weight:600;co
 th{text-align:right;font-size:11.5px;color:var(--muted);text-transform:uppercase;padding:6px 8px;border-bottom:2px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}
 td{text-align:right;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}td small{display:block;color:var(--muted);font-size:11.5px}tr.item{cursor:pointer}
 .chart .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-bottom:4px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.chart svg{width:100%;height:220px;display:block}
+
 .fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--lime);color:var(--ocean);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,60,.25);z-index:15}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--offb);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:30;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -102,3 +102,14 @@ textarea{width:100%;font:15px system-ui;padding:10px 12px;border:1px solid #CBD5
 .sync span{white-space:nowrap}@media (max-width:420px){.brand span{display:none}}
 .grid>*,.card{min-width:0}.card{overflow:hidden}main{overflow-x:hidden}.tbl{max-width:100%}
 @media (max-width:600px){.just{max-width:220px}.kpi b{font-size:17px}.card{padding:13px}}
+/* ---- v2.1: gráficos interactivos ---- */
+.chart{position:relative}.chart .cbody{width:100%;overflow:hidden}.chart svg{display:block;max-width:none;height:auto}
+.chart .tip{display:none;position:absolute;z-index:5;pointer-events:none;background:#00001B;color:#fff;border-radius:10px;padding:8px 10px;font-size:12.5px;min-width:170px;box-shadow:0 8px 24px rgba(0,0,27,.3)}
+.chart .tip b{display:block;margin-bottom:4px;font-size:12.5px}.chart .tip div{display:flex;align-items:center;gap:6px;white-space:nowrap}.chart .tip div span{margin-left:auto;padding-left:12px;font-variant-numeric:tabular-nums;font-weight:700}
+.chart .tip i{width:9px;height:9px;border-radius:2px;display:inline-block}
+rect.bar.hl{filter:brightness(1.15);stroke:#00001B;stroke-width:1}circle.pt.hl{r:5.5}
+.donut li{cursor:default;border-radius:6px;padding:4px 6px}.donut li.hl{background:#EEF4FF}.donut .dsvg{flex:0 0 auto;touch-action:none}
+tr.grp td{background:#EEF3F8;font-weight:700;cursor:pointer;border-bottom:1px solid #D9E1E8;color:var(--ocean)}tr.grp:hover td{background:#E3ECF6}tr.grp .tw{display:inline-block;width:14px;color:var(--sky)}
+button.mini{padding:5px 10px;font-size:12px;border-radius:8px}
+.gsub{font-weight:500;color:var(--muted);font-size:12px;margin-left:6px}.muted{color:var(--muted)}.btns.center{justify-content:center}
+.card.filtros{padding:12px 14px}.card.filtros .filters{margin:0;align-items:end}

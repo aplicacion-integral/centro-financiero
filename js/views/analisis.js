@@ -5,7 +5,7 @@ import { combo, donut, PIE } from "../charts.js";
 import { LISTAS } from "../db.js";
 
 const DIMS = [["categoria", "Categoría"], ["naturaleza", "Naturaleza económica"], ["tipoOp", "Tipo de operación"], ["grupo", "Grupo contable"], ["periodicidad", "Periodicidad"], ["concepto", "Concepto"], ["cuenta", "Cuenta"], ["transaccion", "Transacción"]];
-const A = { dim: "categoria", trans: "Gasto", y: new Date().getFullYear(), cuenta: "", mes: -1 }, BK = { y: new Date().getFullYear(), cuenta: "" }, P = { y: new Date().getFullYear(), m0: 0, m1: 11 };
+const A = { dim: "categoria", trans: "Gasto", y: new Date().getFullYear(), cuenta: "", mes: -1 }, BK = { y: new Date().getFullYear(), cuenta: "", grp: "tipoCuenta", ocultarBaja: false }, P = { y: new Date().getFullYear(), m0: 0, m1: 11 };
 const years = () => [...new Set(S.E.L.map((x) => x.y))];
 export function renderAnalisis(view, sub = "general") {
   const head = `<div class="pagehead"><h1>Análisis</h1></div>${subtabs("analisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]], sub)}`;
@@ -47,7 +47,12 @@ function bancos(view, head) {
   if (!BK.cuenta || !rows.some((r) => r.nombre === BK.cuenta)) BK.cuenta = act[0]?.nombre || "";
   const det = rows.find((r) => r.nombre === BK.cuenta);
   const hist = BK.cuenta ? E.history(BK.cuenta).filter((x) => x.y === BK.y).reverse() : [];
-  view.innerHTML = `${head}<div class="filters"><label class="sel">Año <select id="b-y">${yearOpts(years(), BK.y)}</select></label></div>
+  const G = { tipoCuenta: "Tipo de cuenta", estado: "Estado", entidad: "Entidad", "": "Sin agrupar" };
+  const grp = BK.grp ? { key: (r) => r[BK.grp] || "(sin dato)", label: (k, g) => `${esc(k)} <small class="gsub">${g.length} cuenta${g.length === 1 ? "" : "s"}</small>`,
+    sums: { ini: (g) => eur(g.reduce((s, r) => s + r.ini, 0)), ent: (g) => eur(g.reduce((s, r) => s + r.ent, 0)), sal: (g) => eur(g.reduce((s, r) => s + r.sal, 0)), fin: (g) => eur(g.reduce((s, r) => s + r.fin, 0)), n: (g) => g.reduce((s, r) => s + r.n, 0) } } : null;
+  const shown = BK.ocultarBaja ? rows.filter((r) => r.estado !== "Baja") : rows;
+  view.innerHTML = `${head}<div class="filters f3"><label class="sel">Año <select id="b-y">${yearOpts(years(), BK.y)}</select></label>
+    <label class="sel">Agrupar por <select id="b-g">${opt(Object.entries(G), BK.grp)}</select></label><label class="chk"><input type="checkbox" id="b-o" ${BK.ocultarBaja ? "checked" : ""}> Ocultar cuentas de baja</label></div>
     <div class="grid kpis k4">${kpi("Saldo a 01/01", eur(tot("ini")))}${kpi("Entradas del año", eur(tot("ent")), "Incluye traspasos", OK)}${kpi("Salidas del año", eur(tot("sal")), "Incluye traspasos", RED, "#B42318")}${kpi("Saldo actual / al cierre", eur(tot("fin")), seur(tot("fin") - tot("ini")), "", "#00003C")}</div>
     ${card("Resumen por cuenta (movimientos brutos, con traspasos)", `<div id="b-r"></div>`)}
     ${card("Saldo a fin de cada mes", `<div id="b-m"></div>`)}
@@ -55,15 +60,15 @@ function bancos(view, head) {
     ${card("Detalle de una cuenta", `<div class="filters"><select id="b-c">${opt(rows.map((r) => r.nombre), BK.cuenta)}</select></div>
       ${det ? `<div class="grid kpis k4">${kpi("Saldo 01/01", eur(det.ini))}${kpi("Entradas", eur(det.ent), "", OK)}${kpi("Salidas", eur(det.sal), "", RED, "#B42318")}${kpi("Saldo", eur(det.fin))}</div>
       ${combo({ labels: MES3, bars: [{ name: "Entradas", color: "#1BEB83", values: det.months.map((m) => m?.ent ?? null) }, { name: "Salidas", color: "#00003C", values: det.months.map((m) => (m ? -m.sal : null)) }], lines: [{ name: "Saldo", color: "#0071FF", values: det.months.map((m) => m?.saldo ?? null) }] })}<div id="b-h"></div>` : ""}`)}`;
-  mountTable($("#b-r"), { rows, sort: { k: "fin", d: -1 }, onRow: (r) => { BK.cuenta = r.nombre; bancos(view, head); },
+  mountTable($("#b-r"), { rows: shown, sort: { k: "fin", d: -1 }, search: true, group: grp, onRow: (r) => { BK.cuenta = r.nombre; bancos(view, head); },
     cols: [{ k: "nombre", t: "Cuenta", f: (v, r) => `<b>${esc(v)}</b><small>${esc(r.tipoCuenta || "")}</small>` }, { k: "estado", t: "Estado", f: estadoChip }, { k: "ini", t: "Saldo 01/01", a: "r", f: eur },
       { k: "ent", t: "Entradas", a: "r", f: eur }, { k: "sal", t: "Salidas", a: "r", f: eur }, { k: "fin", t: "Saldo", a: "r", f: (v) => `<b>${eur(v)}</b>` }, { k: "var", t: "Variación", a: "r", s: (r) => r.fin - r.ini, f: (v, r) => `<span style="color:${sgn(r.fin - r.ini)}">${seur(r.fin - r.ini)}</span>` }, { k: "n", t: "Mov.", a: "r" }, { k: "peso", t: "Peso", a: "r", f: (v) => pc(v) }],
     foot: (c) => ({ nombre: "<b>Total</b>", ini: `<b>${eur(tot("ini"))}</b>`, ent: `<b>${eur(tot("ent"))}</b>`, sal: `<b>${eur(tot("sal"))}</b>`, fin: `<b>${eur(tot("fin"))}</b>`, n: `<b>${tot("n")}</b>` }[c.k]) });
-  mountTable($("#b-m"), { rows: act, cols: [{ k: "nombre", t: "Cuenta", f: (v) => `<b>${esc(v)}</b>` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", s: (r) => r.months[i]?.saldo, f: (v, r) => (r.months[i] ? eur(r.months[i].saldo).replace(" €", "") : "") }))],
+  mountTable($("#b-m"), { rows: act, group: grp ? { key: grp.key, label: grp.label, sums: Object.fromEntries(MES3.map((m, i) => ["m" + i, (g) => g.some((r) => r.months[i]) ? eur(g.reduce((s, r) => s + (r.months[i]?.saldo || 0), 0)).replace(" €", "") : ""])) } : null, cols: [{ k: "nombre", t: "Cuenta", f: (v) => `<b>${esc(v)}</b>` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", s: (r) => r.months[i]?.saldo, f: (v, r) => (r.months[i] ? eur(r.months[i].saldo).replace(" €", "") : "") }))],
     foot: (c) => (c.k === "nombre" ? "<b>Patrimonio</b>" : (() => { const i = +c.k.slice(1); const v = act.reduce((s, r) => s + (r.months[i]?.saldo || 0), 0); return act.some((r) => r.months[i]) ? `<b>${eur(v).replace(" €", "")}</b>` : ""; })()) });
   if (det) mountTable($("#b-h"), { rows: hist, search: true, pageSize: 50, onRow: (x) => (location.hash = "#/editar/" + x.id), empty: "Sin movimientos en el año.",
     cols: [{ k: "fecha", t: "Fecha", f: (v, x) => `${fdate(v)} <small>${x.hora}</small>`, s: (x) => x.st }, { k: "concepto", t: "Concepto", f: (v, x) => `<b>${esc(x.r.titulo || v)}</b><small>${esc(v)}</small>` }, { k: "flow", t: "Importe", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "saldo", t: "Saldo", a: "r", f: eur }] });
-  $("#b-y").onchange = (e) => { BK.y = +e.target.value; bancos(view, head); }; const bc = $("#b-c"); if (bc) bc.onchange = (e) => { BK.cuenta = e.target.value; bancos(view, head); };
+  $("#b-y").onchange = (e) => { BK.y = +e.target.value; bancos(view, head); }; $("#b-g").onchange = (e) => { BK.grp = e.target.value; bancos(view, head); }; $("#b-o").onchange = (e) => { BK.ocultarBaja = e.target.checked; bancos(view, head); }; const bc = $("#b-c"); if (bc) bc.onchange = (e) => { BK.cuenta = e.target.value; bancos(view, head); };
 }
 function patrimonio(view, head) {
   const E = S.E, R = E.patrimony(P.y, Math.min(P.m0, P.m1), Math.max(P.m0, P.m1));

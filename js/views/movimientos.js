@@ -1,8 +1,10 @@
 import { $, esc, eur, seur, fdate, stamp, MESES, today } from "../util.js";
 import { S } from "../ctx.js";
-import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip } from "../ui.js";
+import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi } from "../ui.js";
 
-const f = { mes: today().slice(0, 7), tipo: "registro", cuenta: "", control: "" };
+const F = { tipo: "todos", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false, vista: "mes", show: 300 };
+const VISTAS = [["lista", "Lista completa"], ["dia", "Por días"], ["mes", "Por meses"], ["cuenta", "Por cuenta"], ["concepto", "Por concepto"], ["categoria", "Por categoría"], ["tr", "Por transacción"]];
+// líneas compactas para otras vistas (inicio, conceptos…)
 export function recLine(r) {
   const p = S.pending.has(r.id) ? `<em class="pend" title="Pendiente de sincronizar">●</em>` : "";
   if (r.tipo === "registro") { const x = S.E.L.find((l) => l.id === r.id); const v = x?.flow ?? null;
@@ -12,35 +14,76 @@ export function recLine(r) {
 }
 export const listHtml = (rs) => (rs.length ? `<ul class="rows items">${rs.map(recLine).join("")}</ul>` : `<p class="hint">No hay anotaciones.</p>`);
 export function bindItems(el = document) { el.querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = () => (location.hash = "#/editar/" + li.dataset.id))); }
+
+function allRows() {
+  const E = S.E, cat = S.cat, saldo = new Map();
+  for (const c of cat.cuentas) for (const h of E.history(c.nombre)) saldo.set(h.id, h.saldo);
+  const out = E.L.map((x) => ({ id: x.id, tipo: "registro", fecha: x.fecha, hora: x.hora, st: x.st, titulo: x.r.titulo || x.concepto, cuenta: x.cuenta, concepto: x.concepto, tr: x.tr || "(sin concepto)", categoria: x.categoria,
+    v: x.flow, neutral: x.pat === "Sin efecto", ing: E.isIng(x) ? x.imp : 0, gas: E.isGas(x) ? x.imp : 0, saldo: saldo.get(x.id), control: x.control, notas: x.r.notas || "" }));
+  for (const o of E.ops) out.push({ id: o.id, tipo: "operacion", fecha: o.fecha, hora: o.hora || "", st: o.st, titulo: `${o.operacion} · ${o.activo}`, cuenta: o.cuenta, concepto: o.activo, tr: "Inversión", categoria: cat.activo.get(o.activo)?.tipoActivo || "",
+    v: o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0), neutral: true, ing: 0, gas: 0, control: "OK", notas: o.notas || "" });
+  for (const v of E.vals) out.push({ id: v.id, tipo: "valoracion", fecha: v.fecha, hora: v.hora || "", st: v.st, titulo: `Valoración · ${v.activo || "Total de la cuenta"}`, cuenta: v.cuenta, concepto: v.activo || "Total de la cuenta", tr: "Valoración", categoria: "",
+    v: null, valor: v.valor, neutral: true, ing: 0, gas: 0, control: "OK", notas: v.notas || "" });
+  return out;
+}
 export function renderMovs(view) {
-  const E = S.E, cat = S.cat; const meses = [...new Set(S.recs.filter((r) => r.fecha).map((r) => r.fecha.slice(0, 7)).concat(today().slice(0, 7)))].sort().reverse();
-  let rs = S.recs.filter((r) => !r.anulado && ["registro", "operacion", "valoracion"].includes(r.tipo) && (f.mes === "todo" || r.fecha.startsWith(f.mes)));
-  if (f.tipo !== "todos") rs = rs.filter((r) => r.tipo === f.tipo);
-  if (f.cuenta) rs = rs.filter((r) => r.cuenta === f.cuenta || (r.tipo === "operacion" && cat.activo.get(r.activo)?.cuenta === f.cuenta));
-  const byId = new Map(E.L.map((x) => [x.id, x]));
-  if (f.control) rs = rs.filter((r) => r.tipo === "registro" && byId.get(r.id)?.control !== "OK");
-  rs.sort((a, b) => stamp(b.fecha, b.hora) - stamp(a.fecha, a.hora));
-  const nInc = E.L.filter((x) => x.control !== "OK").length;
+  const cat = S.cat; const all = allRows();
+  const meses = [...new Set(all.map((r) => r.fecha.slice(0, 7)).concat(today().slice(0, 7)))].sort().reverse();
+  let rs = all;
+  if (F.tipo !== "todos") rs = rs.filter((r) => r.tipo === F.tipo);
+  if (F.trans) rs = rs.filter((r) => r.tr === F.trans);
+  if (F.cuenta) rs = rs.filter((r) => r.cuenta === F.cuenta);
+  if (F.concepto) rs = rs.filter((r) => r.concepto === F.concepto);
+  if (F.categoria) rs = rs.filter((r) => r.categoria === F.categoria);
+  if (F.desde || F.hasta) rs = rs.filter((r) => (!F.desde || r.fecha >= F.desde) && (!F.hasta || r.fecha <= F.hasta));
+  else if (F.mes) rs = rs.filter((r) => r.fecha.startsWith(F.mes));
+  if (F.incid) rs = rs.filter((r) => r.control !== "OK");
+  rs.sort((a, b) => b.st - a.st);
+  const sum = (k) => rs.reduce((s, r) => s + (r[k] || 0), 0); const ent = rs.reduce((s, r) => s + (r.v > 0 && r.tipo === "registro" ? r.v : 0), 0), sal = rs.reduce((s, r) => s + (r.v < 0 && r.tipo === "registro" ? -r.v : 0), 0);
+  const trs = [...new Set(all.map((r) => r.tr))].sort();
+  const nInc = all.filter((r) => r.control !== "OK").length;
+  const activos = Object.values(F).some((v, i) => false) || F.trans || F.cuenta || F.concepto || F.categoria || F.mes || F.desde || F.hasta || F.incid || F.tipo !== "todos";
   view.innerHTML = `<div class="pagehead"><h1>Registro contable</h1><a class="btn" href="#/anotar">+ Anotar</a></div>
-    <div class="filters">
-    <select id="f-mes"><option value="todo">Todos los meses</option>${meses.map((m) => `<option value="${m}" ${m === f.mes ? "selected" : ""}>${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}</option>`).join("")}</select>
-    <select id="f-tipo">${opt([["registro", "Movimientos"], ["operacion", "Operaciones de inversión"], ["valoracion", "Valoraciones"], ["todos", "Todo"]], f.tipo)}</select>
-    <select id="f-cta">${opt(cat.cuentas.map((c) => c.nombre), f.cuenta, "Todas las cuentas")}</select>
-    <label class="chk"><input type="checkbox" id="f-ctl" ${f.control ? "checked" : ""}> Solo con incidencias (${nInc})</label></div>
-    <div id="mv"></div>`;
-  const wide = window.innerWidth >= 760 && f.tipo === "registro";
+  <div class="card filtros">
+    <div class="filters f6">
+      <label class="sel">Tipo <select id="f-tipo">${opt([["todos", "Todo"], ["registro", "Movimientos"], ["operacion", "Operaciones de inversión"], ["valoracion", "Valoraciones"]], F.tipo)}</select></label>
+      <label class="sel">Transacción <select id="f-tr">${opt(trs, F.trans, "Todas")}</select></label>
+      <label class="sel">Cuenta <select id="f-cta">${opt(cat.cuentas.map((c) => c.nombre), F.cuenta, "Todas")}</select></label>
+      <label class="sel">Concepto <input id="f-con" list="f-dl" value="${esc(F.concepto)}" placeholder="Todos"><datalist id="f-dl">${[...cat.conceptos.map((c) => c.nombre), ...cat.activos.map((a) => a.nombre)].map((n) => `<option value="${esc(n)}">`).join("")}</datalist></label>
+      <label class="sel">Categoría <select id="f-cat">${opt([...new Set(all.map((r) => r.categoria).filter(Boolean))].sort(), F.categoria, "Todas")}</select></label>
+      <label class="sel">Mes <select id="f-mes" ${F.desde || F.hasta ? "disabled" : ""}>${opt(meses.map((m) => [m, `${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}`]), F.mes, "Todos los meses")}</select></label>
+      <label class="sel">Desde <input type="date" id="f-d" value="${F.desde}"></label>
+      <label class="sel">Hasta <input type="date" id="f-h" value="${F.hasta}"></label>
+      <label class="sel">Ver <select id="f-v">${opt(VISTAS, F.vista)}</select></label>
+      <label class="chk"><input type="checkbox" id="f-inc" ${F.incid ? "checked" : ""}> Solo con incidencias (${nInc})</label>
+      ${activos ? `<button id="f-clr" class="mini">Quitar filtros</button>` : ""}
+    </div></div>
+  <div class="grid kpis k5">${kpi("Registros", rs.length.toLocaleString("es-ES"))}${kpi("Ingresos", eur(sum("ing")), "Sin no procesables", OK)}${kpi("Gastos", eur(sum("gas")), "Sin no procesables", RED, "#B42318")}${kpi("Entradas en cuentas", eur(ent), "Incluye traspasos")}${kpi("Salidas de cuentas", eur(sal), "Incluye traspasos")}</div>
+  <div id="mv"></div>`;
+  const wide = window.innerWidth >= 760;
+  const keyF = { dia: (r) => r.fecha, mes: (r) => r.fecha.slice(0, 7), cuenta: (r) => r.cuenta || "(sin cuenta)", concepto: (r) => r.concepto || "(sin concepto)", categoria: (r) => r.categoria || "(sin categoría)", tr: (r) => r.tr }[F.vista];
+  const labF = (k, g) => { const t = F.vista === "dia" ? fdate(k) : F.vista === "mes" ? `${MESES[+k.slice(5) - 1]} ${k.slice(0, 4)}` : esc(k);
+    const i = g.reduce((s, r) => s + r.ing, 0), ga = g.reduce((s, r) => s + r.gas, 0);
+    return `${t} <small class="gsub">${g.length} registro${g.length === 1 ? "" : "s"}${i ? ` · ingresos ${eur(i)}` : ""}${ga ? ` · gastos ${eur(ga)}` : ""}</small>`; };
+  const ordF = ["dia", "mes"].includes(F.vista) ? (a, b) => b.localeCompare(a) : (a, b) => a.localeCompare(b, "es");
+  const sumV = (g) => { const n = g.reduce((s, r) => s + (r.tipo === "registro" && !r.neutral ? r.v : 0), 0); return n ? `<span style="color:${sgn(n)}">${seur(n)}</span>` : ""; };
   if (wide) {
-    const rows = rs.map((r) => { const x = byId.get(r.id) || {}; return { ...r, tr: x.tr, categoria: x.categoria, v: x.flow, control: x.control, pat: x.pat, pend: S.pending.has(r.id) }; });
-    view.querySelector("#mv").innerHTML = card("", `<div id="mvt"></div>`);
-    mountTable($("#mvt"), { rows, search: true, pageSize: 100, onRow: (r) => (location.hash = "#/editar/" + r.id), empty: "No hay movimientos con estos filtros.",
-      cols: [{ k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora || ""}</small>`, s: (r) => stamp(r.fecha, r.hora) }, { k: "titulo", t: "Título", f: (v, r) => `<b>${esc(v || r.concepto)}</b>${r.pend ? ' <em class="pend">●</em>' : ""}` },
-        { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto" }, { k: "tr", t: "Transacción", f: (v) => (v ? chip(v, v === "Gasto" ? "g" : v === "Ingreso" ? "i" : "n") : "") }, { k: "categoria", t: "Categoría" },
-        { k: "v", t: "Importe", a: "r", f: (v, r) => `<b style="color:${r.pat === "Sin efecto" ? "#5B6472" : sgn(v)}">${seur(v)}</b>` }, { k: "control", t: "Control", f: (v) => (v ? avisoChip(v) : "") }] });
+    $("#mv").innerHTML = card("", `<div id="mvt"></div>`);
+    mountTable($("#mvt"), { rows: rs, search: true, pageSize: keyF ? 0 : 100, onRow: (r) => (location.hash = "#/editar/" + r.id), empty: "No hay registros con estos filtros.",
+      group: keyF ? { key: keyF, label: labF, order: ordF, sums: { v: sumV } } : null,
+      cols: [{ k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora}</small>`, s: (r) => r.st }, { k: "titulo", t: "Título", f: (v, r) => `<b>${esc(v)}</b>${S.pending.has(r.id) ? ' <em class="pend" title="Pendiente de sincronizar">●</em>' : ""}${r.notas ? `<small>${esc(r.notas)}</small>` : ""}` },
+        { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto" }, { k: "tr", t: "Transacción", f: (v) => chip(v, v === "Gasto" ? "g" : v === "Ingreso" ? "i" : v === "Inversión" || v === "Valoración" ? "s" : "n") }, { k: "categoria", t: "Categoría" },
+        { k: "v", t: "Importe", a: "r", s: (r) => r.v ?? r.valor, f: (v, r) => (r.tipo === "valoracion" ? `<span class="muted">${eur(r.valor)}</span>` : `<b style="color:${r.neutral ? "#5B6472" : sgn(v)}">${seur(v)}</b>`) },
+        { k: "saldo", t: "Saldo cuenta", a: "r", f: (v) => (v == null ? "" : eur(v)) }, { k: "control", t: "Control", f: (v) => (v === "OK" ? "" : avisoChip(v)) }] });
   } else {
-    const days = {}; rs.forEach((r) => (days[r.fecha] ||= []).push(r));
-    view.querySelector("#mv").innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, items]) => card(fdate(d), listHtml(items), "day")).join("") : card("", `<p class="hint">No hay anotaciones con estos filtros.</p>`);
-    bindItems(view);
+    const groups = new Map(); const lim = rs.slice(0, F.show);
+    lim.forEach((r) => { const k = keyF ? keyF(r) : "Todos"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+    const ks = [...groups.keys()].sort(keyF ? ordF : () => 0);
+    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}"><div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}</small></div><span class="amt" style="color:${r.neutral ? "#5B6472" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
+      + (rs.length > F.show ? `<div class="btns center"><button id="more-r">Mostrar más (${rs.length - F.show} restantes)</button></div>` : "");
+    bindItems($("#mv")); $("#more-r") && ($("#more-r").onclick = () => { F.show += 300; renderMovs(view); });
   }
-  $("#f-mes").onchange = (e) => { f.mes = e.target.value; renderMovs(view); }; $("#f-tipo").onchange = (e) => { f.tipo = e.target.value; renderMovs(view); };
-  $("#f-cta").onchange = (e) => { f.cuenta = e.target.value; renderMovs(view); }; $("#f-ctl").onchange = (e) => { f.control = e.target.checked ? "1" : ""; if (f.control) f.mes = "todo"; renderMovs(view); };
+  const ch = (id, k, fn = (e) => e.target.value) => ($(id).onchange = (e) => { F[k] = fn(e); F.show = 300; renderMovs(view); });
+  ch("#f-tipo", "tipo"); ch("#f-tr", "trans"); ch("#f-cta", "cuenta"); ch("#f-con", "concepto"); ch("#f-cat", "categoria"); ch("#f-mes", "mes"); ch("#f-d", "desde"); ch("#f-h", "hasta"); ch("#f-v", "vista"); ch("#f-inc", "incid", (e) => e.target.checked);
+  $("#f-clr") && ($("#f-clr").onclick = () => { Object.assign(F, { tipo: "todos", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false }); renderMovs(view); });
 }

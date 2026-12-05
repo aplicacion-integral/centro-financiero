@@ -1,5 +1,12 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.1.0", f: "05/12/2026", t: "Gráficos interactivos, diario del sistema e informes PDF", items: [
+    "Todos los gráficos se dibujan al ancho real de la pantalla (antes se deformaban) y muestran el detalle al pasar el ratón o tocar: valores de cada serie, porcentajes y resaltado en los quesitos.",
+    "Registro contable: filtros por tipo, transacción, cuenta, concepto, categoría, mes y rango de fechas; vistas en lista o agrupadas por días, meses, cuenta, concepto, categoría o transacción, con subtotales y bloques plegables; saldo de la cuenta tras cada movimiento.",
+    "Bancos: resumen y saldos mensuales agrupables por tipo de cuenta, estado o entidad, con buscador y opción de ocultar las cuentas de baja.",
+    "Nueva página Ajustes › Sincronización: cuenta de Microsoft vinculada, estado y último error de OneDrive, carpeta y archivos, libro de Excel de base con su historial de importaciones y dispositivos que usan la aplicación.",
+    "Nueva pestaña Diario: sesiones (móvil u ordenador, duración activa), sincronizaciones y errores de OneDrive, importaciones y errores del Excel y actividad detallada (altas, cambios con valor anterior y nuevo, anulaciones).",
+    "Informes en PDF: diario del sistema (accesos, sincronizaciones, Excel, actividad o todo) e informe económico anual desde Inicio con portada, comentarios automáticos, tablas, gráficos, quesitos y el registro contable completo por mes y día."] },
   { v: "2.0.0", f: "05/12/2026", t: "La aplicación replica el libro completo", items: [
     "Nueva sección «Base de datos» con Cuentas, Conceptos, Clasificaciones, Suscripciones y Activos, todo editable desde la web. Los cambios de nombre se propagan solos a todos los movimientos.",
     "Cuentas: alta, suspensión y baja con fechas; capital inicial, entradas, salidas, saldo, peso, avisos y el histórico completo de actividad con saldo acumulado.",

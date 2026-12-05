@@ -3,6 +3,8 @@ import { S } from "../ctx.js";
 import { card, kpi, sgn, OK, RED, mountTable, yearOpts, MES3, bar } from "../ui.js";
 import { combo, donut } from "../charts.js";
 import { computeKpis } from "../kpis.js";
+import { economicReport } from "../report.js";
+import { modal, closeModal } from "../ui.js";
 
 export function kpisFor(y) { const k = `${y}`; if (!S.kpiCache.has(k)) S.kpiCache.set(k, computeKpis(S.E, y, S.cat.ajustes.indicadores)); return S.kpiCache.get(k); }
 let Y = new Date().getFullYear();
@@ -14,7 +16,7 @@ export function renderHome(view) {
   view.innerHTML = `
   ${S.demo ? `<div class="banner">Modo demostración: los datos son ficticios y no se guardan en OneDrive.</div>` : ""}
   ${E.L.some((x) => x.control === "Concepto no registrado") ? `<div class="banner warn">Hay movimientos con un concepto que no existe en la base de datos y no suman en ningún saldo. Revíselos en Movimientos.</div>` : ""}
-  <div class="pagehead"><h1>Resumen general</h1><label class="sel">Año <select id="h-y">${yearOpts(years, Y)}</select></label></div>
+  <div class="pagehead"><h1>Resumen general</h1><div class="btns" style="margin:0"><label class="sel">Año <select id="h-y">${yearOpts(years, Y)}</select></label><button class="pri" id="h-pdf">Informe PDF</button></div></div>
   <div class="grid kpis k4">
     ${kpi("Ingresos del año", eur(Ys.ing), `Media mensual ${eur(Ys.mesesTrans ? Ys.ing / Ys.mesesTrans : 0)}`, OK)}
     ${kpi("Gastos del año", eur(Ys.gas), `Media mensual ${eur(Ys.mesesTrans ? Ys.gas / Ys.mesesTrans : 0)}`, RED, "#B42318")}
@@ -51,6 +53,11 @@ export function renderHome(view) {
     ${card(`Top 8 conceptos de gasto · ${Y}`, `<div id="h-top"></div>`)}
   </div>`;
   $("#h-y").onchange = (e) => { Y = +e.target.value; renderHome(view); };
+  $("#h-pdf").onclick = () => modal("Informe económico en PDF", `<form id="ef" class="grid2"><label class="f"><span>Año</span><select name="y">${yearOpts(years, Y)}</select></label>
+    <div class="full"><label class="chk"><input type="checkbox" name="reg" checked> Incluir el registro contable completo (todos los movimientos, por mes y por día)</label></div></form>
+    <p class="hint">Incluye resumen general, evolución mensual comentada, reparto por categorías y regla 50/30/20, análisis por categoría, bancos, patrimonio, inversión e indicadores. Se abrirá una ventana: elija «Guardar como PDF».</p>
+    <div class="btns"><button class="pri" id="e-go">Generar informe</button><button id="e-x">Cancelar</button></div>`, { onMount: (d) => { d.querySelector("#e-x").onclick = closeModal;
+      d.querySelector("#e-go").onclick = () => { const f = d.querySelector("#ef").elements; closeModal(); economicReport({ y: +f.y.value, registro: f.reg.checked }); }; } });
   let acc = 0;
   mountTable($("#h-mm"), { rows: Ys.months.map((m) => ({ ...m, mes: MESES[m.m] })), rowClass: (r) => (r.fut ? "fut" : ""),
     cols: [{ k: "mes", t: "Mes", nos: 1 }, { k: "ing", t: "Ingresos", a: "r", f: (v, r) => (r.fut ? "" : eur(v)) }, { k: "gas", t: "Gastos", a: "r", f: (v, r) => (r.fut ? "" : eur(v)) },
