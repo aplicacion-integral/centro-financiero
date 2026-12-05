@@ -1,17 +1,27 @@
 // Acceso a OneDrive (Microsoft Graph), limitado a la carpeta de la aplicación (Aplicaciones/<nombre de la app>).
 import { CONFIG } from "./config.js";
 import { auth } from "./auth.js";
-async function call(path, opt = {}, raw = false) {
+import { fetchT } from "./util.js";
+const TIMEOUT = () => window.__TEST_TIMEOUT__ || 30000;
+async function call(path, opt = {}, read = "json") {
   const token = await auth.getToken();
   const url = path.startsWith("http") ? path : CONFIG.GRAPH + path;
+  const where = (opt.method || "GET") + " " + url.replace(CONFIG.GRAPH, "").split("?")[0].replace(/[0-9A-F]{16}![0-9A-Za-z]+/gi, "…");
   for (let i = 0; i < 4; i++) {
-    const r = await fetch(url, { ...opt, headers: { Authorization: `Bearer ${token}`, ...(opt.headers || {}) } });
-    if (r.status === 429 || r.status === 503) { await new Promise((s) => setTimeout(s, (Number(r.headers.get("Retry-After")) || 2 ** i) * 1000)); continue; }
-    if (!r.ok) { let m = r.statusText; try { const j = await r.json(); m = j.error?.message || m; } catch {} const where = (opt.method || "GET") + " " + url.replace(CONFIG.GRAPH, "").split("?")[0].replace(/[0-9A-F]{16}![0-9A-Za-z]+/gi, "…"); const e = new Error(`OneDrive ${r.status}: ${m} (${where})`); e.status = r.status; throw e; }
-    return raw ? r : r.status === 204 ? null : r.json();
+    let r, body;
+    try { const res = await fetchT(url, { ...opt, headers: { Authorization: `Bearer ${token}`, ...(opt.headers || {}) } }, TIMEOUT(), null);
+      r = res;
+      if (r.status === 429 || r.status === 503) { const ra = Math.min(Number(r.headers.get("Retry-After")) || 2 ** i, 20); await new Promise((s) => setTimeout(s, ra * 1000)); continue; }
+      if (!r.ok) { let m = r.statusText; try { const j = await r.json(); m = j.error?.message || m; } catch {} const e = new Error(`OneDrive ${r.status}: ${m} (${where})`); e.status = r.status; throw e; }
+      return r.status === 204 ? null : read === "buf" ? await withTimeout(r.arrayBuffer()) : await withTimeout(r.json());
+    } catch (e) {
+      if (e.timeout) { if (i < 1) continue; const er = new Error(`OneDrive no responde: ${e.message} (${where})`); er.timeout = true; throw er; }
+      throw e;
+    }
   }
-  throw new Error("OneDrive no responde (demasiadas peticiones). Se reintentará más tarde.");
+  throw new Error(`OneDrive no responde (demasiadas peticiones) (${where}). Se reintentará más tarde.`);
 }
+function withTimeout(p) { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => { const e = new Error(`sin respuesta en ${TIMEOUT() / 1000} s al leer la respuesta`); e.timeout = true; rej(e); }, TIMEOUT()); })]).finally(() => clearTimeout(t)); }
 const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
 export const graph = {
   me: () => call("/me?$select=displayName,userPrincipalName"),
@@ -36,8 +46,8 @@ export const graph = {
     return out;
   },
   putJson: (relPath, obj) => call(`/me/drive/special/approot:/${enc(relPath)}:/content`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj, null, 1) }),
-  getJson: async (itemId) => (await call(`/me/drive/items/${itemId}/content`, {}, true)).json(),
-  getBytes: async (itemId) => (await call(`/me/drive/items/${itemId}/content`, {}, true)).arrayBuffer(),
+  getJson: (itemId) => call(`/me/drive/items/${itemId}/content`),
+  getBytes: (itemId) => call(`/me/drive/items/${itemId}/content`, {}, "buf"),
   children: (itemId) => call(`/me/drive/items/${itemId}/children?$top=200&$select=id,name,file,folder,eTag,cTag,lastModifiedDateTime,size`),
   delta: (link) => call(link || "/me/drive/special/approot/delta"),
 };

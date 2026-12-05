@@ -33,7 +33,8 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-demo", () => ctx.startDemo());
   on("#s-real", async () => { if (!confirm("Se borrarán los datos de ejemplo de este dispositivo. ¿Continuar?")) return; await store.clearAll(); auth.login(); });
   on("#s-sync", async () => { await syncNow(); await ctx.reload(); renderAjustes(view); });
-  on("#s-out", () => ctx.logout()); on("#s-in", () => auth.login());
+  on("#s-out", () => ctx.logout());
+  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "ctags", "files", "mode", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
   $("#s-dev").onchange = async (e) => { await store.setMeta("device", e.target.value.trim()); setDeviceName(e.target.value.trim()); toast("Guardado"); };
@@ -45,7 +46,8 @@ const versiones = () => block("Aplicación", APP_VERSIONS) + block("Libro de Exc
 
 async function sincro(view, head) {
   const acc = auth.account(), drive = (await store.getMeta("drive")) || {}, last = await store.getMeta("lastSync"), files = await store.getMeta("files"), mode = await store.getMeta("mode");
-  const ev = journalEvents(), lastErr = ev.find((e) => e.k === "sync-error"), lastOk = ev.find((e) => e.k === "sync");
+  const lastErrMeta = await store.getMeta("lastError");
+  const ev = journalEvents(), lastErr = ev.find((e) => e.k === "sync-error") || (lastErrMeta ? { t: lastErrMeta.at, error: lastErrMeta.msg, devName: "" } : null), lastOk = ev.find((e) => e.k === "sync");
   const ex = ev.filter((e) => e.k === "excel" || e.k === "excel-error"), base = ev.find((e) => e.k === "excel");
   const devs = [...new Map(ev.filter((e) => e.k === "sesion").map((e) => [e.devId, e])).values()];
   const st = S.sync.state, stTxt = { ok: "Sincronizado", syncing: "Sincronizando…", error: "Con errores", signedout: "Sesión caducada: vuelva a entrar", offline: "Sin conexión", demo: "Modo demostración", idle: "En espera" }[st] || st;
@@ -53,17 +55,19 @@ async function sincro(view, head) {
   view.innerHTML = `${head}
   ${card("Cuenta vinculada", S.demo ? `<p>Modo demostración: no hay ninguna cuenta vinculada.</p>` : acc ? `<div class="grid kpis k4">${kpi("Cuenta de Microsoft", esc(acc.name || "—"), esc(acc.user || ""))}${kpi("Estado de la sesión", auth.signedIn() ? "Iniciada" : "Caducada", auth.signedIn() ? "" : "Pulse «Volver a entrar» arriba", auth.signedIn() ? "#0A7F55" : "#B42318")}${kpi("Este dispositivo", esc(dv?.name || "Sin nombre"), esc(dv?.label || ""))}</div>
      <div class="btns"><button id="s-out">Cerrar sesión en este dispositivo</button></div>` : `<p>No hay ninguna cuenta vinculada en este dispositivo.</p><div class="btns"><button class="pri" id="s-in">Iniciar sesión con Microsoft</button></div>`)}
-  ${card("Sincronización con OneDrive", `<div class="grid kpis k4">${kpi("Estado", stTxt, S.sync.error ? esc(S.sync.error) : "", st === "ok" ? "#0A7F55" : st === "error" || st === "signedout" ? "#B42318" : "")}${kpi("Última sincronización", last ? new Date(last).toLocaleString("es-ES") : "Nunca")}
+  ${card("Sincronización con OneDrive", `<div class="grid kpis k4">${kpi("Estado", stTxt, st === "syncing" && S.sync.step ? esc(S.sync.step) + (S.sync.desde ? ` · desde las ${new Date(S.sync.desde).toLocaleTimeString("es-ES")}` : "") : S.sync.error ? esc(S.sync.error) : "", st === "ok" ? "#0A7F55" : st === "error" || st === "signedout" ? "#B42318" : "")}${kpi("Última sincronización", last ? new Date(last).toLocaleString("es-ES") : "Nunca")}
      ${kpi("Pendientes de enviar", S.pending.size, S.pending.size ? "Se enviarán al recuperar la conexión" : "Todo enviado")}${kpi("Archivos en OneDrive", files ?? "—", mode ? "Modo: " + mode : "")}</div>
      <ul class="rows"><li><div><b>Carpeta de la aplicación</b><small>OneDrive › Aplicaciones › ${esc(drive.rootName || "Centro Financiero")} › ${CONFIG.DATA_FOLDER}</small></div>${drive.webUrl ? `<a class="btn ghost" href="${esc(drive.webUrl)}" target="_blank" rel="noopener">Abrir en OneDrive</a>` : ""}</li>
        <li><div><b>Último cambio sincronizado</b><small>${lastOk ? `${new Date(lastOk.t).toLocaleString("es-ES")} · ${lastOk.sent || 0} enviados, ${lastOk.got || 0} recibidos · ${esc(lastOk.devName)}` : "—"}</small></div></li>
        <li><div><b>Último error</b><small>${lastErr ? `${new Date(lastErr.t).toLocaleString("es-ES")} · ${esc(lastErr.error)} · ${esc(lastErr.devName)}` : "Ninguno"}</small></div></li></ul>
-     <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button><a class="btn ghost" href="#/diario">Ver el diario</a></div>`)}
+     <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button><button id="s-reset">Restablecer conexión</button><a class="btn ghost" href="#/diario">Ver el diario</a></div>
+     <p class="hint">«Restablecer conexión» vuelve a localizar la carpeta en OneDrive y la recorre entera, sin tocar sus datos. Úselo si la sincronización falla de forma repetida.</p>`)}
   ${card("Libro de Excel de base", base ? `<div class="grid kpis k4">${kpi("Archivo", esc(base.archivo), base.tam ? (base.tam / 1024).toFixed(0) + " KB" : "")}${kpi("Modificado", base.modificado ? new Date(base.modificado).toLocaleString("es-ES") : "—", "Fecha del archivo")}${kpi("Importado", new Date(base.t).toLocaleString("es-ES"), esc(base.devName || ""))}${kpi("Estado", "Importado", "Sin conexión automática")}</div>
      <p>${esc(base.resumen || "")}</p><p class="hint">El libro no se sincroniza solo: la aplicación es ahora la base de datos principal. Si añade datos en el Excel, vuelva a importarlo en Ajustes › General; solo entrará lo nuevo.</p><h3>Historial de importaciones</h3><div id="s-ex"></div>`
     : `<p>Aún no se ha importado ningún libro de Excel.</p><p class="hint">Puede importarlo en Ajustes › General.</p>`)}
   ${card("Dispositivos que usan la aplicación", devs.length ? `<ul class="rows">${devs.map((e) => `<li><div><b>${esc(e.devName || "Sin nombre")}</b><small>${esc(e.disp)}</small></div><span class="amt"><small>Último uso ${new Date(e.fin).toLocaleString("es-ES")}</small></span></li>`).join("")}</ul>` : `<p class="hint">Sin datos todavía.</p>`)}`;
   const on = (id, fn) => $(id)?.addEventListener("click", fn);
-  on("#s-sync", async () => { await syncNow(); await ctx.reload(); }); on("#s-out", () => ctx.logout()); on("#s-in", () => auth.login());
+  on("#s-sync", async () => { await syncNow(); await ctx.reload(); }); on("#s-out", () => ctx.logout());
+  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "ctags", "files", "mode", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
   if ($("#s-ex")) mountTable($("#s-ex"), { rows: ex, cols: [{ k: "t", t: "Fecha", f: (v) => new Date(v).toLocaleString("es-ES") }, { k: "archivo", t: "Archivo" }, { k: "k", t: "Resultado", f: (v, e) => (v === "excel" ? chip("Correcto", "i") + " " + esc(e.resumen || "") : chip("Error", "g") + " " + esc(e.error)) }, { k: "devName", t: "Dispositivo" }] });
 }

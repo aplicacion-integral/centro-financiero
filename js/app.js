@@ -4,6 +4,7 @@ import { store } from "./store.js";
 import { auth } from "./auth.js";
 import { readTables } from "./xlsx.js";
 import { syncNow, onSync } from "./sync.js";
+import { graph } from "./graph.js";
 import { S, ctx } from "./ctx.js";
 import { buildCatalog, recordsFromExcel, defaultRecords, cascadeRename, IMPORT_TABLES } from "./db.js";
 import { engine } from "./engine.js";
@@ -66,7 +67,9 @@ async function saveItem(tipo, rec) {
 async function saveAjuste(clave, o) { const { id, tipo, creado, mod, dev, ...rest } = o; await save([{ ...rest, id: `aj-${clave}`, tipo: "ajuste", clave, anulado: false, creado: S.recs.find((r) => r.id === `aj-${clave}`)?.creado }]); }
 let syncT; function scheduleSync(ms = 800) { clearTimeout(syncT); syncT = setTimeout(() => syncNow().then(afterSync), ms); }
 async function afterSync(r) { if (r && (r.got || r.sent)) { await reload(); render(); } else paintSync(); }
-onSync((st) => { S.sync = st; paintSync();
+let liveT; onSync((st) => { S.sync = st; paintSync();
+  if (S.cat?.vacio && st.state !== "syncing" && !location.hash.startsWith("#/ajustes")) render();
+  if (location.hash.startsWith("#/ajustes/sincronizacion")) { clearTimeout(liveT); liveT = setTimeout(() => render(), st.state === "syncing" ? 400 : 0); }
   if (st.state === "ok" && (st.sent || st.got)) logEvent("sync", { sent: st.sent, got: st.got });
   if (st.state === "error" || st.state === "signedout") { if (lastErr !== st.error) logEvent("sync-error", { error: st.state === "signedout" ? "La sesión de Microsoft ha caducado: hay que volver a entrar" : st.error }); lastErr = st.error; } else if (st.state === "ok") lastErr = null; });
 let lastErr = null;
@@ -107,7 +110,20 @@ function paintSync() {
   else if (S.sync.state === "syncing") { cls = "busy"; txt = "Sincronizando…"; } else if (S.sync.state === "signedout") { cls = "warn"; txt = "Volver a entrar"; }
   else if (S.sync.state === "error") { cls = "warn"; txt = "Error · reintentar"; } else if (n) { cls = "warn"; txt = `${n} pendiente${n > 1 ? "s" : ""}`; }
   b.className = "sync " + cls; b.innerHTML = `<i></i><span>${txt}</span>`; b.title = S.sync.error || "";
+  paintFoot(cls, txt);
 }
+// Pie de página: usuario conectado y su estado, fecha y hora, versión
+function paintFoot(cls, txt) {
+  const f = $("#f-user"); if (!f) return; const acc = auth.account();
+  const who = S.demo ? "Modo demostración" : acc ? esc(acc.name || acc.user || "Cuenta de Microsoft") + (acc.user && acc.name ? ` <span class="lg">(${esc(acc.user)})</span>` : "") : "Sin sesión iniciada";
+  const ses = S.demo ? "" : !acc ? "" : auth.signedIn() || window.__TEST_TOKEN__ ? "Sesión iniciada" : "Sesión caducada";
+  f.innerHTML = `<i class="${cls}"></i><b>${who}</b>${S.demo ? " · Datos de ejemplo, sin sincronizar" : `${ses ? ` · ${ses}` : ""} · ${esc(txt)}`}`; f.title = S.sync.error || "";
+  $("#f-ver").textContent = "Versión " + CONFIG.VERSION;
+}
+function tick() { const el = $("#f-clock"); if (!el) return; const d = new Date();
+  const fecha = d.toLocaleDateString("es-ES", { weekday: innerWidth < 700 ? undefined : "long", day: "numeric", month: innerWidth < 700 ? "2-digit" : "long", year: "numeric" });
+  el.textContent = `${fecha} · ${d.toLocaleTimeString("es-ES")}`; }
+setInterval(tick, 1000); tick();
 function render() {
   const { r, a, b } = route(); const R = r === "editar" ? "anotar" : r;
   $$("#nav > a, #bottom a").forEach((x) => x.classList.toggle("on", x.dataset.k === R));
@@ -129,7 +145,7 @@ function renderWelcome(v) {
   v.innerHTML = `<div class="welcome">${card("Bienvenido al Centro Financiero", `
     <p>Sus cuentas, conceptos, movimientos e inversiones, en el móvil y en el ordenador, guardados en su propio OneDrive y disponibles sin conexión.</p>
     ${!S.demo && auth.configured() && !signed ? `<div class="btns"><button class="pri" id="w-login">Conectar con OneDrive</button></div><p class="hint">Si ya usa la aplicación en otro dispositivo, al conectar se descargarán sus datos.</p><hr>` : ""}
-    ${signed ? `<p class="banner">Conectado a OneDrive. Aún no hay bases de datos: elija cómo empezar.</p>` : ""}
+    ${signed ? `<p class="banner">Sesión de Microsoft iniciada. ${S.sync.state === "syncing" ? "Comprobando si hay datos en su OneDrive…" : S.sync.state === "ok" ? "Su OneDrive no tiene datos todavía: elija cómo empezar." : S.sync.state === "error" ? "No se ha podido leer su OneDrive: " + esc(S.sync.error || "") : "Aún no hay bases de datos: elija cómo empezar."}</p>` : ""}
     <h3>Empezar</h3>
     <div class="btns"><label class="btn" for="w-file">Importar mi libro de Excel…</label><input type="file" id="w-file" accept=".xlsx" hidden><button id="w-empty">Empezar desde cero</button><button id="w-demo">Probar con datos de ejemplo</button></div>
     <label class="chk"><input type="checkbox" id="w-h" checked> Al importar el Excel, traer también el histórico de movimientos</label>`)}</div>`;
@@ -175,6 +191,8 @@ async function importExcel(file, historico) {
   await store.delMeta("catalog"); await store.delMeta("excel");
   await reload(); render();
   await initLog(persistLog); if (loggedIn != null) logEvent("login", { cuenta: loggedIn });
+  if (!S.demo && auth.configured() && auth.signedIn() && !auth.account()?.name)   // nombre de la cuenta para el pie y Ajustes
+    graph.me().then((me) => auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user })).then(paintSync).catch(() => {});
   if (!S.demo && auth.configured() && (auth.signedIn() || window.__TEST_TOKEN__)) {
     if (S.cat.vacio) view().innerHTML = card("", `<p>Conectando con OneDrive y descargando sus datos…</p>`);
     const r = await syncNow(); await reload(); render();

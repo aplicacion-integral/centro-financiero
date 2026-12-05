@@ -1,5 +1,12 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.1.1", f: "05/12/2026", t: "Sincronización que no se queda colgada", items: [
+    "Cada petición a OneDrive y al inicio de sesión de Microsoft tiene un tiempo máximo (30 s, con un reintento); si no responde, la sincronización termina con un error que indica la operación, en lugar de quedarse «Sincronizando…» indefinidamente.",
+    "Ajustes › Sincronización muestra en directo el paso en curso (localizar la carpeta, subir n de m, consultar cambios, descargar) y conserva el último error con el paso en que se produjo.",
+    "Nuevo botón «Restablecer conexión», que vuelve a localizar la carpeta de OneDrive y la recorre entera sin tocar los datos.",
+    "El nombre de la cuenta de Microsoft se completa consultando el perfil cuando el inicio de sesión no lo facilita.",
+    "Nuevo pie de página azul en todas las pantallas con el usuario conectado y el estado de su sesión y de la sincronización, la fecha y la hora en tiempo real y la versión de la aplicación.",
+    "La pantalla de bienvenida distingue entre «comprobando su OneDrive», «OneDrive sin datos» y «no se ha podido leer OneDrive»."] },
   { v: "2.1.0", f: "05/12/2026", t: "Gráficos interactivos, diario del sistema e informes PDF", items: [
     "Todos los gráficos se dibujan al ancho real de la pantalla (antes se deformaban) y muestran el detalle al pasar el ratón o tocar: valores de cada serie, porcentajes y resaltado en los quesitos.",
     "Registro contable: filtros por tipo, transacción, cuenta, concepto, categoría, mes y rango de fechas; vistas en lista o agrupadas por días, meses, cuenta, concepto, categoría o transacción, con subtotales y bloques plegables; saldo de la cuenta tras cada movimiento.",

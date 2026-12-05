@@ -1,6 +1,7 @@
 // Inicio de sesión con cuenta personal de Microsoft: OAuth 2.0 + PKCE, sin bibliotecas externas.
 import { CONFIG } from "./config.js";
 import { store } from "./store.js";
+import { fetchT } from "./util.js";
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
 let tok = null;
@@ -31,9 +32,10 @@ export const auth = {
     return tok;
   },
   async _token(params) {
-    const r = await fetch(`${CONFIG.AUTHORITY}/oauth2/v2.0/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: CONFIG.CLIENT_ID, scope: CONFIG.SCOPES.join(" "), ...params }) });
-    const j = await r.json();
+    let r, j;
+    try { ({ r, body: j } = await fetchT(`${CONFIG.AUTHORITY}/oauth2/v2.0/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: CONFIG.CLIENT_ID, scope: CONFIG.SCOPES.join(" "), ...params }) }, 30000, "json")); }
+    catch (e) { if (e.timeout) throw new Error("El servicio de inicio de sesión de Microsoft no responde (" + e.message + ")"); throw e; }
     if (!r.ok) { const e = new Error(j.error_description || j.error || "Error de autenticación"); e.code = j.error; throw e; }
     let account = tok?.account || null;
     if (j.id_token) { try { const p = JSON.parse(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); account = { name: p.name, user: p.preferred_username || p.email, id: p.oid || p.sub || p.preferred_username }; } catch {} }
@@ -49,5 +51,6 @@ export const auth = {
     catch (e) { if (e.code === "invalid_grant" || e.code === "interaction_required") { tok.refresh_token = null; await store.setMeta("token", tok); e.code = "login_required"; } throw e; }
     return tok.access_token;
   },
+  async setAccount(patch) { if (!tok) return; tok.account = { ...(tok.account || {}), ...patch }; await store.setMeta("token", tok); },
   async logout() { tok = null; await store.delMeta("token"); },
 };

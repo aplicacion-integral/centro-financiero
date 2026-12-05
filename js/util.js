@@ -17,3 +17,17 @@ export const uid = (p) => `${p}-${Date.now().toString(36)}-${Math.random().toStr
 export async function hash(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].slice(0, 10).map((x) => x.toString(16).padStart(2, "0")).join(""); }
 export const num = (v) => { if (v === "" || v == null) return null; const n = typeof v === "number" ? v : Number(String(v).replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isFinite(n) ? n : null; };
 export const pc = (n, d = 1) => (n == null || !isFinite(n) ? "—" : new Intl.NumberFormat("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" }).format(n * 100) + " %");
+// fetch con tiempo máximo: una petición que no responde se corta y da un error en lugar de dejar la aplicación esperando.
+// Si se pasa "read" ("json" | "buf" | "text"), el cuerpo también se lee dentro del plazo.
+export async function fetchT(url, opt = {}, ms = 30000, read = null) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { ...opt, signal: ctl.signal });
+    if (!read) return r;
+    const body = read === "json" ? (r.status === 204 ? null : await r.json()) : read === "buf" ? await r.arrayBuffer() : await r.text();
+    return { r, body };
+  } catch (e) {
+    if (e.name === "AbortError") { const er = new Error(`sin respuesta en ${Math.round(ms / 1000)} s`); er.timeout = true; throw er; }
+    throw e;
+  } finally { clearTimeout(t); }
+}
