@@ -1,5 +1,9 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.7.2", f: "05/12/2026", t: "Suscripciones: bajas y suspensiones", items: [
+    "Corregido: los botones «Suspender hoy» y «Dar de baja hoy» no cambiaban el estado (el formulario lo devolvía a «Activa»). Afectaba también a las cuentas.",
+    "Las suscripciones suspendidas o de baja aparecen al final de la lista, atenuadas y con el coste tachado, y no cuentan en el coste mensual ni anual.",
+    "Las suspendidas o dadas de baja hace más de 5 meses dejan de mostrarse solas (no se borran); una casilla permite volver a verlas."] },
   { v: "2.7.1", f: "05/12/2026", t: "Corrección de las fechas", items: [
     "Corregido: en los filtros «Desde» y «Hasta» del Registro contable y del Diario no se podía terminar de escribir el año (se quedaba en 0002 o 0020) porque la página se actualizaba con cada cifra. Ahora el filtro se aplica cuando el año está completo.",
     "Las anotaciones no admiten fechas con años fuera de 1900–2100."] },
