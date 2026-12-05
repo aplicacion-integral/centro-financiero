@@ -1,7 +1,7 @@
 // Inversión: brókeres (juntos o por separado), posiciones con títulos y precios, movimientos entre el bróker y el resto de
 // cuentas y ganancias o pérdidas por la variación de los precios.
 import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
-import { S } from "../ctx.js";
+import { S, ctx } from "../ctx.js";
 import { card, kpi, mountTable, sgn, MES3, estadoChip, opt, modal, closeModal } from "../ui.js";
 import { combo, donut } from "../charts.js";
 
@@ -30,7 +30,7 @@ export function renderInv(view) {
     : (() => { const m = new Map(); for (const p of pos) { const k = F.por === "tipo" ? p.tipoActivo || "Otro" : p.nombre; m.set(k, (m.get(k) || 0) + p.valor); } if (T.efectivo > 0) m.set("Efectivo sin invertir", T.efectivo); return [...m].map(([k, v]) => ({ k, v })); })();
   const lab = F.broker ? esc(F.broker) : "todos los brókeres";
 
-  view.innerHTML = `<div class="pagehead"><h1>Inversión</h1><div class="btns" style="margin:0"><a class="btn" href="#/anotar/operacion">Comprar / vender</a><a class="btn ghost" href="#/anotar/valoracion">Anotar precio o valor</a></div></div>
+  view.innerHTML = `<div class="pagehead"><h1>Inversión</h1><div class="btns" style="margin:0"><button class="pri" data-an="operacion">Comprar / vender</button><button data-an="valoracion">Anotar precio o valor</button></div></div>
   <div class="card"><div class="filters">
     <label class="sel">Bróker <select id="iv-b">${opt([["", "Todos juntos"], ...todos.map((b) => [b.cuenta, b.cuenta])], F.broker)}</select></label>
     <label class="sel">Año <select id="iv-y">${opt(years.map((y) => [y, y]), F.y)}</select></label>
@@ -51,6 +51,7 @@ export function renderInv(view) {
   ${card(`Mes a mes · ${F.y}`, `<div id="iv-mes"></div>`)}
   ${card("Movimientos del bróker", `<div id="iv-mov"></div>`)}`;
 
+  view.querySelectorAll("[data-an]").forEach((b) => (b.onclick = () => ctx.anotar(b.dataset.an)));
   $("#iv-b").onchange = (e) => { F.broker = e.target.value; renderInv(view); };
   $("#iv-y").onchange = (e) => { F.y = Number(e.target.value); renderInv(view); };
   $("#iv-p").onchange = (e) => { F.por = e.target.value; renderInv(view); };
@@ -73,7 +74,7 @@ export function renderInv(view) {
     ...E.ops.filter((o) => cs.has(o.cuenta)).map((o) => ({ id: o.id, fecha: o.fecha, hora: o.hora, st: o.st, broker: o.cuenta, tipo: o.operacion, desc: `${o.activo}${o.unidades ? ` · ${num6(o.unidades)} × ${eur(o.precio ?? o.importe / o.unidades)}` : ""}${o.comisiones ? ` · comisión ${eur(o.comisiones)}` : ""}`, imp: o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0) })),
     ...E.vals.filter((v) => (v.activo ? actsC.has(v.activo) : cs.has(v.cuenta))).map((v) => ({ id: v.id, fecha: v.fecha, hora: v.hora, st: v.st, broker: v.cuenta, tipo: v.activo ? (v.precio != null ? "Precio" : "Valoración activo") : "Valoración cuenta", desc: v.activo ? `${v.activo}${v.precio != null ? " · " + eur(v.precio) + " por título" : " · " + eur(v.valor)}` : `Valor total ${eur(v.valor)}`, imp: null })),
   ].sort((a, b) => b.st - a.st);
-  mountTable($("#iv-mov"), { rows: mov, pageSize: 25, search: true, onRow: (r) => (location.hash = "#/editar/" + r.id), empty: "Sin movimientos.",
+  mountTable($("#iv-mov"), { rows: mov, pageSize: 25, search: true, onRow: (r) => ctx.editar(r.id), empty: "Sin movimientos.",
     cols: [{ k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora || ""}</small>`, s: (r) => r.st }, ...(F.broker ? [] : [{ k: "broker", t: "Bróker" }]), { k: "tipo", t: "Tipo" }, { k: "desc", t: "Detalle" },
       { k: "imp", t: "Efectivo", a: "r", f: (v) => (v == null ? "—" : `<span style="color:${sgn(v)}">${seur(v)}</span>`) }] });
 }
@@ -84,5 +85,5 @@ function historiaActivo(p) {
   modal(`${esc(p.nombre)}${p.identificador ? " · " + esc(p.identificador) : ""}`, `<div class="grid kpis k4">${kpi("Títulos", num6(p.unidades))}${kpi("Precio medio", p.precioMedio == null ? "—" : eur(p.precioMedio))}${kpi("Último precio", p.ultimoPrecio == null ? "—" : eur(p.ultimoPrecio), p.valorado ? fdate(p.valorado.fecha) : "")}${kpi("Valor", eur(p.valor), seur(p.latente) + " latente", sgn(p.latente))}</div>
     ${last.length > 1 ? combo({ labels: last.map((x) => fdate(x.fecha).slice(0, 5)), lines: [{ name: "Precio por título", color: "#0071FF", values: last.map((x) => x.precio) }], bars: [] }) : `<p class="hint">Anote precios del activo (Anotar › Precio / valoración) para ver su evolución.</p>`}
     <h3>Operaciones</h3><ul class="rows">${os.map((o) => `<li><div><b>${esc(o.operacion)}${o.unidades ? ` · ${num6(o.unidades)} títulos a ${eur(o.precio ?? o.importe / o.unidades)}` : ""}</b><small>${fdate(o.fecha)} ${o.hora || ""}${o.comisiones ? " · comisión " + eur(o.comisiones) : ""}</small></div><span class="amt">${eur(o.importe)}</span></li>`).join("") || `<li><div class="hint">Sin operaciones.</div></li>`}</ul>
-    <div class="btns"><a class="btn" href="#/anotar/valoracion">Anotar precio</a><a class="btn ghost" href="#/anotar/operacion">Comprar / vender</a></div>`, { wide: true, onMount: (d) => d.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeModal)) });
+    <div class="btns"><button class="pri" data-an="valoracion">Anotar precio</button><button data-an="operacion">Comprar / vender</button></div>`, { wide: true, onMount: (d) => d.querySelectorAll("[data-an]").forEach((b) => (b.onclick = () => { closeModal(); ctx.anotar(b.dataset.an); })) });
 }

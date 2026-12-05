@@ -1,5 +1,5 @@
 import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
-import { S } from "../ctx.js";
+import { S, ctx } from "../ctx.js";
 import { card, kpi, mountTable, opt, sgn, OK, RED, MES3, yearOpts, subtabs, modal, estadoChip, chip } from "../ui.js";
 import { combo, donut, PIE } from "../charts.js";
 import { LISTAS } from "../db.js";
@@ -38,7 +38,7 @@ function general(view, head) {
 function detalle(r, R) {
   const key = (x) => (A.dim === "concepto" ? x.concepto : A.dim === "cuenta" ? x.cuenta : A.dim === "transaccion" ? x.tr : x[A.dim]) || "(sin clasificar)";
   const xs = R.xs.filter((x) => key(x) === r.k).sort((a, b) => b.st - a.st);
-  modal(esc(r.k), `<div id="dm"></div>`, { wide: true, onMount: (d) => mountTable(d.querySelector("#dm"), { rows: xs, search: true, onRow: (x) => { d.close(); location.hash = "#/editar/" + x.id; },
+  modal(esc(r.k), `<div id="dm"></div>`, { wide: true, onMount: (d) => mountTable(d.querySelector("#dm"), { rows: xs, search: true, onRow: (x) => { d.close(); ctx.editar(x.id); },
     cols: [{ k: "fecha", t: "Fecha", f: fdate, s: (x) => x.st }, { k: "titulo", t: "Título", s: (x) => x.r.titulo || x.concepto, f: (v, x) => esc(x.r.titulo || x.concepto) }, { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto" }, { k: "imp", t: "Importe", a: "r", f: (v, x) => `<span style="color:${sgn(x.flow)}">${seur(x.flow)}</span>` }] }) });
 }
 function bancos(view, head) {
@@ -66,7 +66,7 @@ function bancos(view, head) {
     foot: (c) => ({ nombre: "<b>Total</b>", ini: `<b>${eur(tot("ini"))}</b>`, ent: `<b>${eur(tot("ent"))}</b>`, sal: `<b>${eur(tot("sal"))}</b>`, fin: `<b>${eur(tot("fin"))}</b>`, n: `<b>${tot("n")}</b>` }[c.k]) });
   mountTable($("#b-m"), { rows: act, group: grp ? { key: grp.key, label: grp.label, sums: Object.fromEntries(MES3.map((m, i) => ["m" + i, (g) => g.some((r) => r.months[i]) ? eur(g.reduce((s, r) => s + (r.months[i]?.saldo || 0), 0)).replace(" €", "") : ""])) } : null, cols: [{ k: "nombre", t: "Cuenta", f: (v) => `<b>${esc(v)}</b>` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", s: (r) => r.months[i]?.saldo, f: (v, r) => (r.months[i] ? eur(r.months[i].saldo).replace(" €", "") : "") }))],
     foot: (c) => (c.k === "nombre" ? "<b>Patrimonio</b>" : (() => { const i = +c.k.slice(1); const v = act.reduce((s, r) => s + (r.months[i]?.saldo || 0), 0); return act.some((r) => r.months[i]) ? `<b>${eur(v).replace(" €", "")}</b>` : ""; })()) });
-  if (det) mountTable($("#b-h"), { rows: hist, search: true, pageSize: 50, onRow: (x) => (location.hash = "#/editar/" + x.id), empty: "Sin movimientos en el año.",
+  if (det) mountTable($("#b-h"), { rows: hist, search: true, pageSize: 50, onRow: (x) => ctx.editar(x.id), empty: "Sin movimientos en el año.",
     cols: [{ k: "fecha", t: "Fecha", f: (v, x) => `${fdate(v)} <small>${x.hora}</small>`, s: (x) => x.st }, { k: "concepto", t: "Concepto", f: (v, x) => `<b>${esc(x.r.titulo || v)}</b><small>${esc(v)}</small>` }, { k: "flow", t: "Importe", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "saldo", t: "Saldo", a: "r", f: eur }] });
   $("#b-y").onchange = (e) => { BK.y = +e.target.value; bancos(view, head); }; $("#b-g").onchange = (e) => { BK.grp = e.target.value; bancos(view, head); }; $("#b-o").onchange = (e) => { BK.ocultarBaja = e.target.checked; bancos(view, head); }; const bc = $("#b-c"); if (bc) bc.onchange = (e) => { BK.cuenta = e.target.value; bancos(view, head); };
 }

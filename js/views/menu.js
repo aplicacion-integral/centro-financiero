@@ -1,7 +1,7 @@
 // Menú de inicio: pantalla de entrada con accesos rápidos y un mosaico de secciones.
 // Cada mosaico lleva de fondo un dibujo tenue hecho con sus propios datos (no imágenes).
 import { $, esc, eur, MESES } from "../util.js";
-import { S } from "../ctx.js";
+import { S, ctx } from "../ctx.js";
 import { auth } from "../auth.js";
 
 const I = {   // iconos (trazo 24×24)
@@ -24,7 +24,7 @@ const I = {   // iconos (trazo 24×24)
 const ico = (k, s = 30) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${I[k]}"/></svg>`;
 
 const TILES = [
-  ["inicio", "Inicio", "Resumen", "#/inicio"], ["anotar", "Anotar", "Movimientos", "#/anotar"], ["registro", "Registro contable", "", "#/movimientos"],
+  ["inicio", "Inicio", "Resumen", "#/inicio"], ["anotar", "Anotar", "Movimientos", "#anotar"], ["registro", "Registro contable", "", "#/movimientos"],
   ["general", "Análisis", "General", "#/analisis/general"], ["bancos", "Análisis", "Bancos", "#/analisis/bancos"], ["patrimonio", "Análisis", "Patrimonio", "#/analisis/patrimonio"],
   ["inversion", "Inversión", "", "#/inversion"], ["presupuesto", "Presupuesto", "", "#/presupuesto"], ["indicadores", "Indicadores", "", "#/indicadores"],
   ["hipotecas", "Gestiones Hipotecarias", "", "#/hipotecas"], ["cuentas", "Base de datos", "Cuentas", "#/datos/cuentas"], ["conceptos", "Base de datos", "Conceptos", "#/datos/conceptos"],
@@ -107,8 +107,8 @@ export function renderMenu(view) {
       <div class="mn-tools"><label class="mn-search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="mn-q" placeholder="Búsqueda" value="${esc(filtro)}" autocomplete="off"></label>
       <button id="mn-sort" class="mn-round" title="${orden === "seccion" ? "Ordenar alfabéticamente" : "Ordenar por sección"}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 20V4M3 8l4-4 4 4M14 6h7M14 12h5M14 18h3"/></svg></button></div></div>
     <div class="mn-quick">
-      <a class="mn-new" href="#/anotar"><span>＋</span> Nueva anotación</a>
-      ${ult ? `<a class="mn-card" href="#/editar/${encodeURIComponent(ult.id)}"><i>★</i><b>${esc(ult.titulo || ult.concepto)}</b><small>${esc(ult.cuenta)}, ${eur(ult.importe)} • ${fecha(ult.fecha)}</small></a>` : ""}
+      <a class="mn-new" href="#anotar"><span>＋</span> Nueva anotación</a>
+      ${ult ? `<a class="mn-card" href="#editar" data-edit="${esc(ult.id)}"><i>★</i><b>${esc(ult.titulo || ult.concepto)}</b><small>${esc(ult.cuenta)}, ${eur(ult.importe)} • ${fecha(ult.fecha)}</small></a>` : ""}
       <a class="mn-card" href="#/analisis/patrimonio"><i>◆</i><b>Patrimonio ${esc(D.pat)}</b><small>Ahorro ${new Date().getFullYear()}: ${esc(D.aho)}</small></a>
     </div></div>
   <div class="mn-band"></div>
@@ -125,6 +125,8 @@ export function renderMenu(view) {
   grid.addEventListener("pointermove", (e) => { const t = e.target.closest(".mn-tile"); if (!t || e.pointerType !== "mouse") return; const r = t.getBoundingClientRect();
     t.style.setProperty("--dx", `${(((e.clientX - r.left) / r.width) - 0.5) * 28}px`); t.style.setProperty("--dy", `${(((e.clientY - r.top) / r.height) - 0.5) * 20}px`); });
   grid.addEventListener("pointerout", (e) => { const t = e.target.closest(".mn-tile"); if (t && !t.contains(e.relatedTarget)) { t.style.removeProperty("--dx"); t.style.removeProperty("--dy"); } });
+  // «Anotar» y la última anotación se abren en ventana emergente, sin salir del menú
+  view.addEventListener("click", (e) => { const a = e.target.closest('a[href="#anotar"], a[data-edit]'); if (!a) return; e.preventDefault(); a.dataset.edit ? ctx.editar(a.dataset.edit) : ctx.anotar(); });
   $("#mn-q").addEventListener("input", (e) => { filtro = e.target.value; pinta(); });
   $("#mn-sort").onclick = () => { orden = orden === "seccion" ? "alfa" : "seccion"; pinta(); $("#mn-sort").title = orden === "seccion" ? "Ordenar alfabéticamente" : "Ordenar por sección"; };
 }

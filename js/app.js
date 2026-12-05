@@ -9,7 +9,7 @@ import { graph } from "./graph.js";
 import { S, ctx } from "./ctx.js";
 import { buildCatalog, recordsFromExcel, defaultRecords, cascadeRename, IMPORT_TABLES } from "./db.js";
 import { engine } from "./engine.js";
-import { card, toast } from "./ui.js";
+import { card, toast, modal } from "./ui.js";
 import { renderHome } from "./views/home.js";
 import { renderForm } from "./views/anotar.js";
 import { renderMovs } from "./views/movimientos.js";
@@ -87,7 +87,14 @@ async function saveItem(tipo, rec) {
 }
 async function saveAjuste(clave, o) { const { id, tipo, creado, mod, dev, ...rest } = o; await save([{ ...rest, id: `aj-${clave}`, tipo: "ajuste", clave, anulado: false, creado: S.recs.find((r) => r.id === `aj-${clave}`)?.creado }]); }
 let syncT; function scheduleSync(ms = 800) { clearTimeout(syncT); syncT = setTimeout(() => syncNow().then(afterSync), ms); }
-async function afterSync(r) { if (r && (r.got || r.sent)) { await reload(); render(); } else paintSync(); }
+async function afterSync(r) {
+  if (!(r && (r.got || r.sent))) return paintSync();
+  await reload();
+  // Con una ventana emergente abierta o escribiendo en un formulario no se redibuja (se perdería lo escrito); se hará al cerrarla
+  const ocupado = document.querySelector("dialog#modal[open]") || ["anotar", "editar"].includes(route().r);
+  if (ocupado) { S.pendienteRender = true; paintSync(); return; }
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
 let liveT; onSync((st) => { S.sync = st; paintSync();
   if (S.cat?.vacio && st.state !== "syncing" && !location.hash.startsWith("#/ajustes")) render();
   if (location.hash.startsWith("#/ajustes/sincronizacion")) { if (st.state !== "syncing") { clearTimeout(liveT); liveT = null; render(); } else if (!liveT) liveT = setTimeout(() => { liveT = null; render(); }, 700); }
@@ -108,7 +115,13 @@ async function enviarCorreo(accion) {
     if (r.enviado) { toast(`Informe enviado a ${r.to}`); logEvent("actividad", { accion: "Informe enviado por correo", desc: `${doc.title} → ${r.to}` }); }
   } catch (e) { toast("No se ha enviado: " + e.message); logEvent("sync-error", { error: "Envío por correo: " + e.message }); }
 }
-Object.assign(ctx, { enviarCorreo, cerrarEjercicio, logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
+// Al cerrar una ventana emergente se aplican los datos recibidos mientras estaba abierta
+window.addEventListener("modalcerrado", () => { if (S.pendienteRender) { S.pendienteRender = false; const y = window.scrollY; render(); window.scrollTo(0, y); } });
+// Anotar y editar en ventana emergente, desde cualquier pantalla
+function anotar(tab = "movimiento") { modal("Nueva anotación", `<div id="fm-c"></div>`, { small: true, onMount: (d) => renderForm(d.querySelector("#fm-c"), null, tab, { modal: true }) }); }
+function editar(id) { const r = S.recs.find((x) => x.id === id); if (!r) return toast("La anotación no existe.");
+  modal("Editar anotación", `<div id="fm-c"></div>`, { small: true, onMount: (d) => renderForm(d.querySelector("#fm-c"), id, null, { modal: true }) }); }
+Object.assign(ctx, { anotar, editar, enviarCorreo, cerrarEjercicio, logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
 
 async function logout() {
   const pend = [...S.pending].filter((id) => !id.startsWith("log-")).length;
@@ -120,7 +133,7 @@ async function logout() {
 const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
   inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11", hipotecas: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", menu: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3", datos: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 12a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", mas: "M5 12h.01M12 12h.01M19 12h.01", diario: "M6 3h12v18H6zM9 7h6M9 11h6M9 15h4" };
-const NAV = [["menu", "Menú"], ["inicio", "Inicio"], ["anotar", "Anotar"], ["movimientos", "Registro contable"], ["analisis", "Análisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]]],
+const NAV = [["menu", "Menú"], ["inicio", "Inicio"], ["movimientos", "Registro contable"], ["analisis", "Análisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]]],
   ["inversion", "Inversión"], ["presupuesto", "Presupuesto"], ["indicadores", "Indicadores"], ["hipotecas", "Gestiones Hipotecarias"], ["datos", "Base de datos", [["cuentas", "Cuentas"], ["conceptos", "Conceptos"], ["clasificaciones", "Clasificaciones"], ["suscripciones", "Suscripciones"], ["activos", "Activos"]]],
   ["diario", "Diario"], ["ajustes", "Ajustes", [["general", "General"], ["sincronizacion", "Sincronización"], ["versiones", "Historial de versiones"]]]];
 const icon = (d) => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
@@ -134,7 +147,10 @@ function shell() {
   window.addEventListener("hashchange", () => { document.body.classList.remove("navopen"); render(); });
   window.addEventListener("online", () => scheduleSync(200)); window.addEventListener("offline", paintSync);
   $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout") auth.login(auth.account()?.user); else syncNow().then(afterSync); });
-  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (route().r === "movimientos") render(); }, 300); });
+  // Solo se vuelve a dibujar el registro si cambia entre vista de tabla y de lista (no con cada cambio de tamaño)
+  let rt, ancho = window.innerWidth >= 760; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const w = window.innerWidth >= 760; if (w !== ancho) { ancho = w; if (route().r === "movimientos") render(); } }, 300); });
+  // «Anotar» de la barra inferior del móvil abre la ventana emergente
+  document.addEventListener("click", (e) => { const a = e.target.closest('#bottom a[data-k="anotar"]'); if (a) { e.preventDefault(); anotar(); } });
 }
 function paintSync() {
   const b = $("#syncbtn"); if (!b) return; const n = [...S.pending].filter((id) => !id.startsWith("log-")).length;
@@ -241,9 +257,12 @@ async function importExcel(file, historico) {
   setInterval(() => { if (document.visibilityState === "visible") syncNow().then(afterSync); }, 120000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(300); });
   if ("serviceWorker" in navigator && !window.__TEST_TOKEN__ && (location.protocol === "https:" || location.hostname === "localhost")) {
-    // Cuando se activa una versión nueva de la aplicación, la página se recarga sola una vez con ella
-    const habia = !!navigator.serviceWorker.controller; let recargada = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (habia && !recargada) { recargada = true; location.reload(); } });
+    // Versión nueva: si la página acaba de abrirse se recarga sola; si ya se está usando, se avisa para no perder lo que se esté haciendo
+    const habia = !!navigator.serviceWorker.controller, t0 = Date.now(); let recargada = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!habia || recargada) return;
+      if (Date.now() - t0 < 8000) { recargada = true; location.reload(); return; }
+      const b = document.createElement("div"); b.className = "banner"; b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:120px;z-index:60;box-shadow:0 8px 24px rgba(0,0,27,.2)";
+      b.innerHTML = 'Hay una versión nueva de la aplicación. <button class="pri" style="margin-left:8px;padding:6px 12px">Actualizar ahora</button>'; b.querySelector("button").onclick = () => location.reload(); document.body.appendChild(b); });
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => { reg.update(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reg.update()); });
   }
 })();

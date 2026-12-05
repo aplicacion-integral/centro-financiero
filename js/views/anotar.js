@@ -1,7 +1,7 @@
 import { fechaCompleta, $, $$, esc, eur, seur, pct, round2, today, nowHM, fdate, stamp, num, uid } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { store } from "../store.js";
-import { card, field, fieldDiv, opt, toast, sgn, chip, OK, RED } from "../ui.js";
+import { card, field, fieldDiv, opt, toast, sgn, chip, OK, RED, closeModal } from "../ui.js";
 import { effects, OPERACIONES } from "../db.js";
 import { adjBlock, bindAdj } from "./adjuntos-ui.js";
 import { confirmar } from "../adjuntos.js";
@@ -10,11 +10,14 @@ const dateIn = (n, v) => `<input type="date" name="${n}" value="${v || today()}"
 const timeIn = (n, v) => `<input type="time" name="${n}" value="${v ?? nowHM()}">`;
 const money = (n, v, req = true) => `<input name="${n}" inputmode="decimal" placeholder="0,00" value="${v != null && v !== "" ? String(v).replace(".", ",") : ""}" ${req ? "required" : ""} autocomplete="off">`;
 let lastTab = "movimiento";
-export async function renderForm(view, editId, tabArg) {
-  const cat = S.cat, E = S.E; let rec = editId ? S.recs.find((r) => r.id === editId) : null; let pair = null;
+// En ventana emergente (opciones.modal) se dibuja dentro del contenedor recibido y al terminar se cierra la ventana
+export async function renderForm(view, editId, tabArg, opciones = {}) {
+  const enModal = !!opciones.modal;
+  // Siempre los datos vigentes: si llegan cambios de otro dispositivo con el formulario abierto, los cálculos los usan
+  const cat = new Proxy({}, { get: (_, k) => S.cat[k] }), E = new Proxy({}, { get: (_, k) => S.E[k] }); let rec = editId ? S.recs.find((r) => r.id === editId) : null; let pair = null;
   if (editId && !rec) { view.innerHTML = card("", "<p>La anotación no existe.</p>"); return; }
   const tab = rec ? (rec.tipo === "registro" ? (rec.grupo ? "traspaso" : "movimiento") : rec.tipo) : tabArg || lastTab; lastTab = tab;
-  if (rec?.grupo) pair = S.recs.filter((r) => r.grupo === rec.grupo && !r.anulado);
+  if (rec?.tipo === "registro" && rec.grupo) pair = S.recs.filter((r) => r.tipo === "registro" && r.grupo === rec.grupo && !r.anulado);
   const cuentasAct = cat.cuentas.filter((c) => c.estado === "Activa" || c.nombre === rec?.cuenta).map((c) => c.nombre);
   const brokers = cat.cuentas.filter((c) => c.tipoCuenta === "Corretaje" && c.estado !== "Baja").map((c) => c.nombre);
   const concAct = cat.conceptos.filter((c) => c.estado === "Activo" || c.nombre === rec?.concepto);
@@ -56,10 +59,15 @@ export async function renderForm(view, editId, tabArg) {
     <div class="row2">${field("Fecha", dateIn("fecha", rec?.fecha))}${field("Hora", timeIn("hora", rec?.hora))}</div>
     <div class="result" id="val-res"></div>
     ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`; }
-  view.innerHTML = `${rec ? "" : `<div class="tabs">${tabs.map(([k, t]) => `<a href="#/anotar/${k}" class="${k === tab ? "on" : ""}">${t}</a>`).join("")}</div>`}
-    ${card(rec ? "Editar anotación" : "", `<form id="frm" novalidate>${body}${body.includes('name="fecha"') ? adjBlock() : ""}<p class="err" id="err"></p>
-      <div class="btns"><button class="pri" type="submit">${rec ? "Guardar cambios" : "Guardar"}</button>${rec ? `<button type="button" class="danger" id="del">Anular</button><button type="button" id="cancel">Cancelar</button>` : ""}</div></form>`, "narrow")}
-    ${rec ? `<p class="hint center">Creada ${new Date(rec.creado).toLocaleString("es-ES")} · modificada ${new Date(rec.mod).toLocaleString("es-ES")} en «${esc(rec.dev || "")}»${rec.origen === "excel" ? " · importada del Excel" : ""}</p>` : ""}`;
+  const formHtml = `<form id="frm" novalidate>${body}${body.includes('name="fecha"') ? adjBlock() : ""}<p class="err" id="err"></p>
+      <div class="btns"><button class="pri" type="submit">${rec ? "Guardar cambios" : "Guardar"}</button>${rec ? `<button type="button" class="danger" id="del">Eliminar</button>` : ""}${rec || enModal ? `<button type="button" id="cancel">Cancelar</button>` : ""}</div></form>`;
+  const tabsHtml = rec ? "" : `<div class="tabs">${tabs.map(([k, t]) => (enModal ? `<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${t}</button>` : `<a href="#/anotar/${k}" class="${k === tab ? "on" : ""}">${t}</a>`)).join("")}</div>`;
+  view.innerHTML = enModal ? `<div class="fm">${tabsHtml}${formHtml}` : `${tabsHtml}
+    ${card(rec ? "Editar anotación" : "", formHtml, "narrow")}
+    ${!enModal && rec ? `<p class="hint center">Creada ${new Date(rec.creado).toLocaleString("es-ES")} · modificada ${new Date(rec.mod).toLocaleString("es-ES")} en «${esc(rec.dev || "")}»${rec.origen === "excel" ? " · importada del Excel" : ""}</p>` : ""}`;
+  if (enModal) view.innerHTML += `${rec ? `<p class="hint center">Creada ${new Date(rec.creado).toLocaleString("es-ES")} · modificada ${new Date(rec.mod).toLocaleString("es-ES")} en «${esc(rec.dev || "")}»</p>` : ""}</div>`;
+  if (enModal) view.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => renderForm(view, null, b.dataset.tab, opciones)));
+  const fin = () => (enModal ? closeModal() : history.back());
   const F = $("#frm"); const val = (n) => F.elements[n]?.value?.trim?.() ?? "";
   let autoImp = null;
   const ADJ = $("#adj-list") ? bindAdj(pair ? pair.flatMap((r) => r.adjuntos || []) : rec?.adjuntos || []) : null;
@@ -97,8 +105,8 @@ export async function renderForm(view, editId, tabArg) {
   };
   if (!F) return;
   F.addEventListener("input", live); F.addEventListener("change", live); live();
-  $("#cancel")?.addEventListener("click", () => history.back());
-  $("#del")?.addEventListener("click", async () => { if (!confirm("¿Anular esta anotación? Dejará de contar en los saldos (queda registrada como anulada).")) return; await ctx.save((pair || [rec]).map((r) => ({ ...r, anulado: true }))); toast("Anotación anulada"); location.hash = "#/movimientos"; });
+  $("#cancel", view)?.addEventListener("click", fin);
+  $("#del", view)?.addEventListener("click", async () => { if (!confirm(`¿Eliminar esta anotación${pair ? " (y la otra fila del traspaso)" : ""}? Dejará de contar en los saldos.`)) return; await ctx.save((pair || [rec]).map((r) => ({ ...r, anulado: true }))); toast("Anotación eliminada"); if (enModal) closeModal(); else location.hash = "#/movimientos"; });
   F.addEventListener("submit", async (e) => {
     e.preventDefault(); const err = (m) => { $("#err").textContent = m; return false; };
     const fecha = val("fecha"), hora = val("hora"), notas = val("notas"); if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !fechaCompleta(fecha)) return err("Indique una fecha válida (año entre 1900 y 2100).");
@@ -139,6 +147,6 @@ export async function renderForm(view, editId, tabArg) {
     if (!out.length) return;
     if (ADJ) { const dest = out.find((r) => r.id === rec?.id) || out[0]; for (const r of out) if (r !== dest && r.adjuntos) r.adjuntos = []; dest.adjuntos = ADJ.finales(); await confirmar(ADJ.nuevos, ADJ.quitados); }
     await ctx.save(out); toast(rec ? "Cambios guardados" : "Anotación guardada");
-    if (rec) history.back(); else renderForm(view, null, tab);
+    if (enModal) closeModal(); else if (rec) history.back(); else renderForm(view, null, tab);
   });
 }

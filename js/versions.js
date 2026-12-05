@@ -1,5 +1,13 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.8.0", f: "05/12/2026", t: "Registro contable: ventanas emergentes y borrado múltiple", items: [
+    "Las anotaciones se crean y se editan en una ventana emergente con el fondo difuminado, sin salir de la pantalla en la que se está (Registro contable, Inversión, Análisis, Base de datos, Menú). El botón «+ Anotar» del Registro contable abre la ventana con sus cuatro pestañas; «Anotar» deja de estar en el menú lateral (en el móvil, el botón «Anotar» de la barra inferior abre la misma ventana).",
+    "Selección múltiple en el Registro contable: «Seleccionar» muestra casillas en cada fila y en cada grupo (un mes, un día, una cuenta…), más «Seleccionar los que se ven»; «Eliminar seleccionados» los elimina de una vez. Al eliminar una fila de un traspaso se elimina también la otra.",
+    "Corregido: «Plegar todo» (y la búsqueda y el orden de la tabla) se perdían cuando llegaban datos de otro dispositivo y la vista se volvía a dibujar. Ahora se conservan, igual que la posición de desplazamiento.",
+    "Los datos que llegan de otro dispositivo ya no vuelven a dibujar la pantalla mientras hay una ventana emergente abierta o un formulario a medias (se aplican al cerrarla); los cálculos del formulario usan siempre los datos vigentes.",
+    "La pantalla ya no se vuelve a dibujar con cada cambio de tamaño de la ventana, solo al pasar de vista de tabla a lista.",
+    "Si se instala una versión nueva mientras se está usando la aplicación, aparece un aviso «Actualizar ahora» en lugar de recargar la página por sorpresa.",
+    "Los traspasos solo se emparejan entre movimientos (antes la comprobación podía mirar también otras fichas con un campo «grupo»)."] },
   { v: "2.7.5", f: "05/12/2026", t: "Menú con animaciones", items: ["Menú de inicio: al pasar el ratón, cada dibujo se anima según su tema: el quesito se forma sector a sector mientras gira, las curvas se trazan y sus puntos aparecen, las barras crecen, el indicador se llena, las casas suben, las etiquetas y filas entran escalonadas, el diario se escribe y la nube de sincronización late y gira."] },
   { v: "2.7.4", f: "05/12/2026", t: "Menú animado", items: ["Menú de inicio: al pasar el ratón por un mosaico, su dibujo de fondo crece un poco y se desplaza siguiendo el ratón, con un efecto de profundidad; el icono se mueve en sentido contrario."] },
   { v: "2.7.3", f: "05/12/2026", t: "Actualizaciones fiables", items: [

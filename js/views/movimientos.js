@@ -1,8 +1,10 @@
-import { fechaCompleta, $, esc, eur, seur, fdate, stamp, MESES, today } from "../util.js";
-import { S } from "../ctx.js";
-import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi } from "../ui.js";
+import { fechaCompleta, $, $$, esc, eur, seur, fdate, stamp, MESES, today } from "../util.js";
+import { S, ctx } from "../ctx.js";
+import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi, toast } from "../ui.js";
 
-const F = { tipo: "todos", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false, vista: "mes", show: 300 };
+const F = { tipo: "todos", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false, vista: "mes", show: 300, sel: false };
+// Estado de la tabla (grupos plegados, búsqueda, orden): se conserva aunque la vista se vuelva a dibujar
+let T = { vista: null, st: {} }; const SEL = new Set();
 const VISTAS = [["lista", "Lista completa"], ["dia", "Por días"], ["mes", "Por meses"], ["cuenta", "Por cuenta"], ["concepto", "Por concepto"], ["categoria", "Por categoría"], ["tr", "Por transacción"]];
 // líneas compactas para otras vistas (inicio, conceptos…)
 export function recLine(r) {
@@ -13,7 +15,7 @@ export function recLine(r) {
   return `<li class="item" data-id="${r.id}"><div><b>Valoración · ${esc(r.activo || "Total de la cuenta")}</b><small>${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt">${eur(r.valor)}</span>${p}</li>`;
 }
 export const listHtml = (rs) => (rs.length ? `<ul class="rows items">${rs.map(recLine).join("")}</ul>` : `<p class="hint">No hay anotaciones.</p>`);
-export function bindItems(el = document) { el.querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = () => (location.hash = "#/editar/" + li.dataset.id))); }
+export function bindItems(el = document) { el.querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = (e) => { if (e.target.closest("input")) return; ctx.editar(li.dataset.id); })); }
 
 function allRows() {
   const E = S.E, cat = S.cat, saldo = new Map();
@@ -43,7 +45,8 @@ export function renderMovs(view) {
   const trs = [...new Set(all.map((r) => r.tr))].sort();
   const nInc = all.filter((r) => r.control !== "OK").length;
   const activos = Object.values(F).some((v, i) => false) || F.trans || F.cuenta || F.concepto || F.categoria || F.mes || F.desde || F.hasta || F.incid || F.tipo !== "todos";
-  view.innerHTML = `<div class="pagehead"><h1>Registro contable</h1><a class="btn" href="#/anotar">+ Anotar</a></div>
+  view.innerHTML = `<div class="pagehead"><h1>Registro contable</h1><div class="btns" style="margin:0"><button id="m-sel" class="${F.sel ? "pri" : ""}">${F.sel ? "Terminar selección" : "☐ Seleccionar"}</button><button class="pri" id="m-new">+ Anotar</button></div></div>
+  ${F.sel ? `<div class="selbar"><b id="sel-n">${SEL.size} seleccionado${SEL.size === 1 ? "" : "s"}</b><button id="sel-all">Seleccionar los ${rs.length} que se ven</button><button id="sel-none">Quitar selección</button><button class="danger" id="sel-del">Eliminar seleccionados</button></div>` : ""}
   <div class="card filtros">
     <div class="filters f6">
       <label class="sel">Tipo <select id="f-tipo">${opt([["todos", "Todo"], ["registro", "Movimientos"], ["operacion", "Operaciones de inversión"], ["valoracion", "Valoraciones"]], F.tipo)}</select></label>
@@ -68,11 +71,15 @@ export function renderMovs(view) {
   const ordF = ["dia", "mes"].includes(F.vista) ? (a, b) => b.localeCompare(a) : (a, b) => a.localeCompare(b, "es");
   const sumV = (g) => { const n = g.reduce((s, r) => s + (r.tipo === "registro" && !r.neutral ? r.v : 0), 0); return n ? `<span style="color:${sgn(n)}">${seur(n)}</span>` : ""; };
   const nAdj = new Map(S.recs.filter((x) => x.adjuntos?.length).map((x) => [x.id, x.adjuntos.length])), clip = (id) => (nAdj.get(id) ? ` <span class="clip" title="Adjuntos">📎 ${nAdj.get(id)}</span>` : "");
+  if (T.vista !== F.vista) T = { vista: F.vista, st: {} };
+  const grupos = new Map(); rs.forEach((r) => { const k = keyF ? keyF(r) : "Todos"; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r.id); });
+  const gchk = (k) => (F.sel ? `<input type="checkbox" class="gsel" data-g="${esc(k)}" title="Seleccionar todo el grupo" ${grupos.get(k)?.every((id) => SEL.has(id)) ? "checked" : ""}>` : "");
+  const rchk = (id) => (F.sel ? `<input type="checkbox" class="rsel" data-id="${id}" ${SEL.has(id) ? "checked" : ""}>` : "");
   if (wide) {
     $("#mv").innerHTML = card("", `<div id="mvt"></div>`);
-    mountTable($("#mvt"), { rows: rs, search: true, pageSize: keyF ? 0 : 100, onRow: (r) => (location.hash = "#/editar/" + r.id), empty: "No hay registros con estos filtros.",
-      group: keyF ? { key: keyF, label: labF, order: ordF, sums: { v: sumV } } : null,
-      cols: [{ k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora}</small>`, s: (r) => r.st }, { k: "titulo", t: "Título", f: (v, r) => `<b>${esc(v)}</b>${clip(r.id)}${S.pending.has(r.id) ? ' <em class="pend" title="Pendiente de sincronizar">●</em>' : ""}${r.notas ? `<small>${esc(r.notas)}</small>` : ""}` },
+    mountTable($("#mvt"), { rows: rs, search: true, pageSize: keyF ? 0 : 100, state: T.st, onRow: (r) => (F.sel ? toggle(r.id) : ctx.editar(r.id)), empty: "No hay registros con estos filtros.",
+      group: keyF ? { key: keyF, label: (k, g) => gchk(k) + labF(k, g), order: ordF, sums: { v: sumV } } : null,
+      cols: [...(F.sel ? [{ k: "_s", t: "", nos: true, f: (v, r) => rchk(r.id) }] : []), { k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora}</small>`, s: (r) => r.st }, { k: "titulo", t: "Título", f: (v, r) => `<b>${esc(v)}</b>${clip(r.id)}${S.pending.has(r.id) ? ' <em class="pend" title="Pendiente de sincronizar">●</em>' : ""}${r.notas ? `<small>${esc(r.notas)}</small>` : ""}` },
         { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto" }, { k: "tr", t: "Transacción", f: (v) => chip(v, v === "Gasto" ? "g" : v === "Ingreso" ? "i" : v === "Inversión" || v === "Valoración" ? "s" : "n") }, { k: "categoria", t: "Categoría" },
         { k: "v", t: "Importe", a: "r", s: (r) => r.v ?? r.valor, f: (v, r) => (r.tipo === "valoracion" ? `<span class="muted">${eur(r.valor)}</span>` : `<b style="color:${r.neutral ? "#5B6472" : sgn(v)}">${seur(v)}</b>`) },
         { k: "saldo", t: "Saldo cuenta", a: "r", f: (v) => (v == null ? "" : eur(v)) }, { k: "control", t: "Control", f: (v) => (v === "OK" ? "" : avisoChip(v)) }] });
@@ -80,11 +87,31 @@ export function renderMovs(view) {
     const groups = new Map(); const lim = rs.slice(0, F.show);
     lim.forEach((r) => { const k = keyF ? keyF(r) : "Todos"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const ks = [...groups.keys()].sort(keyF ? ordF : () => 0);
-    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}"><div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}${clip(r.id)}</small></div><span class="amt" style="color:${r.neutral ? "#5B6472" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
+    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? gchk(k) + labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}">${rchk(r.id)}<div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}${clip(r.id)}</small></div><span class="amt" style="color:${r.neutral ? "#5B6472" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
       + (rs.length > F.show ? `<div class="btns center"><button id="more-r">Mostrar más (${rs.length - F.show} restantes)</button></div>` : "");
-    bindItems($("#mv")); $("#more-r") && ($("#more-r").onclick = () => { F.show += 300; renderMovs(view); });
+    if (F.sel) $("#mv").querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = (e) => { if (!e.target.closest("input")) toggle(li.dataset.id); })); else bindItems($("#mv")); $("#more-r") && ($("#more-r").onclick = () => { F.show += 300; renderMovs(view); });
   }
   const ch = (id, k, fn = (e) => e.target.value) => ($(id).onchange = (e) => { if (e.target.type === "date" && (!fechaCompleta(e.target.value) || e.target.value === (F[k] || ""))) return; F[k] = fn(e); F.show = 300; renderMovs(view); });
   ch("#f-tipo", "tipo"); ch("#f-tr", "trans"); ch("#f-cta", "cuenta"); ch("#f-con", "concepto"); ch("#f-cat", "categoria"); ch("#f-mes", "mes"); ch("#f-d", "desde"); ch("#f-h", "hasta"); ch("#f-v", "vista"); ch("#f-inc", "incid", (e) => e.target.checked);
   $("#f-clr") && ($("#f-clr").onclick = () => { Object.assign(F, { tipo: "todos", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false }); renderMovs(view); });
+  // ---- selección múltiple y borrado
+  const sync = () => { $$("#mv input.rsel").forEach((c) => (c.checked = SEL.has(c.dataset.id))); $$("#mv input.gsel").forEach((c) => (c.checked = (grupos.get(c.dataset.g) || []).every((id) => SEL.has(id))));
+    const n = $("#sel-n"); if (n) n.textContent = `${SEL.size} seleccionado${SEL.size === 1 ? "" : "s"}`; };
+  function toggle(id) { SEL.has(id) ? SEL.delete(id) : SEL.add(id); sync(); }
+  $("#mv").addEventListener("change", (e) => { const c = e.target;
+    if (c.classList.contains("rsel")) { c.checked ? SEL.add(c.dataset.id) : SEL.delete(c.dataset.id); sync(); }
+    if (c.classList.contains("gsel")) { for (const id of grupos.get(c.dataset.g) || []) c.checked ? SEL.add(id) : SEL.delete(id); sync(); } });
+  $("#m-new").onclick = () => ctx.anotar();
+  $("#m-sel").onclick = () => { F.sel = !F.sel; if (!F.sel) SEL.clear(); renderMovs(view); };
+  $("#sel-all") && ($("#sel-all").onclick = () => { rs.forEach((r) => SEL.add(r.id)); sync(); });
+  $("#sel-none") && ($("#sel-none").onclick = () => { SEL.clear(); sync(); });
+  $("#sel-del") && ($("#sel-del").onclick = async () => {
+    if (!SEL.size) return toast("No hay nada seleccionado.");
+    // los traspasos se eliminan siempre con su otra fila, para que no quede dinero «a medias»
+    const ids = new Set(SEL), grupos = new Set(S.recs.filter((x) => x.tipo === "registro" && x.grupo && ids.has(x.id)).map((x) => x.grupo));
+    for (const r of S.recs) if (r.tipo === "registro" && r.grupo && grupos.has(r.grupo)) ids.add(r.id);
+    const recs = S.recs.filter((r) => ids.has(r.id) && !r.anulado), extra = recs.length - SEL.size;
+    if (!confirm(`¿Eliminar ${recs.length} anotación${recs.length === 1 ? "" : "es"}${extra > 0 ? ` (incluye ${extra} fila${extra === 1 ? "" : "s"} de traspasos cuya otra parte estaba seleccionada)` : ""}?\n\nDejarán de contar en los saldos, el patrimonio y los análisis.`)) return;
+    SEL.clear(); F.sel = false; await ctx.save(recs.map((r) => ({ ...r, anulado: true }))); toast(`${recs.length} anotación${recs.length === 1 ? "" : "es"} eliminada${recs.length === 1 ? "" : "s"}`);
+  });
 }

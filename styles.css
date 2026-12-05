@@ -91,7 +91,7 @@ a.lnk{color:var(--sky);font-weight:600;cursor:pointer;display:block}
 table.kpit td{vertical-align:top}table.kpit tr.kh td{background:var(--pine);color:#fff}table.kpit tr.kh small{color:#C9D1DA;margin-left:8px}td.muted{color:var(--muted);font-weight:700}
 .tabs.small a{padding:7px 12px;font-size:12.5px}.tabs{display:flex!important;flex-wrap:wrap}
 dialog#modal{border:0;border-radius:16px;padding:0;width:min(640px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,27,.35)}dialog#modal.wide{width:min(1100px,96vw)}
-dialog::backdrop{background:rgba(0,0,27,.45)}
+dialog::backdrop{background:rgba(0,0,27,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}dialog#modal.small{width:min(560px,96vw)}dialog#modal[open]{animation:dlgIn .18s ease-out}@keyframes dlgIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 .mh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}.mh h2{margin:0;font-size:17px;color:var(--ocean)}
 .mh .x{border:0;background:none;font-size:20px;padding:4px 8px}.mb{padding:16px 18px 22px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;max-width:none}.grid2 .full{grid-column:1/-1}@media (max-width:600px){.grid2{grid-template-columns:1fr}}
@@ -203,3 +203,12 @@ tr.dim td{opacity:.55}
 .mn-tile:hover .a-pulse{animation:mnPulse 1.4s ease-in-out infinite;animation-delay:calc(var(--i,0) * 110ms)}
 .mn-tile:hover .a-type{animation:mnType .7s steps(24) both;animation-delay:calc(var(--i,0) * 160ms)}
 @media (prefers-reduced-motion:reduce){.mn-tile:hover .deco *{animation:none!important}}
+
+/* Anotación en ventana emergente */
+#modal .fm .tabs{margin-bottom:10px}#modal .fm .tabs a,#modal .fm .tabs button{flex:0 0 auto;padding:8px 13px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ocean);font-weight:600;font-size:13px;cursor:pointer}
+#modal .fm .tabs .on{background:var(--ocean);color:#fff;border-color:var(--ocean)}#modal .fm form{max-width:none}
+/* Selección múltiple en el registro */
+.selbar{position:sticky;top:64px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--ocean);color:#fff;border-radius:12px;padding:8px 12px;margin-bottom:12px}
+.selbar b{margin-right:auto}.selbar button{padding:7px 12px;font-size:13px}.selbar .danger{background:#B42318;color:#fff;border-color:#B42318}
+input.rsel,input.gsel{width:18px;height:18px;margin:0 6px 0 0;vertical-align:-3px;accent-color:var(--sky);cursor:pointer}
+.items li .rsel{flex:0 0 auto}

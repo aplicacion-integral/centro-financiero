@@ -20,9 +20,11 @@ export const inArea = (n, v, a = "") => `<textarea name="${n}" rows="3" ${a}>${e
 export const F = { eur, seur, pct, fdate, int: (v) => (v == null ? "—" : Math.round(v).toLocaleString("es-ES")), txt: (v) => esc(v ?? "") };
 
 // ------------------------------------------------------------------ tabla ordenable con buscador y totales
-export function mountTable(el, { cols, rows, onRow, search = false, sort = null, foot = null, empty = "Sin datos.", rowClass = null, pageSize = 0, group = null }) {
+export function mountTable(el, { cols, rows, onRow, search = false, sort = null, foot = null, empty = "Sin datos.", rowClass = null, pageSize = 0, group = null, state = null }) {
   // group: { key: (r) => clave, label: (clave, filas) => html, order: (a, b) => número, sums: { k: (filas) => html }, collapsed: false }
-  const st = { q: "", k: sort?.k ?? null, d: sort?.d ?? 1, page: 0, closed: new Set(), allClosed: !!group?.collapsed };
+  // «state» permite conservar búsqueda, orden, página y grupos plegados aunque la vista se vuelva a dibujar
+  const st = state || {}; const ini = { q: "", k: sort?.k ?? null, d: sort?.d ?? 1, page: 0, closed: new Set(), allClosed: !!group?.collapsed };
+  for (const [k, v] of Object.entries(ini)) if (!(k in st)) st[k] = v;
   const val = (c, r) => (c.s ? c.s(r) : r[c.k]);
   const rowHtml = (r) => `<tr data-i="${rows.indexOf(r)}" class="${onRow ? "item" : ""} ${rowClass ? rowClass(r) : ""}">${cols.map((c) => `<td class="${c.a || ""}">${c.f ? c.f(r[c.k], r) : esc(r[c.k] ?? "")}</td>`).join("")}</tr>`;
   function draw() {
@@ -43,18 +45,20 @@ export function mountTable(el, { cols, rows, onRow, search = false, sort = null,
       ${!group && pageSize && total > pageSize ? `<div class="pager"><button data-p="-1" ${st.page ? "" : "disabled"}>‹ Anterior</button><span>${st.page + 1} / ${Math.ceil(total / pageSize)}</span><button data-p="1" ${(st.page + 1) * pageSize < total ? "" : "disabled"}>Siguiente ›</button></div>` : ""}`;
     const inp = $("input[type=search]", el); if (inp) inp.oninput = (e) => { st.q = e.target.value; st.page = 0; const pos = e.target.selectionStart; draw(); const n = $("input[type=search]", el); n.focus(); n.setSelectionRange(pos, pos); };
     $$("th.srt", el).forEach((th) => (th.onclick = () => { const k = th.dataset.k; if (st.k === k) st.d = -st.d; else { st.k = k; st.d = 1; } draw(); }));
-    if (onRow) $$("tbody tr.item", el).forEach((tr) => (tr.onclick = () => onRow(rows[+tr.dataset.i])));
-    $$("tr.grp", el).forEach((tr) => (tr.onclick = () => { const k = tr.dataset.g; st.closed.has(k) ? st.closed.delete(k) : st.closed.add(k); draw(); }));
+    const propio = (e) => e.target.closest("input, button, a, label");   // casillas y botones dentro de la fila no la abren
+    if (onRow) $$("tbody tr.item", el).forEach((tr) => (tr.onclick = (e) => { if (!propio(e)) onRow(rows[+tr.dataset.i]); }));
+    $$("tr.grp", el).forEach((tr) => (tr.onclick = (e) => { if (propio(e)) return; const k = tr.dataset.g; st.closed.has(k) ? st.closed.delete(k) : st.closed.add(k); draw(); }));
     $$("button[data-x]", el).forEach((b) => (b.onclick = () => { st.closed.clear(); st.allClosed = b.dataset.x === "close"; draw(); }));
     $$(".pager button", el).forEach((b) => (b.onclick = () => { st.page += +b.dataset.p; draw(); }));
   }
   draw(); return { redraw: draw };
 }
 // ------------------------------------------------------------------ ventana de edición
-export function modal(title, body, { onMount, wide = false } = {}) {
+export function modal(title, body, { onMount, wide = false, small = false } = {}) {
   let d = $("#modal"); if (!d) { d = document.createElement("dialog"); d.id = "modal"; document.body.appendChild(d); }
-  d.className = wide ? "wide" : ""; d.innerHTML = `<div class="mh"><h2>${title}</h2><button class="x" aria-label="Cerrar">✕</button></div><div class="mb">${body}</div>`;
+  d.className = wide ? "wide" : small ? "small" : ""; d.innerHTML = `<div class="mh"><h2>${title}</h2><button class="x" aria-label="Cerrar">✕</button></div><div class="mb">${body}</div>`;
   $(".x", d).onclick = () => d.close(); d.onclick = (e) => { if (e.target === d) d.close(); };
+  d.onclose = () => window.dispatchEvent(new Event("modalcerrado"));
   if (!d.open) d.showModal(); d.scrollTop = 0; onMount && onMount(d); return d;
 }
 export const closeModal = () => $("#modal")?.close();
