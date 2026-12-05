@@ -1,5 +1,10 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.7.5", f: "05/12/2026", t: "Menú con animaciones", items: ["Menú de inicio: al pasar el ratón, cada dibujo se anima según su tema: el quesito se forma sector a sector mientras gira, las curvas se trazan y sus puntos aparecen, las barras crecen, el indicador se llena, las casas suben, las etiquetas y filas entran escalonadas, el diario se escribe y la nube de sincronización late y gira."] },
+  { v: "2.7.4", f: "05/12/2026", t: "Menú animado", items: ["Menú de inicio: al pasar el ratón por un mosaico, su dibujo de fondo crece un poco y se desplaza siguiendo el ratón, con un efecto de profundidad; el icono se mueve en sentido contrario."] },
+  { v: "2.7.3", f: "05/12/2026", t: "Actualizaciones fiables", items: [
+    "Corregido: al subir una versión nueva, el navegador podía quedarse con algunos archivos de la anterior (guardados hasta 10 minutos por GitHub Pages), de modo que las correcciones no surtían efecto aunque el pie indicara la versión nueva. Ahora la versión nueva se descarga siempre completa.",
+    "La aplicación comprueba si hay versión nueva al abrirse y al volver a la pestaña, y se recarga sola una vez cuando la instala: ya no hace falta recargar dos veces."] },
   { v: "2.7.2", f: "05/12/2026", t: "Suscripciones: bajas y suspensiones", items: [
     "Corregido: los botones «Suspender hoy» y «Dar de baja hoy» no cambiaban el estado (el formulario lo devolvía a «Activa»). Afectaba también a las cuentas.",
     "Las suscripciones suspendidas o de baja aparecen al final de la lista, atenuadas y con el coste tachado, y no cuentan en el coste mensual ni anual.",

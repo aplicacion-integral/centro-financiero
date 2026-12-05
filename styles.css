@@ -170,3 +170,36 @@ body.menu-on main{max-width:none;padding-left:0;padding-right:0}
 .clip{font-size:12px;color:var(--muted);white-space:nowrap}
 .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media (max-width:640px){.row3{grid-template-columns:1fr}}
 tr.dim td{opacity:.55}
+/* Menú: el dibujo de fondo se mueve con el ratón (efecto de profundidad) y crece un poco */
+.mn-prev .deco{transition:transform .35s ease-out, opacity .35s;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1);will-change:transform}
+.mn-tile:hover .deco{transform:translate(var(--dx,0px),var(--dy,0px)) scale(1.08);opacity:1}
+.mn-tile:hover .mn-ico{transform:translate(calc(var(--dx,0px) * -0.4),calc(var(--dy,0px) * -0.4))}
+.mn-ico{transition:transform .35s ease-out,background .15s}
+@media (prefers-reduced-motion:reduce){.mn-prev .deco,.mn-ico{transition:none;transform:none!important}}
+/* Menú: animación propia de cada dibujo al pasar el ratón (se repite cada vez que se entra en el mosaico) */
+.deco [class^="a-"],.deco [class*=" a-"]{transform-box:fill-box}
+.a-grow{transform-origin:50% 100%}.a-pop{transform-origin:50% 50%}
+.a-spin,.a-spin-slow{transform-box:view-box!important;transform-origin:140px 85px}
+@keyframes mnDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes mnGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mnPop{0%{transform:scale(0);opacity:0}65%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}
+@keyframes mnSlide{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes mnSlideR{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes mnRise{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}
+@keyframes mnFade{from{opacity:0}to{opacity:1}}
+@keyframes mnSpin{from{transform:rotate(-120deg) scale(.85)}to{transform:none}}
+@keyframes mnSpinSlow{to{transform:rotate(360deg)}}
+@keyframes mnPulse{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes mnType{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.mn-tile:hover .a-draw{stroke-dasharray:1;animation:mnDraw .9s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(var(--i,0) * 110ms)}
+.mn-tile:hover .a-grow{animation:mnGrow .6s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(var(--i,0) * 45ms)}
+.mn-tile:hover .a-pop{animation:mnPop .55s ease-out both;animation-delay:calc(var(--i,0) * 80ms)}
+.mn-tile:hover .a-slide{animation:mnSlide .5s ease-out both;animation-delay:calc(var(--i,0) * 90ms)}
+.mn-tile:hover .a-slide-r{animation:mnSlideR .5s ease-out both;animation-delay:calc(var(--i,0) * 90ms)}
+.mn-tile:hover .a-rise{animation:mnRise .55s ease-out both;animation-delay:calc(var(--i,0) * 90ms)}
+.mn-tile:hover .a-fade{animation:mnFade .5s ease-out both;animation-delay:calc(300ms + var(--i,0) * 70ms)}
+.mn-tile:hover .a-spin{animation:mnSpin .9s cubic-bezier(.3,.7,.2,1) both}
+.mn-tile:hover .a-spin-slow{animation:mnSpinSlow 9s linear infinite}
+.mn-tile:hover .a-pulse{animation:mnPulse 1.4s ease-in-out infinite;animation-delay:calc(var(--i,0) * 110ms)}
+.mn-tile:hover .a-type{animation:mnType .7s steps(24) both;animation-delay:calc(var(--i,0) * 160ms)}
+@media (prefers-reduced-motion:reduce){.mn-tile:hover .deco *{animation:none!important}}

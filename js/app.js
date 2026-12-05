@@ -240,5 +240,10 @@ async function importExcel(file, historico) {
   if (cp) { await store.delMeta("correoPendiente"); if (loggedIn != null && Date.now() - cp.at < 15 * 60000 && !S.cat.vacio) enviarCorreo(cp); }
   setInterval(() => { if (document.visibilityState === "visible") syncNow().then(afterSync); }, 120000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(300); });
-  if ("serviceWorker" in navigator && !window.__TEST_TOKEN__ && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js");
+  if ("serviceWorker" in navigator && !window.__TEST_TOKEN__ && (location.protocol === "https:" || location.hostname === "localhost")) {
+    // Cuando se activa una versión nueva de la aplicación, la página se recarga sola una vez con ella
+    const habia = !!navigator.serviceWorker.controller; let recargada = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (habia && !recargada) { recargada = true; location.reload(); } });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => { reg.update(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reg.update()); });
+  }
 })();
