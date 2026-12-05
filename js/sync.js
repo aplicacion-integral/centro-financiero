@@ -5,6 +5,7 @@ import { graph } from "./graph.js";
 import { auth } from "./auth.js";
 import { fetchT, hash } from "./util.js";
 import { claveDe, cerrados, elegible, etiqueta } from "./archivo.js";
+import { sincronizarAdjuntos } from "./adjuntos.js";
 
 let running = null, step = "", stepAt = 0;
 const WATCHDOG = 2 * 60000;   // si en 2 minutos no hay ningún avance, la sincronización se da por colgada
@@ -59,6 +60,8 @@ async function doSync(myGen) {
   const alive = () => { if (myGen !== gen) throw Object.assign(new Error("Sincronización anterior cancelada"), { cancelled: true }); };
   const m = await ids();
   const tags = (await store.getMeta("ctags")) || {}, ptags = (await store.getMeta("ptags")) || {};
+  // 0) adjuntos: primero los archivos, para que la anotación que los cita no llegue antes que ellos
+  await sincronizarAdjuntos(setStep, alive);
   // 1) subir lo pendiente (varias subidas a la vez)
   let sent = 0; const out = await store.outbox(); let k = 0;
   await pool(out, 4, async ({ id }) => {

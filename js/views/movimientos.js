@@ -8,9 +8,9 @@ const VISTAS = [["lista", "Lista completa"], ["dia", "Por días"], ["mes", "Por 
 export function recLine(r) {
   const p = S.pending.has(r.id) ? `<em class="pend" title="Pendiente de sincronizar">●</em>` : "";
   if (r.tipo === "registro") { const x = S.E.L.find((l) => l.id === r.id); const v = x?.flow ?? null;
-    return `<li class="item" data-id="${r.id}"><div><b>${esc(r.titulo || r.concepto)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}</small></div><span class="amt" style="color:${!x?.sen ? "#B45309" : x.pat === "Sin efecto" ? "#5B6472" : v >= 0 ? OK : RED}">${!x?.sen ? "¿concepto?" : seur(v)}</span>${p}</li>`; }
-  if (r.tipo === "operacion") return `<li class="item" data-id="${r.id}"><div><b>${esc(r.operacion)} · ${esc(r.activo)}</b><small>Inversión · ${fdate(r.fecha)} ${r.hora || ""}${r.comisiones ? " · comisión " + eur(r.comisiones) : ""}</small></div><span class="amt">${eur(r.importe)}</span>${p}</li>`;
-  return `<li class="item" data-id="${r.id}"><div><b>Valoración · ${esc(r.activo || "Total de la cuenta")}</b><small>${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}</small></div><span class="amt">${eur(r.valor)}</span>${p}</li>`;
+    return `<li class="item" data-id="${r.id}"><div><b>${esc(r.titulo || r.concepto)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt" style="color:${!x?.sen ? "#B45309" : x.pat === "Sin efecto" ? "#5B6472" : v >= 0 ? OK : RED}">${!x?.sen ? "¿concepto?" : seur(v)}</span>${p}</li>`; }
+  if (r.tipo === "operacion") return `<li class="item" data-id="${r.id}"><div><b>${esc(r.operacion)} · ${esc(r.activo)}</b><small>Inversión · ${fdate(r.fecha)} ${r.hora || ""}${r.comisiones ? " · comisión " + eur(r.comisiones) : ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt">${eur(r.importe)}</span>${p}</li>`;
+  return `<li class="item" data-id="${r.id}"><div><b>Valoración · ${esc(r.activo || "Total de la cuenta")}</b><small>${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt">${eur(r.valor)}</span>${p}</li>`;
 }
 export const listHtml = (rs) => (rs.length ? `<ul class="rows items">${rs.map(recLine).join("")}</ul>` : `<p class="hint">No hay anotaciones.</p>`);
 export function bindItems(el = document) { el.querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = () => (location.hash = "#/editar/" + li.dataset.id))); }
@@ -67,11 +67,12 @@ export function renderMovs(view) {
     return `${t} <small class="gsub">${g.length} registro${g.length === 1 ? "" : "s"}${i ? ` · ingresos ${eur(i)}` : ""}${ga ? ` · gastos ${eur(ga)}` : ""}</small>`; };
   const ordF = ["dia", "mes"].includes(F.vista) ? (a, b) => b.localeCompare(a) : (a, b) => a.localeCompare(b, "es");
   const sumV = (g) => { const n = g.reduce((s, r) => s + (r.tipo === "registro" && !r.neutral ? r.v : 0), 0); return n ? `<span style="color:${sgn(n)}">${seur(n)}</span>` : ""; };
+  const nAdj = new Map(S.recs.filter((x) => x.adjuntos?.length).map((x) => [x.id, x.adjuntos.length])), clip = (id) => (nAdj.get(id) ? ` <span class="clip" title="Adjuntos">📎 ${nAdj.get(id)}</span>` : "");
   if (wide) {
     $("#mv").innerHTML = card("", `<div id="mvt"></div>`);
     mountTable($("#mvt"), { rows: rs, search: true, pageSize: keyF ? 0 : 100, onRow: (r) => (location.hash = "#/editar/" + r.id), empty: "No hay registros con estos filtros.",
       group: keyF ? { key: keyF, label: labF, order: ordF, sums: { v: sumV } } : null,
-      cols: [{ k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora}</small>`, s: (r) => r.st }, { k: "titulo", t: "Título", f: (v, r) => `<b>${esc(v)}</b>${S.pending.has(r.id) ? ' <em class="pend" title="Pendiente de sincronizar">●</em>' : ""}${r.notas ? `<small>${esc(r.notas)}</small>` : ""}` },
+      cols: [{ k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora}</small>`, s: (r) => r.st }, { k: "titulo", t: "Título", f: (v, r) => `<b>${esc(v)}</b>${clip(r.id)}${S.pending.has(r.id) ? ' <em class="pend" title="Pendiente de sincronizar">●</em>' : ""}${r.notas ? `<small>${esc(r.notas)}</small>` : ""}` },
         { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto" }, { k: "tr", t: "Transacción", f: (v) => chip(v, v === "Gasto" ? "g" : v === "Ingreso" ? "i" : v === "Inversión" || v === "Valoración" ? "s" : "n") }, { k: "categoria", t: "Categoría" },
         { k: "v", t: "Importe", a: "r", s: (r) => r.v ?? r.valor, f: (v, r) => (r.tipo === "valoracion" ? `<span class="muted">${eur(r.valor)}</span>` : `<b style="color:${r.neutral ? "#5B6472" : sgn(v)}">${seur(v)}</b>`) },
         { k: "saldo", t: "Saldo cuenta", a: "r", f: (v) => (v == null ? "" : eur(v)) }, { k: "control", t: "Control", f: (v) => (v === "OK" ? "" : avisoChip(v)) }] });
@@ -79,7 +80,7 @@ export function renderMovs(view) {
     const groups = new Map(); const lim = rs.slice(0, F.show);
     lim.forEach((r) => { const k = keyF ? keyF(r) : "Todos"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const ks = [...groups.keys()].sort(keyF ? ordF : () => 0);
-    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}"><div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}</small></div><span class="amt" style="color:${r.neutral ? "#5B6472" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
+    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}"><div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}${clip(r.id)}</small></div><span class="amt" style="color:${r.neutral ? "#5B6472" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
       + (rs.length > F.show ? `<div class="btns center"><button id="more-r">Mostrar más (${rs.length - F.show} restantes)</button></div>` : "");
     bindItems($("#mv")); $("#more-r") && ($("#more-r").onclick = () => { F.show += 300; renderMovs(view); });
   }

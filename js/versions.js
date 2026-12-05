@@ -1,5 +1,12 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.5.0", f: "05/12/2026", t: "Adjuntos y menú claro", items: [
+    "Adjuntos en todas las anotaciones (movimientos, traspasos, compras y ventas, valoraciones): fotos, tiques, facturas y documentos (PDF, Word, Excel, texto) de hasta 25 MB.",
+    "En el móvil, botón «Hacer foto» que abre directamente la cámara trasera; además se pueden elegir fotos de la galería o archivos.",
+    "Las fotos grandes se reducen a 2.000 píxeles de lado para ocupar menos sin perder legibilidad.",
+    "Los adjuntos se guardan en el dispositivo y se suben a OneDrive (carpeta «adjuntos») en la siguiente sincronización, también si se añadieron sin conexión; los archivos de más de 4 MB se suben por partes. En otro dispositivo se descargan al abrirlos.",
+    "Visor de adjuntos (imágenes a tamaño grande, descarga y apertura en otra pestaña) y clip con el número de adjuntos en el registro contable.",
+    "El menú de inicio pasa a tema claro, coherente con el resto de pestañas."] },
   { v: "2.4.0", f: "05/12/2026", t: "Menú de inicio", items: [
     "Al abrir la aplicación o al iniciar sesión se entra por un menú de mosaicos: búsqueda de secciones, orden por sección o alfabético, accesos rápidos (nueva anotación, última anotación y patrimonio) y quince mosaicos con un dibujo de fondo hecho con sus propios datos.",
     "El menú está siempre a mano desde el logotipo de la barra superior y desde «Menú» en la navegación; en Ajustes › General se puede elegir abrir directamente el resumen."] },

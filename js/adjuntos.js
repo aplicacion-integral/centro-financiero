@@ -1,0 +1,58 @@
+// Adjuntos de las anotaciones (tiques, facturas, fotos, documentos).
+// La anotación guarda solo la ficha {id, nombre, tipo, tam}; el archivo se guarda en el dispositivo (IndexedDB) y se sube a
+// OneDrive › Aplicaciones › … › adjuntos. En otro dispositivo se descarga la primera vez que se abre.
+import { store } from "./store.js";
+import { graph } from "./graph.js";
+import { uid } from "./util.js";
+
+export const MAX_MB = 25;
+const SIMPLE = 4 * 1024 * 1024;   // hasta 4 MB, subida simple; por encima, por sesión en trozos
+const ext = (n) => (/\.[A-Za-z0-9]{1,6}$/.exec(n || "") || [""])[0].toLowerCase();
+export const ruta = (a) => `adjuntos/${a.id}${ext(a.nombre)}`;
+export const esImagen = (a) => /^image\//.test(a.tipo || "");
+export const tamTxt = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
+
+// Las fotos grandes (las del móvil ocupan 3–8 MB) se reducen a 2.000 px de lado y JPEG de calidad 0,82: el tique sigue
+// leyéndose bien y ocupa diez veces menos. Si el navegador no puede leer la imagen (p. ej., HEIC), se guarda tal cual.
+async function reducir(file) {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type) || file.size < 900 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file); const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.82));
+    return b && b.size < file.size ? new File([b], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch { return file; }
+}
+// Prepara un archivo elegido o fotografiado: devuelve la ficha y el contenido
+export async function preparar(file) {
+  const f = await reducir(file);
+  if (f.size > MAX_MB * 1048576) throw new Error(`«${file.name}» ocupa ${tamTxt(f.size)}; el máximo es ${MAX_MB} MB.`);
+  const nombre = f.name && f.name !== "image.jpg" ? f.name : `foto-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.jpg`;
+  return { meta: { id: uid("a"), nombre, tipo: f.type || "application/octet-stream", tam: f.size }, blob: f };
+}
+// Al guardar la anotación: los nuevos quedan en el dispositivo pendientes de subir; los quitados, pendientes de borrar
+export async function confirmar(nuevos, quitados) {
+  for (const { meta, blob } of nuevos) await store.putFile({ ...meta, blob, subido: false });
+  if (quitados.length) { const q = (await store.getMeta("adjBorrar")) || []; await store.setMeta("adjBorrar", [...q, ...quitados.map(ruta)]); for (const a of quitados) await store.delFile(a.id); }
+}
+// Contenido de un adjunto: del dispositivo o, si no está, de OneDrive (y se guarda para la próxima vez)
+export async function obtener(a) {
+  const f = await store.getFile(a.id); if (f?.blob) return f.blob;
+  const buf = await graph.getBlobPath(ruta(a)); const blob = new Blob([buf], { type: a.tipo || "application/octet-stream" });
+  await store.putFile({ ...a, blob, subido: true }); return blob;
+}
+// En cada sincronización: subir lo pendiente y borrar lo quitado
+export async function sincronizarAdjuntos(setStep, alive) {
+  const pend = (await store.files()).filter((f) => !f.subido); let k = 0, n = 0;
+  for (const f of pend) {
+    alive(); setStep(`Subiendo adjuntos: ${++k} de ${pend.length} (${f.nombre})`);
+    if (f.blob.size <= SIMPLE) await graph.putBlob(ruta(f), f.blob);
+    else await graph.uploadLarge(ruta(f), f.blob, (p) => setStep(`Subiendo «${f.nombre}»: ${Math.round(p * 100)} %`));
+    await store.putFile({ ...f, subido: true }); n++;
+  }
+  const q = (await store.getMeta("adjBorrar")) || [];
+  for (const r of q) { alive(); await graph.delPath(r); }
+  if (q.length) await store.setMeta("adjBorrar", []);
+  return n;
+}

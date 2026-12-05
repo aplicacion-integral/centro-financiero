@@ -3,6 +3,8 @@ import { S, ctx } from "../ctx.js";
 import { store } from "../store.js";
 import { card, field, opt, toast, sgn, chip } from "../ui.js";
 import { effects, OPERACIONES } from "../db.js";
+import { adjBlock, bindAdj } from "./adjuntos-ui.js";
+import { confirmar } from "../adjuntos.js";
 
 const dateIn = (n, v) => `<input type="date" name="${n}" value="${v || today()}" required>`;
 const timeIn = (n, v) => `<input type="time" name="${n}" value="${v ?? nowHM()}">`;
@@ -47,11 +49,12 @@ export async function renderForm(view, editId, tabArg) {
     ${rec ? "" : `<details class="assets"><summary>Detalle por activo (opcional)</summary><div id="val-assets"></div></details>`}
     ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`;
   view.innerHTML = `${rec ? "" : `<div class="tabs">${tabs.map(([k, t]) => `<a href="#/anotar/${k}" class="${k === tab ? "on" : ""}">${t}</a>`).join("")}</div>`}
-    ${card(rec ? "Editar anotación" : "", `<form id="frm" novalidate>${body}<p class="err" id="err"></p>
+    ${card(rec ? "Editar anotación" : "", `<form id="frm" novalidate>${body}${body.includes('name="fecha"') ? adjBlock() : ""}<p class="err" id="err"></p>
       <div class="btns"><button class="pri" type="submit">${rec ? "Guardar cambios" : "Guardar"}</button>${rec ? `<button type="button" class="danger" id="del">Anular</button><button type="button" id="cancel">Cancelar</button>` : ""}</div></form>`, "narrow")}
     ${rec ? `<p class="hint center">Creada ${new Date(rec.creado).toLocaleString("es-ES")} · modificada ${new Date(rec.mod).toLocaleString("es-ES")} en «${esc(rec.dev || "")}»${rec.origen === "excel" ? " · importada del Excel" : ""}</p>` : ""}`;
   const F = $("#frm"); const val = (n) => F.elements[n]?.value?.trim?.() ?? "";
   let autoImp = null;
+  const ADJ = $("#adj-list") ? bindAdj(pair ? pair.flatMap((r) => r.adjuntos || []) : rec?.adjuntos || []) : null;
   const live = (ev) => {
     if (tab === "movimiento" && $("#conc-info")) { const c = cat.concepto.get(val("concepto")); const sub = c ? E.subFor(c.nombre) : null;
       $("#conc-info").innerHTML = c ? `${chip(c.transaccion, c.transaccion === "Gasto" ? "g" : c.transaccion === "Ingreso" ? "i" : "n")} ${esc(c.categoria)}${c.estado !== "Activo" ? " · " + chip(c.estado, "w") : ""}${sub ? ` · Suscripción <b>${esc(sub.nombre)}</b>: ${eur(sub.cuantia)} ${sub.pago.toLowerCase()}` : ""}` : val("concepto") ? chip("No existe en la base de datos", "w") : "";
@@ -90,6 +93,7 @@ export async function renderForm(view, editId, tabArg) {
       out = [{ ...(rec || { id: uid("v") }), tipo: "valoracion", fecha, hora, cuenta: cta, activo: rec?.activo || "", valor: round2(v), notas, anulado: false }];
       if (!rec) $$("#val-assets input").forEach((inp) => { const x = num(inp.value); if (x != null) out.push({ id: uid("v"), tipo: "valoracion", fecha, hora, cuenta: cta, activo: inp.dataset.activo, valor: round2(x), notas: "", anulado: false }); }); }
     if (!out.length) return;
+    if (ADJ) { const dest = out.find((r) => r.id === rec?.id) || out[0]; for (const r of out) if (r !== dest && r.adjuntos) r.adjuntos = []; dest.adjuntos = ADJ.finales(); await confirmar(ADJ.nuevos, ADJ.quitados); }
     await ctx.save(out); toast(rec ? "Cambios guardados" : "Anotación guardada");
     if (rec) history.back(); else renderForm(view, null, tab);
   });

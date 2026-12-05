@@ -1,5 +1,5 @@
 // Almacén local (IndexedDB): registros, cola de envío y metadatos. Funciona sin conexión.
-const DB = "centro-financiero", VER = 1;
+const DB = "centro-financiero", VER = 2;
 let dbp;
 function open() {
   if (dbp) return dbp;
@@ -10,6 +10,7 @@ function open() {
       if (!db.objectStoreNames.contains("records")) db.createObjectStore("records", { keyPath: "id" });
       if (!db.objectStoreNames.contains("outbox")) db.createObjectStore("outbox", { keyPath: "id" });
       if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
+      if (!db.objectStoreNames.contains("files")) db.createObjectStore("files", { keyPath: "id" });   // adjuntos (fotos y documentos)
     };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
@@ -35,5 +36,9 @@ export const store = {
   getMeta: (k) => tx("meta", "readonly", (s) => req(s.get(k))),
   setMeta: (k, v) => tx("meta", "readwrite", (s) => { s.put(v, k); }),
   delMeta: (k) => tx("meta", "readwrite", (s) => { s.delete(k); }),
-  async clearAll() { for (const n of ["records", "outbox", "meta"]) await tx(n, "readwrite", (s) => { s.clear(); }); },
+  putFile: (f) => tx("files", "readwrite", (s) => { s.put(f); }),
+  getFile: (id) => tx("files", "readonly", (s) => req(s.get(id))),
+  delFile: (id) => tx("files", "readwrite", (s) => { s.delete(id); }),
+  files: () => tx("files", "readonly", (s) => req(s.getAll())),
+  async clearAll() { for (const n of ["records", "outbox", "meta", "files"]) await tx(n, "readwrite", (s) => { s.clear(); }); },
 };
