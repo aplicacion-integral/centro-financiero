@@ -1,0 +1,67 @@
+import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
+import { S } from "../ctx.js";
+import { card, kpi, sgn, OK, RED, mountTable, yearOpts, MES3, bar } from "../ui.js";
+import { combo, donut } from "../charts.js";
+import { computeKpis } from "../kpis.js";
+
+export function kpisFor(y) { const k = `${y}`; if (!S.kpiCache.has(k)) S.kpiCache.set(k, computeKpis(S.E, y, S.cat.ajustes.indicadores)); return S.kpiCache.get(k); }
+let Y = new Date().getFullYear();
+export function renderHome(view) {
+  const E = S.E, now = new Date(), Ys = E.year(Y), cm = now.getMonth(), M = E.month(now.getFullYear(), cm);
+  const K = kpisFor(Y), B = E.budget();
+  const years = [...new Set(E.L.map((x) => x.y))];
+  const mt = Ys.months.filter((m) => !m.fut), maxAho = Math.max(1, ...mt.map((m) => Math.abs(m.aho)));
+  view.innerHTML = `
+  ${S.demo ? `<div class="banner">Modo demostración: los datos son ficticios y no se guardan en OneDrive.</div>` : ""}
+  ${E.L.some((x) => x.control === "Concepto no registrado") ? `<div class="banner warn">Hay movimientos con un concepto que no existe en la base de datos y no suman en ningún saldo. Revíselos en Movimientos.</div>` : ""}
+  <div class="pagehead"><h1>Resumen general</h1><label class="sel">Año <select id="h-y">${yearOpts(years, Y)}</select></label></div>
+  <div class="grid kpis k4">
+    ${kpi("Ingresos del año", eur(Ys.ing), `Media mensual ${eur(Ys.mesesTrans ? Ys.ing / Ys.mesesTrans : 0)}`, OK)}
+    ${kpi("Gastos del año", eur(Ys.gas), `Media mensual ${eur(Ys.mesesTrans ? Ys.gas / Ys.mesesTrans : 0)}`, RED, "#B42318")}
+    ${kpi("Ahorro neto", seur(Ys.aho), Ys.tasa != null ? "Tasa de ahorro " + pc(Ys.tasa) : "", sgn(Ys.aho), "#1BEB83")}
+    ${kpi("Patrimonio actual", eur(E.patrimonio), `${E.cuentas.filter((c) => c.estado === "Activa").length} cuentas activas`, "", "#00003C")}
+    ${kpi("Variación del patrimonio", seur(Ys.varia), Ys.pini ? pct(Ys.varia / Ys.pini, 1) + " desde el 31/12/" + (Y - 1) : "", sgn(Ys.varia), "#003C32")}
+    ${kpi("Índice de salud financiera", K.salud == null ? "—" : Math.round(K.salud * 100) + " %", `${K.ok} óptimos · ${K.vig} vigilar · ${K.cri} críticos`, K.salud == null ? "" : K.salud >= 0.75 ? OK : K.salud >= 0.5 ? "#B45309" : RED, "#003C32")}
+    ${kpi("Operaciones realizadas", Ys.n.toLocaleString("es-ES"), `En ${Y}`)}
+    ${kpi("Mes con más gasto", Ys.mmax ? MESES[Ys.mmax.m] : "—", Ys.mmax ? eur(Ys.mmax.gas) : "", "", "#B42318")}
+    ${kpi("Día con más gasto", Ys.dmax ? fdate(Ys.dmax.fecha) : "—", Ys.dmax ? eur(Ys.dmax.v) : "", "", "#B42318")}
+    ${kpi("Cuentas activas", E.cuentas.filter((c) => c.estado === "Activa").length, `${E.cuentas.filter((c) => c.estado === "Suspendida").length} suspendidas · ${E.cuentas.filter((c) => c.estado === "Baja").length} de baja`)}
+    ${kpi("Suscripciones activas", E.subsActivas.length, `${eur(E.subsMes)} al mes · ${eur(E.subsMes * 12)} al año`)}
+    ${kpi(`Presupuesto ${B.para}`, eur(B.total), `Incluye margen de ${pc(B.margen, 0)}`, "", "#0071FF")}
+  </div>
+  <h1 class="sec">Resumen de ${MESES[cm].toLowerCase()} ${now.getFullYear()}</h1>
+  <div class="grid kpis k5">
+    ${kpi("Ingresos", eur(M.ing), "", OK)}${kpi("Gastos", eur(M.gas), "", RED, "#B42318")}${kpi("Ahorro neto del mes", seur(M.aho), M.ing > 0 ? "Tasa " + pc(M.aho / M.ing) : "", sgn(M.aho), "#1BEB83")}
+    ${kpi("Día con más gasto", M.dGas ? fdate(M.dGas.fecha) : "—", M.dGas ? eur(M.dGas.v) : "")}${kpi("Día con más operaciones", M.dOps ? fdate(M.dOps.fecha) : "—", M.dOps ? `${M.dOps.v} operaciones` : "")}
+  </div>
+  <h1 class="sec">Resumen mes a mes · ${Y}</h1>
+  ${card("", `<div id="h-mm"></div>`)}
+  <h1 class="sec">Evolución y reparto · ${Y}</h1>
+  <div class="grid two">
+    ${card("Ingresos, gastos y ahorro acumulado", combo({ labels: MES3, bars: [{ name: "Ingresos", color: "#1BEB83", values: Ys.months.map((m) => (m.fut ? null : m.ing)) }, { name: "Gastos", color: "#00003C", values: Ys.months.map((m) => (m.fut ? null : m.gas)) }], lines: [{ name: "Ahorro acumulado", color: "#0071FF", values: Ys.months.map((m) => (m.fut ? null : m.acum)) }] }))}
+    ${card("Evolución mensual del patrimonio", combo({ labels: MES3, lines: [{ name: "Patrimonio a fin de mes", color: "#003C32", values: Ys.months.map((m) => m.pfin) }] }))}
+  </div>
+  <div class="grid three">
+    ${card("Gastos por categoría", donut(Ys.gasCat.map((x) => ({ k: x.k, v: x.v })), { center: "Gastos" }))}
+    ${card("Ingresos por categoría", donut(Ys.ingCat.map((x) => ({ k: x.k, v: x.v })), { center: "Ingresos" }))}
+    ${card("Regla 50/30/20 (sobre ingresos)", donut([{ k: "Necesidades (objetivo 50 %)", v: Ys.nec, color: "#00003C" }, { k: "Deseos (objetivo 30 %)", v: Ys.des, color: "#0071FF" }, { k: "Ahorro (objetivo 20 %)", v: Math.max(0, Ys.aho), color: "#1BEB83" }, { k: "Gasto sin clasificar", v: Ys.sinBloque, color: "#C9D1DA" }], { center: "Ingresos" }))}
+  </div>
+  <div class="grid two">
+    ${card("Saldos por cuenta", `<div id="h-cu"></div>`)}
+    ${card(`Top 8 conceptos de gasto · ${Y}`, `<div id="h-top"></div>`)}
+  </div>`;
+  $("#h-y").onchange = (e) => { Y = +e.target.value; renderHome(view); };
+  let acc = 0;
+  mountTable($("#h-mm"), { rows: Ys.months.map((m) => ({ ...m, mes: MESES[m.m] })), rowClass: (r) => (r.fut ? "fut" : ""),
+    cols: [{ k: "mes", t: "Mes", nos: 1 }, { k: "ing", t: "Ingresos", a: "r", f: (v, r) => (r.fut ? "" : eur(v)) }, { k: "gas", t: "Gastos", a: "r", f: (v, r) => (r.fut ? "" : eur(v)) },
+      { k: "aho", t: "Ahorro neto", a: "r", f: (v, r) => (r.fut ? "" : `<b style="color:${sgn(v)}">${seur(v)}</b>`) }, { k: "tasa", t: "Tasa de ahorro", a: "r", f: (v, r) => (r.fut ? "" : pc(v)) },
+      { k: "acum", t: "Ahorro acumulado", a: "r", f: (v, r) => (r.fut ? "" : seur(v)) }, { k: "pfin", t: "Patrimonio fin de mes", a: "r", f: (v, r) => (r.fut ? "" : eur(v)) },
+      { k: "n", t: "Operaciones", a: "r", f: (v, r) => (r.fut ? "" : v) }, { k: "vis", t: "Ahorro visual", nos: 1, w: 120, f: (v, r) => (r.fut ? "" : bar(r.aho, maxAho)) }],
+    foot: (c) => ({ mes: "<b>Total</b>", ing: `<b>${eur(Ys.ing)}</b>`, gas: `<b>${eur(Ys.gas)}</b>`, aho: `<b>${seur(Ys.aho)}</b>`, tasa: `<b>${pc(Ys.tasa)}</b>`, pfin: `<b>${eur(Ys.pfin)}</b>`, n: `<b>${Ys.n}</b>` }[c.k]) });
+  mountTable($("#h-cu"), { rows: Ys.cuentas, sort: { k: "fin", d: -1 },
+    cols: [{ k: "nombre", t: "Cuenta", f: (v, r) => `<b>${esc(v)}</b><small>${esc(r.tipo || "")}</small>` }, { k: "estado", t: "Estado", f: (v) => esc(v) },
+      { k: "ini", t: `Saldo 01/01`, a: "r", f: eur }, { k: "fin", t: "Saldo actual", a: "r", f: eur }, { k: "varia", t: "Variación", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }],
+    foot: (c) => ({ nombre: "<b>Total</b>", ini: `<b>${eur(Ys.pini)}</b>`, fin: `<b>${eur(Ys.pfin)}</b>`, varia: `<b>${seur(Ys.varia)}</b>` }[c.k]) });
+  mountTable($("#h-top"), { rows: Ys.topConc, empty: "Sin gastos en el año.",
+    cols: [{ k: "k", t: "Concepto", f: (v) => `<b>${esc(v)}</b>` }, { k: "v", t: "Gasto del año", a: "r", f: eur }, { k: "pct", t: "% del gasto", a: "r", f: (v) => pc(v) }, { k: "media", t: "Media mensual", a: "r", f: eur }] });
+}

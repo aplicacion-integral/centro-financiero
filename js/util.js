@@ -1,0 +1,19 @@
+export const $ = (s, el = document) => el.querySelector(s);
+export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf2 = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
+export const eur = (n) => (n == null || isNaN(n) ? "—" : nf2.format(n) + " €");
+export const seur = (n) => (n == null || isNaN(n) ? "—" : (n > 0.004 ? "+" : n < -0.004 ? "−" : "") + nf2.format(Math.abs(n)) + " €");
+export const pct = (n, d = 2) => (n == null || !isFinite(n) ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + new Intl.NumberFormat("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" }).format(Math.abs(n * 100)) + " %");
+export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+export const pad = (n) => String(n).padStart(2, "0");
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+export const nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+export const fdate = (iso) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "");
+// instante en minutos desde época local: comparar fecha+hora (sin hora = 00:00, «a primera hora»)
+export const stamp = (fecha, hora) => { if (!fecha) return 0; const [y, m, d] = fecha.split("-").map(Number); const [h, mi] = (hora || "00:00").split(":").map(Number); return Date.UTC(y, m - 1, d, h || 0, mi || 0) / 60000; };
+export const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+export const uid = (p) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+export async function hash(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].slice(0, 10).map((x) => x.toString(16).padStart(2, "0")).join(""); }
+export const num = (v) => { if (v === "" || v == null) return null; const n = typeof v === "number" ? v : Number(String(v).replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isFinite(n) ? n : null; };
+export const pc = (n, d = 1) => (n == null || !isFinite(n) ? "—" : new Intl.NumberFormat("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" }).format(n * 100) + " %");

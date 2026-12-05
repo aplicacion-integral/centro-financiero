@@ -1,0 +1,140 @@
+import { CONFIG } from "./config.js";
+import { $, $$, esc, uid } from "./util.js";
+import { store } from "./store.js";
+import { auth } from "./auth.js";
+import { readTables } from "./xlsx.js";
+import { syncNow, onSync } from "./sync.js";
+import { S, ctx } from "./ctx.js";
+import { buildCatalog, recordsFromExcel, defaultRecords, cascadeRename, IMPORT_TABLES } from "./db.js";
+import { engine } from "./engine.js";
+import { card, toast } from "./ui.js";
+import { renderHome } from "./views/home.js";
+import { renderForm } from "./views/anotar.js";
+import { renderMovs } from "./views/movimientos.js";
+import { renderAnalisis } from "./views/analisis.js";
+import { renderInv } from "./views/inversion.js";
+import { renderPresupuesto } from "./views/presupuesto.js";
+import { renderIndicadores } from "./views/indicadores.js";
+import { renderDatos } from "./views/basedatos.js";
+import { renderAjustes } from "./views/ajustes.js";
+
+const view = () => $("#view");
+// ------------------------------------------------------------------ datos
+async function reload() {
+  S.recs = await store.all(); S.pending = new Set((await store.outbox()).map((o) => o.id)); S.demo = !!(await store.getMeta("demo"));
+  S.cat = buildCatalog(S.recs); S.E = engine(S.recs, S.cat); S.kpiCache.clear();
+}
+async function save(recs) {
+  const now = new Date().toISOString(), dev = (await store.getMeta("device")) || "dispositivo";
+  recs = [].concat(recs).map((r) => ({ ...r, mod: now, dev, creado: r.creado || now }));
+  await store.putMany(recs); if (!S.demo) await store.queue(recs.map((r) => r.id));
+  await reload(); render(); scheduleSync();
+}
+async function saveItem(tipo, rec) {
+  const old = S.recs.find((r) => r.id === rec.id); const kind = tipo === "clasif" ? rec.lista : tipo;
+  const casc = old && old.nombre && rec.nombre && old.nombre !== rec.nombre ? cascadeRename(S.recs, kind, old.nombre, rec.nombre) : [];
+  if (casc.length && !confirm(`Al cambiar el nombre se actualizarán ${casc.length} registros que usan «${old.nombre}». ¿Continuar?`)) return;
+  await save([{ ...rec, tipo, anulado: false }, ...casc]);
+}
+async function saveAjuste(clave, o) { const { id, tipo, creado, mod, dev, ...rest } = o; await save([{ ...rest, id: `aj-${clave}`, tipo: "ajuste", clave, anulado: false, creado: S.recs.find((r) => r.id === `aj-${clave}`)?.creado }]); }
+let syncT; function scheduleSync(ms = 800) { clearTimeout(syncT); syncT = setTimeout(() => syncNow().then(afterSync), ms); }
+async function afterSync(r) { if (r && (r.got || r.sent)) { await reload(); render(); } else paintSync(); }
+onSync((st) => { S.sync = st; paintSync(); });
+Object.assign(ctx, { save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
+
+// ------------------------------------------------------------------ navegación
+const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
+  inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11", indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3", datos: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 12a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", mas: "M5 12h.01M12 12h.01M19 12h.01" };
+const NAV = [["inicio", "Inicio"], ["anotar", "Anotar"], ["movimientos", "Registro contable"], ["analisis", "Análisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]]],
+  ["inversion", "Inversión"], ["presupuesto", "Presupuesto"], ["indicadores", "Indicadores"], ["datos", "Base de datos", [["cuentas", "Cuentas"], ["conceptos", "Conceptos"], ["clasificaciones", "Clasificaciones"], ["suscripciones", "Suscripciones"], ["activos", "Activos"]]],
+  ["ajustes", "Ajustes", [["general", "General"], ["versiones", "Historial de versiones"]]]];
+const icon = (d) => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+function route() { const h = location.hash.replace(/^#\/?/, "") || "inicio"; const [r, a, ...rest] = h.split("/"); return { r, a: decodeURIComponent(a || ""), b: decodeURIComponent(rest.join("/")) }; }
+function shell() {
+  $("#nav").innerHTML = NAV.map(([k, t, subs]) => `<a href="#/${k}" data-k="${k}">${icon(I[k])}<span>${t}</span></a>${subs ? `<div class="subnav" data-k="${k}">${subs.map(([s, st]) => `<a href="#/${k}/${s}" data-s="${k}/${s}">${st}</a>`).join("")}</div>` : ""}`).join("");
+  $("#bottom").innerHTML = [["inicio", "Inicio"], ["anotar", "Anotar"], ["movimientos", "Registro"], ["analisis", "Análisis"]].map(([k, t]) => `<a href="#/${k}" data-k="${k}">${icon(I[k])}<span>${t}</span></a>`).join("") + `<a href="#" id="more" data-k="mas">${icon(I.mas)}<span>Más</span></a>`;
+  $("#more").onclick = (e) => { e.preventDefault(); document.body.classList.toggle("navopen"); };
+  $("#scrim").onclick = () => document.body.classList.remove("navopen");
+  window.addEventListener("hashchange", () => { document.body.classList.remove("navopen"); render(); });
+  window.addEventListener("online", () => scheduleSync(200)); window.addEventListener("offline", paintSync);
+  $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout") auth.login(auth.account()?.user); else syncNow().then(afterSync); });
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (route().r === "movimientos") render(); }, 300); });
+}
+function paintSync() {
+  const b = $("#syncbtn"); if (!b) return; const n = S.pending.size;
+  let cls = "ok", txt = "Sincronizado";
+  if (S.demo) { cls = "demo"; txt = "Demostración"; } else if (!auth.configured() || (!auth.signedIn() && !window.__TEST_TOKEN__)) { cls = "off"; txt = n ? `Sin conectar · ${n}` : "Sin conectar"; }
+  else if (!navigator.onLine) { cls = "off"; txt = n ? `Sin conexión · ${n} pendiente${n > 1 ? "s" : ""}` : "Sin conexión"; }
+  else if (S.sync.state === "syncing") { cls = "busy"; txt = "Sincronizando…"; } else if (S.sync.state === "signedout") { cls = "warn"; txt = "Volver a entrar"; }
+  else if (S.sync.state === "error") { cls = "warn"; txt = "Error · reintentar"; } else if (n) { cls = "warn"; txt = `${n} pendiente${n > 1 ? "s" : ""}`; }
+  b.className = "sync " + cls; b.innerHTML = `<i></i><span>${txt}</span>`; b.title = S.sync.error || "";
+}
+function render() {
+  const { r, a, b } = route(); const R = r === "editar" ? "anotar" : r;
+  $$("#nav > a, #bottom a").forEach((x) => x.classList.toggle("on", x.dataset.k === R));
+  $$("#nav .subnav").forEach((x) => x.classList.toggle("open", x.dataset.k === R));
+  $$("#nav .subnav a").forEach((x) => x.classList.toggle("on", x.dataset.s === `${R}/${a || { analisis: "general", datos: "cuentas", ajustes: "general" }[R]}`));
+  if (!["inicio", "anotar", "movimientos", "analisis"].includes(R)) $("#more")?.classList.add("on");
+  paintSync();
+  const v = view();
+  if (!S.cat || S.cat.vacio) { if (r === "ajustes") return renderAjustes(v, a || "general"); return renderWelcome(v); }
+  try {
+    ({ inicio: () => renderHome(v), anotar: () => renderForm(v, null, a), editar: () => renderForm(v, a), movimientos: () => renderMovs(v), analisis: () => renderAnalisis(v, a || "general"),
+       inversion: () => renderInv(v), presupuesto: () => renderPresupuesto(v), indicadores: () => renderIndicadores(v), datos: () => renderDatos(v, a || "cuentas", b), ajustes: () => renderAjustes(v, a || "general") }[r] || (() => renderHome(v)))();
+  } catch (e) { console.error(e); v.innerHTML = card("Se ha producido un error", `<p>${esc(e.message)}</p><pre class="hint">${esc(e.stack || "")}</pre>`); }
+}
+
+// ------------------------------------------------------------------ bienvenida, demostración e importación
+function renderWelcome(v) {
+  const signed = auth.signedIn() || window.__TEST_TOKEN__;
+  v.innerHTML = `<div class="welcome">${card("Bienvenido al Centro Financiero", `
+    <p>Sus cuentas, conceptos, movimientos e inversiones, en el móvil y en el ordenador, guardados en su propio OneDrive y disponibles sin conexión.</p>
+    ${!S.demo && auth.configured() && !signed ? `<div class="btns"><button class="pri" id="w-login">Conectar con OneDrive</button></div><p class="hint">Si ya usa la aplicación en otro dispositivo, al conectar se descargarán sus datos.</p><hr>` : ""}
+    ${signed ? `<p class="banner">Conectado a OneDrive. Aún no hay bases de datos: elija cómo empezar.</p>` : ""}
+    <h3>Empezar</h3>
+    <div class="btns"><label class="btn" for="w-file">Importar mi libro de Excel…</label><input type="file" id="w-file" accept=".xlsx" hidden><button id="w-empty">Empezar desde cero</button><button id="w-demo">Probar con datos de ejemplo</button></div>
+    <label class="chk"><input type="checkbox" id="w-h" checked> Al importar el Excel, traer también el histórico de movimientos</label>`)}</div>`;
+  $("#w-login")?.addEventListener("click", () => auth.login());
+  $("#w-demo").addEventListener("click", startDemo);
+  $("#w-file").onchange = (e) => e.target.files[0] && importExcel(e.target.files[0], $("#w-h").checked);
+  $("#w-empty").onclick = async () => { const recs = (await defaultRecords((await store.getMeta("device")) || "")).filter((r) => !S.recs.some((x) => x.id === r.id)); await save(recs); location.hash = "#/datos/cuentas"; toast("Bases de datos creadas. Empiece por dar de alta sus cuentas."); };
+}
+async function startDemo() {
+  view().innerHTML = card("", `<p>Cargando el libro de ejemplo…</p>`);
+  const t = await readTables(await (await fetch("demo/demo.xlsx")).arrayBuffer(), IMPORT_TABLES);
+  await store.clearAll(); await store.setMeta("demo", true); await store.setMeta("device", "Este dispositivo");
+  await store.putMany(await recordsFromExcel(t, "ejemplo")); await reload(); location.hash = "#/inicio"; render(); toast("Datos de ejemplo cargados");
+}
+async function importExcel(file, historico) {
+  try {
+    toast("Leyendo el libro…");
+    const t = await readTables(await file.arrayBuffer(), IMPORT_TABLES);
+    if (!t.tblConceptos && !t.tblCuentas) throw new Error("El archivo no parece un Centro de Control Financiero (no tiene las tablas tblCuentas ni tblConceptos).");
+    const recs = await recordsFromExcel(t, (await store.getMeta("device")) || "importación", { historico });
+    const live = S.recs.filter((r) => !r.anulado), have = new Set(S.recs.map((r) => r.id));
+    const nameKey = (r) => `${r.tipo}|${r.lista || ""}|${(r.nombre || "").toLowerCase()}`; const names = new Set(live.filter((r) => r.nombre).map(nameKey));
+    const nuevos = recs.filter((r) => !have.has(r.id) && !(r.nombre && names.has(nameKey(r))));
+    const cnt = (tp) => nuevos.filter((r) => r.tipo === tp).length;
+    if (!nuevos.length) { toast("No hay nada nuevo que importar: todo ya estaba."); return; }
+    if (!confirm(`Se importarán:\n· ${cnt("cuenta")} cuentas, ${cnt("concepto")} conceptos, ${cnt("clasif")} clasificaciones, ${cnt("suscripcion")} suscripciones y ${cnt("activo")} activos\n· ${cnt("registro")} movimientos, ${cnt("operacion")} operaciones y ${cnt("valoracion")} valoraciones\n\n${recs.length - nuevos.length} elementos ya existían y no se tocan. ¿Continuar?`)) return;
+    await save(nuevos); location.hash = "#/inicio"; toast(`${nuevos.length} elementos importados`);
+  } catch (e) { toast("Error al importar: " + e.message); console.error(e); }
+}
+
+// ------------------------------------------------------------------ arranque
+(async function boot() {
+  shell();
+  try { await auth.load(); const t = await auth.handleRedirect(); if (t && !(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); }
+  catch (e) { toast("Inicio de sesión: " + e.message); }
+  await store.delMeta("catalog"); await store.delMeta("excel");
+  await reload(); render();
+  if (!S.demo && auth.configured() && (auth.signedIn() || window.__TEST_TOKEN__)) {
+    if (S.cat.vacio) view().innerHTML = card("", `<p>Conectando con OneDrive y descargando sus datos…</p>`);
+    const r = await syncNow(); await reload(); render();
+    if (!r.ok && S.cat.vacio) view().innerHTML = card("No se pudo conectar", `<p>${esc(r.error || r.state)}</p><div class="btns"><button class="pri" onclick="location.reload()">Reintentar</button></div>`);
+  }
+  setInterval(() => { if (document.visibilityState === "visible") syncNow().then(afterSync); }, 120000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(300); });
+  if ("serviceWorker" in navigator && !window.__TEST_TOKEN__ && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js");
+})();

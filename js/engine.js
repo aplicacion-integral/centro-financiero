@@ -1,0 +1,242 @@
+// Motor de cálculo: replica las fórmulas del libro (saldos, patrimonio, análisis, presupuesto, indicadores e inversión).
+import { stamp, round2 } from "./util.js";
+import { effects, PAGOS, PRESUP_LISTAS, LISTAS } from "./db.js";
+
+const pad = (n) => String(n).padStart(2, "0");
+export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const endOfMonth = (y, m) => iso(new Date(y, m + 1, 0));
+const dayStamp = (f) => stamp(f, "23:59");
+const sum = (a, f = (x) => x) => a.reduce((s, x) => s + (f(x) || 0), 0);
+export const TODAY = () => iso(new Date());
+
+export function engine(recs, cat, nowD = new Date()) {
+  const E = { cat };
+  const today = iso(nowD); E.today = today; const NOWST = stamp(today, `${pad(nowD.getHours())}:${pad(nowD.getMinutes())}`);
+  const live = recs.filter((r) => !r.anulado);
+  // ---------------------------------------------------------------- libro diario enriquecido
+  const L = live.filter((r) => r.tipo === "registro").map((r) => {
+    const c = cat.concepto.get(r.concepto); const ef = effects(cat, c);
+    const imp = Number(r.importe) || 0;
+    let control = "OK";
+    if (!c) control = "Concepto no registrado"; else if (!cat.cuenta.has(r.cuenta)) control = "Cuenta no registrada"; else if (!(imp > 0)) control = "Importe no válido";
+    else if (c.estado && c.estado !== "Activo") control = `Concepto ${c.estado.toLowerCase()}`;
+    return { r, id: r.id, fecha: r.fecha, hora: r.hora || "", st: stamp(r.fecha, r.hora), y: +r.fecha.slice(0, 4), m: +r.fecha.slice(5, 7) - 1, cuenta: r.cuenta, concepto: r.concepto, imp, c,
+      tr: c?.transaccion || "", categoria: c?.categoria || "", naturaleza: c?.naturaleza || "", tipoOp: c?.tipoOp || "", grupo: c?.grupo || "", periodicidad: c?.periodicidad || "",
+      bloque: c?.bloque || "", sen: control === "Concepto no registrado" ? null : ef.sen, pat: ef.pat, control,
+      flow: ef.sen === "Entrada" ? imp : ef.sen === "Salida" ? -imp : 0 };
+  }).sort((a, b) => a.st - b.st);
+  E.L = L;
+  const isIng = (x) => x.pat === "Suma", isGas = (x) => x.pat === "Resta";
+  E.isIng = isIng; E.isGas = isGas;
+  // ---------------------------------------------------------------- inversión (modelo de valoraciones)
+  const ops = live.filter((r) => r.tipo === "operacion").map((r) => ({ ...r, st: stamp(r.fecha, r.hora), cuenta: cat.activo.get(r.activo)?.cuenta || "" }))
+    .sort((a, b) => a.st - b.st || (a.creado || "").localeCompare(b.creado || ""));
+  const vals = live.filter((r) => r.tipo === "valoracion").map((r) => ({ ...r, st: stamp(r.fecha, r.hora) })).sort((a, b) => a.st - b.st);
+  E.ops = ops; E.vals = vals;
+  const capital = (c) => Number(cat.cuenta.get(c)?.capital) || 0;
+  const flowsBy = new Map(); for (const x of L) { if (!flowsBy.has(x.cuenta)) flowsBy.set(x.cuenta, []); flowsBy.get(x.cuenta).push(x); }
+  const adj = (o) => (o.operacion === "Compra" || o.operacion.startsWith("Venta") ? -(o.comisiones || 0) : o.operacion === "Dividendo" ? (o.importe || 0) - (o.comisiones || 0) : 0);
+  const aport = (c, T) => capital(c) + sum((flowsBy.get(c) || []).filter((x) => x.st <= T), (x) => x.flow);
+  function valueAt(c, T) {
+    let v0 = null; for (let i = vals.length - 1; i >= 0; i--) { const v = vals[i]; if (v.cuenta === c && !v.activo && v.st <= T) { v0 = v; break; } }
+    const t0 = v0 ? v0.st : -Infinity; const after = (x) => x.st > t0 && x.st <= T;
+    const a = sum(ops.filter((o) => o.cuenta === c && after(o)), adj);
+    if (!v0) return aport(c, T) + a;
+    return v0.valor + sum((flowsBy.get(c) || []).filter(after), (x) => x.flow) + a;
+  }
+  E.aportAt = aport; E.valueAt = valueAt;
+  const isBroker = (c) => cat.cuenta.get(c)?.tipoCuenta === "Corretaje";
+  // saldo de una cuenta al final del día D (o en el instante T)
+  E.balanceAt = (c, T) => (isBroker(c) ? valueAt(c, T) : aport(c, T));
+  E.balanceDay = (c, d) => E.balanceAt(c, dayStamp(d));
+  E.patrimonioDay = (d) => round2(sum(cat.cuentas, (c) => E.balanceDay(c.nombre, d)));
+  // ---------------------------------------------------------------- cuentas
+  E.cuentas = cat.cuentas.map((c) => {
+    const xs = flowsBy.get(c.nombre) || [];
+    const ent = sum(xs.filter((x) => x.sen === "Entrada"), (x) => x.imp), sal = sum(xs.filter((x) => x.sen === "Salida"), (x) => x.imp);
+    const saldo = round2(E.balanceAt(c.nombre, 1e12));
+    const ult = xs.length ? xs[xs.length - 1].fecha : "";
+    let aviso = "OK";
+    if (cat.cuentas.filter((k) => k.nombre === c.nombre).length > 1) aviso = "Nombre duplicado"; else if (!c.estado) aviso = "Falta estado";
+    else if (c.estado === "Baja" && !c.baja) aviso = "Falta fecha de baja"; else if (c.estado === "Baja" && Math.abs(saldo) > 0.004) aviso = "Cuenta de baja con saldo";
+    else if (c.estado === "Baja" && c.baja && xs.some((x) => x.fecha > c.baja)) aviso = "Movimientos posteriores a la baja";
+    return { ...c, entradas: round2(ent), salidas: round2(sal), saldo, movimientos: xs.length, ultimo: ult, aviso };
+  });
+  E.patrimonio = round2(sum(E.cuentas, (c) => c.saldo));
+  E.cuentas.forEach((c) => (c.peso = E.patrimonio ? c.saldo / E.patrimonio : null));
+  E.capitalTotal = sum(cat.cuentas, (c) => Number(c.capital) || 0);
+  // ---------------------------------------------------------------- periodos
+  const inRange = (x, a, b) => x.fecha >= a && x.fecha <= b;
+  E.range = (a, b) => L.filter((x) => inRange(x, a, b));
+  E.totals = (a, b) => { const xs = E.range(a, b); const ing = round2(sum(xs.filter(isIng), (x) => x.imp)), gas = round2(sum(xs.filter(isGas), (x) => x.imp)); return { ing, gas, aho: round2(ing - gas), n: xs.length, xs }; };
+  E.cut = (y) => (y === nowD.getFullYear() ? today : y < nowD.getFullYear() ? `${y}-12-31` : `${y}-01-01`);
+  E.year = (y) => {
+    const fin = E.cut(y), ini = `${y}-01-01`, T = E.totals(ini, fin);
+    const months = Array.from({ length: 12 }, (_, m) => {
+      const a = `${y}-${pad(m + 1)}-01`, b = endOfMonth(y, m); const fut = a > today;
+      const t = E.totals(a, b); return { m, fut, ing: t.ing, gas: t.gas, aho: t.aho, n: t.n, tasa: t.ing > 0 ? t.aho / t.ing : null, pfin: fut ? null : E.patrimonioDay(b < today ? b : today) };
+    });
+    let acc = 0; months.forEach((x) => { if (!x.fut) { acc += x.aho; x.acum = round2(acc); } });
+    const byDay = {}; T.xs.filter(isGas).forEach((x) => (byDay[x.fecha] = (byDay[x.fecha] || 0) + x.imp));
+    const dmax = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0];
+    const mmax = months.filter((x) => !x.fut && x.gas > 0).sort((a, b) => b.gas - a.gas)[0];
+    const pini = E.patrimonioDay(`${y - 1}-12-31`), pfin = E.patrimonioDay(fin);
+    const group = (pred, key) => { const o = {}; T.xs.filter(pred).forEach((x) => (o[x[key] || "(sin clasificar)"] = (o[x[key] || "(sin clasificar)"] || 0) + x.imp)); return Object.entries(o).map(([k, v]) => ({ k, v: round2(v) })).sort((a, b) => b.v - a.v); };
+    const nec = sum(T.xs.filter((x) => isGas(x) && x.bloque === "Necesidad"), (x) => x.imp), des = sum(T.xs.filter((x) => isGas(x) && x.bloque === "Deseo"), (x) => x.imp);
+    const mesesTrans = fin < ini ? 0 : (Math.round((new Date(fin) - new Date(ini)) / 86400000) + 1) / 365 * 12;
+    const topConc = group(isGas, "concepto").slice(0, 8).map((o) => ({ ...o, pct: T.gas ? o.v / T.gas : 0, media: mesesTrans ? o.v / mesesTrans : 0 }));
+    const cuentas = E.cuentas.map((c) => { const si = E.balanceDay(c.nombre, `${y - 1}-12-31`), sf = E.balanceDay(c.nombre, fin); return { nombre: c.nombre, estado: c.estado, tipo: c.tipoCuenta, ini: round2(si), fin: round2(sf), varia: round2(sf - si) }; });
+    return { y, ini, fin, ...T, tasa: T.ing > 0 ? T.aho / T.ing : null, months, dmax: dmax ? { fecha: dmax[0], v: round2(dmax[1]) } : null, mmax, pini, pfin, varia: round2(pfin - pini),
+      gasCat: group(isGas, "categoria"), ingCat: group(isIng, "categoria"), nec: round2(nec), des: round2(des), sinBloque: round2(T.gas - nec - des), topConc, cuentas, mesesTrans };
+  };
+  E.month = (y, m) => {
+    const a = `${y}-${pad(m + 1)}-01`, b = endOfMonth(y, m), T = E.totals(a, b);
+    const g = {}, n = {}; T.xs.forEach((x) => { n[x.fecha] = (n[x.fecha] || 0) + 1; if (isGas(x)) g[x.fecha] = (g[x.fecha] || 0) + x.imp; });
+    const dg = Object.entries(g).sort((p, q) => q[1] - p[1])[0], dn = Object.entries(n).sort((p, q) => q[1] - p[1])[0];
+    return { ...T, dGas: dg ? { fecha: dg[0], v: round2(dg[1]) } : null, dOps: dn ? { fecha: dn[0], v: dn[1] } : null };
+  };
+  // ---------------------------------------------------------------- conceptos
+  const baseYear = cat.ajustes.presupuesto.anoBase || nowD.getFullYear();
+  E.conceptos = cat.conceptos.map((c) => {
+    const xs = L.filter((x) => x.concepto === c.nombre);
+    let val = "OK";
+    if (cat.conceptos.filter((k) => k.nombre === c.nombre).length > 1) val = "Duplicado"; else if (!c.transaccion) val = "Falta transacción";
+    else if (!cat.trans.has(c.transaccion)) val = "Transacción no existe"; else if (!c.categoria) val = "Falta categoría";
+    else if (effects(cat, c).sen == null) val = "Falta sentido en cuenta"; else if (effects(cat, c).pat === "Resta" && !c.bloque) val = "Sin bloque 50/30/20";
+    const gb = c.transaccion && effects(cat, c).pat === "Resta" ? sum(xs.filter((x) => x.y === baseYear), (x) => x.imp) : null;
+    return { ...c, usos: xs.length, acumulado: round2(sum(xs, (x) => x.imp)), ultimo: xs.length ? xs[xs.length - 1].fecha : "", validacion: val, gastoBase: gb == null ? null : round2(gb) };
+  });
+  E.concepto = new Map(E.conceptos.map((c) => [c.nombre, c]));
+  // ---------------------------------------------------------------- suscripciones
+  const mensual = (s) => (s.cuantia ? s.cuantia / (PAGOS[s.pago] || 1) : 0);
+  E.precioEn = (s, fecha) => { const ps = [...(s.precios || [])].filter((p) => p.desde).sort((a, b) => a.desde.localeCompare(b.desde)); const prev = ps.filter((p) => p.desde <= fecha).pop(); return prev ? prev.cuantia : ps.length ? ps[0].antes ?? s.cuantia : s.cuantia; };
+  E.suscripciones = cat.suscripciones.map((s) => {
+    const cargos = s.concepto ? L.filter((x) => x.concepto === s.concepto && (!s.cuenta || x.cuenta === s.cuenta || true)) : [];
+    const hace12 = iso(new Date(nowD.getFullYear() - 1, nowD.getMonth(), nowD.getDate()));
+    const ult = cargos[cargos.length - 1];
+    let aviso = "OK";
+    if (!s.estado) aviso = "Falta estado"; else if (!s.cuantia || !PAGOS[s.pago]) aviso = "Falta tipo o cuantía"; else if (s.estado !== "Activa" && !s.baja) aviso = "Falta fecha de baja o suspensión";
+    else if (!s.concepto) aviso = "Sin concepto vinculado"; else if (!cat.concepto.has(s.concepto)) aviso = "El concepto vinculado no existe";
+    else if (s.estado !== "Activa" && s.baja && cargos.some((x) => x.fecha > s.baja)) aviso = "Cargos posteriores a la baja";
+    else if (s.estado === "Activa" && ult && Math.abs(ult.imp - E.precioEn(s, ult.fecha)) > 0.005) aviso = "El último cargo no coincide con el precio";
+    // historial de precios observado en los cargos
+    const cambios = []; let prev = null; for (const x of cargos) { if (prev == null || Math.abs(x.imp - prev) > 0.005) cambios.push({ desde: x.fecha, cuantia: x.imp, antes: prev }); prev = x.imp; }
+    return { ...s, mensual: round2(mensual(s)), anual: round2(mensual(s) * 12), activoMes: s.estado === "Activa" ? round2(mensual(s)) : 0, categoria: cat.concepto.get(s.concepto)?.categoria || "",
+      cargos, cargado12: round2(sum(cargos.filter((x) => x.fecha > hace12), (x) => x.imp)), ultimo: ult?.fecha || "", ultimoImp: ult?.imp ?? null, cambios, aviso };
+  });
+  E.subsActivas = E.suscripciones.filter((s) => s.estado === "Activa");
+  E.subsMes = round2(sum(E.subsActivas, (s) => s.mensual));
+  E.subFor = (concepto) => E.suscripciones.find((s) => s.estado === "Activa" && s.concepto === concepto) || null;
+  // ---------------------------------------------------------------- presupuesto (igual que la hoja Presupuesto)
+  E.budget = (p = cat.ajustes.presupuesto) => {
+    const yb = p.anoBase || nowD.getFullYear(), ini = `${yb}-01-01`, fin = `${yb}-12-31`;
+    const fac = yb === nowD.getFullYear() ? 365 / (Math.round((new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate()) - new Date(yb, 0, 1)) / 86400000) + 1) : 1;
+    const gastoC = (c, y) => sum(L.filter((x) => x.concepto === c && x.y === y && isGas(x)), (x) => x.imp);
+    const rows = E.conceptos.filter((c) => effects(cat, c).pat === "Resta").map((c) => {
+      const real = round2(gastoC(c.nombre, yb)), ant = round2(gastoC(c.nombre, yb - 1));
+      const subs = E.suscripciones.filter((s) => s.concepto === c.nombre && s.estado === "Activa");
+      const manual = typeof c.presupuesto === "number" && isFinite(c.presupuesto) ? c.presupuesto : null;
+      const incl = c.usos > 0 || subs.length > 0 || manual != null;
+      if (!incl) return null;
+      let origen = c.estado === "Inactivo" || c.estado === "Suspendido" ? "Concepto en pausa" : subs.length ? "Suscripción" : real === 0 ? "Sin gasto" : c.periodicidad === "Extraordinario" ? "Real (extraord.)" : "Anualizado";
+      const proy = origen === "Suscripción" ? round2(sum(subs, (s) => s.anual)) : origen === "Concepto en pausa" || origen === "Sin gasto" ? 0 : origen === "Real (extraord.)" ? real : round2(real * fac);
+      const base = manual != null ? manual : proy;
+      return { c, concepto: c.nombre, categoria: c.categoria, naturaleza: c.naturaleza, tipoOp: c.tipoOp, grupo: c.grupo, periodicidad: c.periodicidad, estado: c.estado, real, ant,
+        variacion: ant ? real / ant - 1 : null, origen, proy, manual, base, subs };
+    }).filter(Boolean);
+    // factores por clasificación
+    const factors = {};
+    for (const lista of PRESUP_LISTAS) {
+      const campo = LISTAS[lista].campo; factors[lista] = {};
+      for (const it of cat.clasif[lista]) {
+        const bc = round2(sum(rows.filter((r) => r[campo] === it.nombre), (r) => r.base));
+        const f = typeof it.objetivo === "number" && isFinite(it.objetivo) ? (bc > 0 ? it.objetivo / bc : 1) : typeof it.ajuste === "number" && isFinite(it.ajuste) ? 1 + it.ajuste : 1;
+        factors[lista][it.nombre] = { item: it, baseConceptos: bc, factor: f };
+      }
+    }
+    rows.forEach((r) => { r.factor = PRESUP_LISTAS.reduce((f, l) => f * (factors[l][r[LISTAS[l].campo]]?.factor ?? 1), 1); r.final = round2(r.base * r.factor); r.dif = round2(r.final - r.real);
+      r.just = justificacion(r, yb, fac); });
+    const subtotal = round2(sum(rows, (r) => r.final)), margenE = round2(subtotal * (p.margen || 0)), total = round2(subtotal + margenE);
+    rows.forEach((r) => (r.peso = subtotal ? r.final / subtotal : null));
+    for (const lista of PRESUP_LISTAS) for (const [k, o] of Object.entries(factors[lista])) { const campo = LISTAS[lista].campo; o.resultante = round2(sum(rows.filter((r) => r[campo] === k), (r) => r.final)); o.real = round2(sum(rows.filter((r) => r[campo] === k), (r) => r.real)); o.desviacion = typeof o.item.objetivo === "number" ? round2(o.resultante - o.item.objetivo) : null; }
+    const ingReal = sum(L.filter((x) => x.y === yb && isIng(x)), (x) => x.imp);
+    const ingProy = round2(ingReal * fac), ingPrev = typeof p.ingresosPrevistos === "number" ? p.ingresosPrevistos : ingProy;
+    const dir = p.orden === "Mayor a menor gasto" ? -1 : 1; rows.sort((a, b) => dir * (a.real - b.real) || a.concepto.localeCompare(b.concepto, "es"));
+    return { yb, para: yb + 1, fac, rows, factors, subtotal, margen: p.margen || 0, margenE, total, ingProy, ingPrev, ahorroPrev: round2(ingPrev - total), tasaPrev: ingPrev > 0 ? (ingPrev - total) / ingPrev : null,
+      realBase: round2(sum(L.filter((x) => x.y === yb && isGas(x)), (x) => x.imp)), proyTotal: round2(sum(rows, (r) => r.proy)), baseTotal: round2(sum(rows, (r) => r.base)) };
+  };
+  function justificacion(r, yb, fac) {
+    const c = r.c; if (c.justificacion) return c.justificacion;
+    const per = (c.periodicidad || "").toLowerCase(), catg = (c.categoria || "sin categoría").toLowerCase(), e = (v) => v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+    if (r.origen === "Concepto en pausa") return `Concepto ${c.estado.toLowerCase()}: no se presupuesta para ${yb + 1}.`;
+    if (r.origen === "Suscripción") return `Suscripción activa (${r.subs.map((s) => `${s.nombre}: ${e(s.cuantia)} ${s.pago.toLowerCase()}`).join("; ")}) → ${e(r.proy)} al año.`;
+    if (r.origen === "Sin gasto") return r.manual != null ? `Sin gasto en ${yb}; se fija un presupuesto manual de ${e(r.manual)}.` : `Sin gasto en ${yb}.`;
+    if (r.origen === "Real (extraord.)") return `Gasto extraordinario de ${catg}: se presupuesta lo real de ${yb} (${e(r.real)}).`;
+    return `Gasto ${per || "habitual"} de ${catg}: ${e(r.real)} en ${yb}${fac !== 1 ? `, anualizado a ${e(r.proy)}` : ""}${r.manual != null ? `; presupuesto fijado a mano en ${e(r.manual)}` : ""}.`;
+  }
+  // ---------------------------------------------------------------- análisis por dimensión
+  E.analysis = ({ dim = "categoria", trans = "Gasto", y, cuenta = "" }) => {
+    const xs = L.filter((x) => x.y === y && (!cuenta || x.cuenta === cuenta) && (trans === "Todas" || x.tr === trans));
+    const keyOf = (x) => (dim === "concepto" ? x.concepto : dim === "cuenta" ? x.cuenta : dim === "transaccion" ? x.tr : x[dim]) || "(sin clasificar)";
+    const rows = {}; xs.forEach((x) => { const k = keyOf(x); (rows[k] ||= { k, m: Array(12).fill(0), n: 0, ent: 0, sal: 0 }); const v = trans === "No procesable" || trans === "Todas" ? x.flow : x.imp; rows[k].m[x.m] += v; rows[k].n++; if (x.flow > 0) rows[k].ent += x.imp; else rows[k].sal += x.imp; });
+    const list = Object.values(rows).map((r) => ({ ...r, m: r.m.map(round2), total: round2(sum(r.m)) })).sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
+    const tot = round2(sum(list, (r) => r.total)); list.forEach((r) => (r.pct = tot ? r.total / tot : null));
+    const mesesT = y === nowD.getFullYear() ? nowD.getMonth() + 1 : 12; list.forEach((r) => (r.media = round2(r.total / mesesT)));
+    return { list, tot, col: Array.from({ length: 12 }, (_, m) => round2(sum(list, (r) => r.m[m]))), xs, mesesT };
+  };
+  // ---------------------------------------------------------------- bancos
+  E.banks = (y) => {
+    const cut = E.cut(y);
+    return E.cuentas.map((c) => {
+      const xs = (flowsBy.get(c.nombre) || []).filter((x) => x.y === y);
+      const months = Array.from({ length: 12 }, (_, m) => { const b = endOfMonth(y, m), a = `${y}-${pad(m + 1)}-01`; if (a > E.today) return null;
+        const ms = xs.filter((x) => x.m === m); return { saldo: round2(E.balanceDay(c.nombre, b < cut ? b : cut)), ent: round2(sum(ms.filter((x) => x.flow > 0), (x) => x.imp)), sal: round2(sum(ms.filter((x) => x.flow < 0), (x) => x.imp)), n: ms.length }; });
+      return { ...c, ini: round2(E.balanceDay(c.nombre, `${y - 1}-12-31`)), fin: round2(E.balanceDay(c.nombre, cut)), months, ent: round2(sum(xs.filter((x) => x.flow > 0), (x) => x.imp)), sal: round2(sum(xs.filter((x) => x.flow < 0), (x) => x.imp)), n: xs.length };
+    });
+  };
+  E.history = (cuenta) => { let s = capital(cuenta); return (flowsBy.get(cuenta) || []).map((x) => { s += x.flow; return { ...x, saldo: round2(s) }; }); };
+  // ---------------------------------------------------------------- patrimonio
+  E.patrimony = (y, m0 = 0, m1 = 11) => {
+    const a = `${y}-${pad(m0 + 1)}-01`, b0 = endOfMonth(y, m1), b = b0 > E.today ? E.today : b0;
+    const prevDay = iso(new Date(y, m0, 0)); const T = E.totals(a, b);
+    const pini = E.patrimonioDay(prevDay), pfin = E.patrimonioDay(b);
+    const ivRes = (d) => sum(cat.cuentas.filter((c) => c.tipoCuenta === "Corretaje"), (c) => E.balanceDay(c.nombre, d) - aport(c.nombre, dayStamp(d)));
+    const inversion = round2(ivRes(b) - ivRes(prevDay));
+    const flujos = round2(sum(T.xs, (x) => x.flow));
+    const porTipo = {}; cat.cuentas.forEach((c) => (porTipo[c.tipoCuenta || "Otra"] = (porTipo[c.tipoCuenta || "Otra"] || 0) + E.balanceDay(c.nombre, b)));
+    const months = Array.from({ length: m1 - m0 + 1 }, (_, i) => { const m = m0 + i, e = endOfMonth(y, m); if (`${y}-${pad(m + 1)}-01` > E.today) return { m, fut: true }; const t = E.totals(`${y}-${pad(m + 1)}-01`, e); return { m, ing: t.ing, gas: t.gas, aho: t.aho, pfin: E.patrimonioDay(e < E.today ? e : E.today) }; });
+    const years = [...new Set(L.map((x) => x.y))].sort(); const multi = years.map((yy) => { const t = E.totals(`${yy}-01-01`, `${yy}-12-31`); const e = yy === nowD.getFullYear() ? E.today : `${yy}-12-31`; return { y: yy, ing: t.ing, gas: t.gas, aho: t.aho, pfin: E.patrimonioDay(e), n: t.n }; });
+    return { a, b, prev: prevDay, pini, pfin, varia: round2(pfin - pini), variaPct: pini ? (pfin - pini) / pini : null, ...T, flujos, inversion, otros: round2(pfin - pini - T.aho - inversion), porTipo: Object.entries(porTipo).map(([k, v]) => ({ k, v: round2(v) })).sort((p, q) => q.v - p.v), months, multi };
+  };
+  // ---------------------------------------------------------------- inversión por cuenta de corretaje
+  E.brokers = (y = nowD.getFullYear()) => cat.cuentas.filter((c) => c.tipoCuenta === "Corretaje").map((c) => {
+    const ap = aport(c.nombre, 1e12), valor = round2(valueAt(c.nombre, 1e12));
+    const vs = vals.filter((v) => v.cuenta === c.nombre && !v.activo); let prev = null;
+    const historial = vs.map((v) => { const a = aport(c.nombre, v.st); const res = v.valor - a; const o = { id: v.id, fecha: v.fecha, hora: v.hora, valor: v.valor, aportado: round2(a), resultado: round2(res), cambio: prev == null ? null : round2(res - prev) }; prev = res; return o; });
+    const mensual = Array.from({ length: 12 }, (_, m) => { const start = `${y}-${pad(m + 1)}-01`; if (start > E.today) return null; const T = Math.min(dayStamp(endOfMonth(y, m)), NOWST); const v = valueAt(c.nombre, T), a = aport(c.nombre, T); return { valor: round2(v), aportado: round2(a), resultado: round2(v - a) }; });
+    const posiciones = cat.activos.filter((a) => a.cuenta === c.nombre).map((a) => position(a));
+    const efectivo = ap + sum(ops.filter((o) => o.cuenta === c.nombre), (o) => (o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0)));
+    return { cuenta: c.nombre, aportado: round2(ap), valor, ganancia: round2(valor - ap), rent: ap > 0 ? (valor - ap) / ap : null, ultima: historial[historial.length - 1] || null, historial, mensual, posiciones,
+      efectivo: round2(efectivo), noAsignado: round2(valor - efectivo - sum(posiciones, (p) => p.valor)) };
+  });
+  function position(a) {
+    const os = ops.filter((o) => o.activo === a.nombre), av = vals.filter((v) => v.activo === a.nombre);
+    let coste = 0, comprado = 0, realizado = 0, div = 0, com = 0;
+    os.forEach((o, idx) => {
+      com += o.comisiones || 0;
+      if (o.operacion === "Compra") { coste += o.importe + (o.comisiones || 0); comprado += o.importe + (o.comisiones || 0); }
+      else if (o.operacion === "Dividendo") div += o.importe - (o.comisiones || 0);
+      else { let f = 1;
+        if (o.operacion === "Venta parcial") { let va = null; for (let i = av.length - 1; i >= 0; i--) if (av[i].st < o.st) { va = av[i]; break; } const ta = va ? va.st : -Infinity;
+          const mov = os.filter((x, j) => j < idx && x.st > ta); const antes = Math.max(0, (va ? va.valor : 0) + sum(mov.filter((x) => x.operacion === "Compra"), (x) => x.importe) - sum(mov.filter((x) => x.operacion.startsWith("Venta")), (x) => x.importe));
+          f = antes > 0 ? Math.min(1, o.importe / antes) : 1; }
+        const cv = round2(coste * f); realizado += o.importe - (o.comisiones || 0) - cv; coste -= coste * f; }
+    });
+    const va = av[av.length - 1]; const valor = coste < 0.01 ? 0 : !va ? coste : Math.max(0, va.valor + sum(os.filter((x) => x.st > va.st && x.operacion === "Compra"), (x) => x.importe) - sum(os.filter((x) => x.st > va.st && x.operacion.startsWith("Venta")), (x) => x.importe));
+    const latente = coste < 0.01 ? 0 : valor - coste;
+    return { ...a, comprado: round2(comprado), coste: round2(coste), valor: round2(valor), latente: round2(latente), realizado: round2(realizado), dividendos: round2(div), comisiones: round2(com), total: round2(latente + realizado + div),
+      valorado: va ? { fecha: va.fecha, hora: va.hora } : null, estado: coste >= 0.01 ? "En cartera" : os.length ? "Cerrada" : "Sin operaciones" };
+  }
+  E.positions = () => cat.activos.map(position);
+  return E;
+}

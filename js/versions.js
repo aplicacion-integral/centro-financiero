@@ -1,0 +1,33 @@
+// Historial de versiones (aplicación y libro de Excel).
+export const APP_VERSIONS = [
+  { v: "2.0.0", f: "05/12/2026", t: "La aplicación replica el libro completo", items: [
+    "Nueva sección «Base de datos» con Cuentas, Conceptos, Clasificaciones, Suscripciones y Activos, todo editable desde la web. Los cambios de nombre se propagan solos a todos los movimientos.",
+    "Cuentas: alta, suspensión y baja con fechas; capital inicial, entradas, salidas, saldo, peso, avisos y el histórico completo de actividad con saldo acumulado.",
+    "Conceptos: todos los campos del libro (transacción, sentido, categoría, naturaleza, tipo de operación, grupo contable, periodicidad, estado, descripción, bloque 50/30/20 y presupuesto manual) con usos, importe acumulado, último uso, validación y gasto del año base. Justificación del presupuesto automática.",
+    "Clasificaciones: transacciones con su efecto en la cuenta y en el patrimonio; categorías, naturalezas, tipos de operación, grupos y periodicidades con acumulado del año, ajuste % u objetivo € de presupuesto y desviación.",
+    "Suscripciones: tipo de pago, cuantía, estado, cuenta de cargo y concepto vinculado; historial de precios y de cargos reales; al anotar el concepto vinculado se rellenan solos el importe y la cuenta.",
+    "Inicio rehecho: resumen general (12 indicadores), resumen del mes, tabla mes a mes, gráficos de ingresos, gastos, ahorro y patrimonio, quesitos por categoría y 50/30/20, saldos por cuenta y top 8 de conceptos.",
+    "Nuevas pestañas: Análisis (general con «Ver por», bancos y patrimonio), Presupuesto del año siguiente e Indicadores (37 KPI con índice de salud financiera).",
+    "Registro contable en formato tabla en el ordenador, con transacción, categoría, control de incidencias y buscador.",
+    "Importación desde el Excel con selector de archivo: bases de datos e histórico, sin duplicar si se repite.",
+    "Menú lateral por secciones y submenús; en el móvil, barra inferior y menú «Más».",
+    "Historial de versiones (esta página)."] },
+  { v: "1.0.1", f: "05/12/2026", t: "Corrección de la conexión con OneDrive", items: [
+    "Microsoft dejó de aceptar la creación de carpetas en la carpeta de la aplicación: la carpeta «datos» se crea ahora subiendo un archivo dentro.",
+    "Alternativa automática si OneDrive rechaza la consulta de cambios (delta): se revisa la carpeta completa.",
+    "Los errores indican la operación exacta que ha fallado."] },
+  { v: "1.0.0", f: "05/12/2026", t: "Primera versión de la aplicación", items: [
+    "Aplicación web instalable (móvil y ordenador) sin bibliotecas externas.",
+    "Inicio de sesión con cuenta personal de Microsoft y sincronización con la carpeta de la aplicación en OneDrive (un archivo por anotación).",
+    "Funcionamiento sin conexión con cola de envío.",
+    "Anotación de movimientos, traspasos, compras y ventas y valoraciones del bróker con la ganancia al momento.",
+    "Lectura de cuentas, conceptos y activos desde el Excel e importación del histórico."] },
+];
+export const EXCEL_VERSIONS = [
+  { v: "v11", f: "03/12/2026", t: "Inversiones: lo aportado frente a lo que vale", items: ["Tabla de valoraciones (total de la cuenta y, opcionalmente, por activo).", "Operaciones solo en euros; coste de ventas parciales proporcional.", "Ganancia = valor − aportado en Inversiones, Bancos, Patrimonio, Portada e Indicadores."] },
+  { v: "v10", f: "03/12/2026", t: "Cuentas de corretaje", items: ["Tipo de cuenta «Corretaje» y pestaña Inversiones con activos, operaciones y precios.", "Coste FIFO, rentabilidad Dietz modificada y bloque E de indicadores."] },
+  { v: "v9", f: "—", t: "Portada", items: ["Pestaña de resumen general con tarjetas, tabla mensual, gráficos y quesitos."] },
+  { v: "v8", f: "—", t: "Corrección de fórmulas", items: ["Se corrigió el filtro de la tabla de conceptos que hacía que Excel borrara fórmulas (fondos totales, saldos y columna Transacción)."] },
+  { v: "v7", f: "—", t: "Indicadores", items: ["Pestaña de KPI con referencias de mercado, regla 50/30/20 por concepto e índice de salud financiera."] },
+  { v: "v1–v6", f: "—", t: "Construcción del libro", items: ["Cuentas, conceptos y clasificaciones conectados; registro contable de 2.000 filas; Bancos, Análisis y Patrimonio con selectores.", "Traspasos en dos filas, suscripciones con estados y presupuesto del año siguiente por concepto con ajustes por clasificación. Sin macros."] },
+];
