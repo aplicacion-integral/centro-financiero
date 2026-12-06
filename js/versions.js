@@ -1,5 +1,18 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.14.0", f: "06/12/2026", t: "Información en la cabecera, privacidad y condiciones", items: [
+    "El pie de página vuelve a ser una franja fija con el usuario y su estado, la fecha y hora y la versión.",
+    "«ⓘ Más información» pasa a la cabecera, bajo el nombre de la aplicación. Abre «Sobre la herramienta», «Manual», «Política de privacidad» y «Condiciones del servicio».",
+    "Política de privacidad ampliada (conservación, derechos RGPD y reclamación ante la AEPD, menores y seguridad) y condiciones del servicio ampliadas (propiedad intelectual, ley aplicable y contacto). La página de inicio describe la aplicación y enlaza ambas, como exige Google para publicar el inicio de sesión.",
+  ] },
+  { v: "2.13.1", f: "06/12/2026", t: "Política de privacidad y condiciones del servicio", items: [
+    "Nuevas páginas públicas «Política de privacidad» (privacidad.html) y «Condiciones del servicio» (condiciones.html), enlazadas desde «Sobre la herramienta». Son necesarias para publicar el inicio de sesión con Google para cualquier usuario.",
+  ] },
+  { v: "2.13.0", f: "06/12/2026", t: "Google Drive como alternativa a OneDrive", items: [
+    "Al empezar se puede elegir dónde guardar los datos: OneDrive (cuenta de Microsoft) o Google Drive (cuenta de Google). Con Google, los datos van a la carpeta privada de la aplicación en Drive (permiso «drive.appdata»: la aplicación no puede ver ningún otro archivo).",
+    "Sincronización, archivo por paquetes, compactación, cierre de ejercicio y adjuntos funcionan igual con los dos proveedores.",
+    "Con Google, el acceso dura una hora (Google no permite renovarlo solo en una web sin servidor ni claves secretas): la cabecera muestra «Renovar acceso» y basta un clic; lo anotado mientras tanto se envía al renovar. El envío de informes por correo solo está disponible con Microsoft.",
+  ] },
   { v: "2.12.0", f: "06/12/2026", t: "Más información y manual de uso", items: [
     "Pie de página al final de cada página: usuario y estado, fecha y hora y versión, uno debajo de otro y alineados a la izquierda, una línea separadora y el acceso «Más información sobre la herramienta».",
     "Nueva sección «Más información», con su propia barra superior y sin menú lateral: «Sobre la herramienta» (concepto, motivo, funcionamiento, fuentes de datos y autoría: autor, fecha de la última actualización del repositorio y versión en vigor) y «Manual» (guía completa en 20 capítulos con índice, descargable en PDF). «Volver a la aplicación» regresa al menú principal.",

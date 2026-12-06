@@ -27,12 +27,35 @@ async function ultimaActualizacion() {
 }
 const pintarAct = async (root) => { const t = await ultimaActualizacion(); root.querySelectorAll(".f-act").forEach((e) => (e.textContent = t)); };
 
+// Política de privacidad y condiciones: el texto es el de las páginas públicas (privacidad.html y condiciones.html),
+// que son las que se enlazan en la pantalla de permiso de Google; aquí se muestran dentro de la aplicación.
+const LEGAL = { privacidad: ["privacidad.html", "Política de privacidad"], condiciones: ["condiciones.html", "Condiciones del servicio"] };
+async function pintarLegal(view, s) {
+  const [url, titulo] = LEGAL[s], box = $("#legal", view);
+  try {
+    const r = await fetch(url, { cache: "no-cache" }); if (!r.ok) throw new Error("HTTP " + r.status);
+    const doc = new DOMParser().parseFromString(await r.text(), "text/html"), main = doc.querySelector("main");
+    main.querySelector("h1")?.remove();
+    main.querySelectorAll("a[href^='http']").forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
+    box.innerHTML = main.innerHTML;
+  } catch (e) { box.innerHTML = `<p>No se ha podido cargar el texto (${esc(e.message)}). Puede consultarlo en <a href="${url}" target="_blank" rel="noopener">${esc(titulo)}</a>.</p>`; }
+}
+
 export function renderInfo(view, sub) {
-  const s = sub === "manual" ? "manual" : "sobre";
+  const s = ["manual", "privacidad", "condiciones"].includes(sub) ? sub : "sobre";
   const barra = `<nav class="infobar" aria-label="Más información">
-      <a href="#/info/sobre" class="${s === "sobre" ? "on" : ""}">Sobre la herramienta</a>
+      <a href="#/info/sobre" class="${s === "sobre" ? "on" : ""}"><span class="lg-txt2">Sobre la herramienta</span><span class="sm-txt">Sobre</span></a>
       <a href="#/info/manual" class="${s === "manual" ? "on" : ""}">Manual</a>
-      <a href="#/menu" class="volver">← Volver<span class="lg-txt"> a la aplicación</span></a></nav>`;
+      <a href="#/info/privacidad" class="${s === "privacidad" ? "on" : ""}"><span class="lg-txt2">Política de privacidad</span><span class="sm-txt">Privacidad</span></a>
+      <a href="#/info/condiciones" class="${s === "condiciones" ? "on" : ""}"><span class="lg-txt2">Condiciones del servicio</span><span class="sm-txt">Condiciones</span></a>
+      <a href="#/menu" class="volver">← Volver<span class="lg-txt">&nbsp;a la aplicación</span></a></nav>`;
+  if (LEGAL[s]) {
+    const [url, titulo] = LEGAL[s];
+    view.innerHTML = `${barra}<article class="info doc">
+      <header class="info-head"><p class="kick">Más información</p><h1>${titulo}</h1><p class="lead">Versión pública: <a href="${url}" target="_blank" rel="noopener">${location.origin}${location.pathname.replace(/index\.html$/, "")}${url}</a></p></header>
+      <div class="card legal" id="legal"><p class="hint">Cargando…</p></div></article>`;
+    pintarLegal(view, s); return;
+  }
   if (s === "sobre") {
     view.innerHTML = `${barra}<article class="info doc">
       <header class="info-head"><p class="kick">Más información</p><h1>Sobre la herramienta</h1><p class="lead">Centro Financiero · versión ${esc(CONFIG.VERSION)}</p></header>

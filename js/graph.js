@@ -74,4 +74,6 @@ export const graph = {
   getBytes: (itemId) => call(`/me/drive/items/${itemId}/content`, {}, "buf"),
   children: (itemId) => call(`/me/drive/items/${itemId}/children?$top=200&$select=id,name,file,folder,eTag,cTag,lastModifiedDateTime,size`),
   delta: (link) => call(link || "/me/drive/special/approot/delta"),
+  deltaInicio: (m) => `/me/drive/items/${m.rootId}/delta`,
+  async reiniciar() {},
 };

@@ -1,0 +1,41 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="description" content="Política de privacidad del Centro Financiero: qué datos trata, dónde se guardan y cómo controlarlos."><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidad · Centro Financiero</title><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><style>
+@font-face{font-family:"CF Sans";font-weight:400;src:local("Gill Sans Std"),local("GillSansStd"),url(fonts/ehu-sans.woff) format("woff")}
+@font-face{font-family:"CF Sans";font-weight:700 900;src:local("Gill Sans Std Bold"),local("GillSansStd-Bold"),url(fonts/ehu-sans-bold.woff) format("woff")}
+@font-face{font-family:"CF Sans";font-style:italic;src:local("Gill Sans Std Italic"),local("GillSansStd-Italic"),url(fonts/ehu-sans-italic.woff) format("woff")}
+body{margin:0;font:16px/1.6 "CF Sans",Arial,sans-serif;color:#000;background:#F0F1F3}
+header{background:#003C32;color:#fff;padding:14px 22px}header a{color:#fff;font-weight:700;text-decoration:none}
+main{max-width:820px;margin:28px auto;background:#fff;border-radius:12px;padding:28px 32px}
+h1{color:#003C32;font-weight:800;font-size:34px;line-height:1.15;margin:0 0 6px}h2{color:#003C32;font-size:21px;margin:26px 0 8px}
+.meta{color:#55595E;font-style:italic;margin:0 0 18px}a{color:#003C32;text-underline-offset:3px}
+footer{background:#FF6A13;color:#000;padding:16px 22px;font-size:13px}footer a{color:#000;font-weight:700}
+code{background:#F0F1F3;padding:1px 5px;border-radius:4px;font-size:14px}
+</style></head><body>
+<header><a href="./">← Centro Financiero</a></header><main><h1>Política de privacidad</h1><p class="meta">Última actualización: 6 de diciembre de 2026</p>
+<p>El <b>Centro Financiero</b> (en adelante, «la aplicación») es una herramienta personal de finanzas que funciona íntegramente en el navegador del usuario. Esta política explica qué datos trata, dónde se guardan y cómo puede el usuario controlarlos.</p>
+<h2>1. Responsable</h2><p>La aplicación ha sido realizada y es editada por X.C.I. Para cualquier consulta sobre privacidad puede abrir una incidencia en el repositorio público de la aplicación: <a href="https://github.com/aplicacion-integral/centro-financiero/issues">github.com/aplicacion-integral/centro-financiero/issues</a>.</p>
+<h2>2. Sin servidores propios</h2><p>La aplicación no tiene servidor ni base de datos propios. El editor no recibe, no almacena y no tiene acceso a los datos de ningún usuario. Todo el tratamiento se realiza en el dispositivo del usuario y en el almacenamiento en la nube que el propio usuario elige (OneDrive o Google Drive), bajo su cuenta.</p>
+<h2>3. Datos que trata la aplicación</h2><ul>
+<li><b>Datos financieros que introduce el usuario</b>: cuentas, conceptos, movimientos, inversiones, presupuestos, ajustes y archivos adjuntos (tiques, facturas, fotos).</li>
+<li><b>Datos de la cuenta</b>: nombre y dirección de correo de la cuenta de Microsoft o de Google con la que se inicia sesión, para mostrarlos en la aplicación e identificar la sesión.</li>
+<li><b>Datos técnicos locales</b>: nombre del dispositivo que el usuario indique y un registro de actividad (inicios de sesión, sincronizaciones, cambios) para su propia consulta.</li></ul>
+<h2>4. Dónde se guardan</h2><ul>
+<li><b>En el dispositivo</b>: en el almacenamiento local del navegador (IndexedDB), para que la aplicación funcione sin conexión. Se borran al cerrar la sesión en la aplicación.</li>
+<li><b>En la nube del usuario</b>: en la carpeta de la aplicación de su OneDrive (Aplicaciones › Centro Financiero) o en la carpeta privada de la aplicación de su Google Drive. Ambas pertenecen a la cuenta del usuario y solo son accesibles con ella.</li></ul>
+<h2>5. Permisos que se solicitan</h2><ul>
+<li><b>Google</b>: <code>drive.appdata</code> (crear, leer, modificar y borrar exclusivamente los archivos de la carpeta privada de la propia aplicación; no da acceso a ningún otro archivo de Google Drive) y <code>openid</code>, <code>email</code> y <code>profile</code> (nombre y correo de la cuenta).</li>
+<li><b>Microsoft</b>: <code>Files.ReadWrite.AppFolder</code> (solo la carpeta de la aplicación en OneDrive), <code>User.Read</code> (nombre y correo), <code>offline_access</code> (mantener la sesión) y, únicamente si el usuario pulsa «Enviar a mi correo», <code>Mail.Send</code> (enviar el informe a su propio correo).</li></ul>
+<h2>6. Uso de los datos de Google</h2><p>Los datos obtenidos de las API de Google se usan exclusivamente para ofrecer al usuario las funciones de la aplicación (guardar y sincronizar sus propios datos entre sus dispositivos y mostrar su nombre y correo). No se transfieren a terceros, no se usan para publicidad, no se venden y no son leídos por ninguna persona. El uso y la transferencia de la información recibida de las API de Google se ajustan a la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de datos de usuario de los servicios de API de Google</a>, incluidos los requisitos de uso limitado.</p>
+<h2>7. Comunicaciones con terceros</h2><p>Además de Microsoft o Google para el inicio de sesión y el almacenamiento, la aplicación consulta datos públicos sin enviar ningún dato personal: euríbor e IRPH (Banco de España y Banco Central Europeo), IPC (Instituto Nacional de Estadística) y la fecha de la última actualización de la aplicación (API pública de GitHub). La aplicación se sirve desde GitHub Pages, que puede registrar datos técnicos de acceso (como la dirección IP) según su propia política de privacidad.</p>
+<h2>8. Cookies y seguimiento</h2><p>La aplicación no usa cookies de seguimiento, analítica ni publicidad.</p>
+<h2>9. Control y supresión</h2><ul>
+<li>Borrar los datos del dispositivo: Ajustes › Sincronización › «Cerrar sesión en este dispositivo».</li>
+<li>Borrar los datos de la nube: en OneDrive, eliminar la carpeta Aplicaciones › Centro Financiero; en Google Drive, Configuración › Gestionar aplicaciones › Centro Financiero › «Eliminar datos de aplicaciones ocultas».</li>
+<li>Retirar los permisos: en <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a> (Google) o <a href="https://account.live.com/consent/Manage">account.live.com/consent/Manage</a> (Microsoft).</li>
+<li>Exportar una copia completa: Ajustes › General › «Descargar copia de seguridad (JSON)».</li></ul>
+<h2>10. Conservación</h2><p>Los datos se conservan mientras el usuario los mantenga en su dispositivo y en su nube. El editor no conserva copia alguna, porque no los recibe. Al cerrar la sesión en un dispositivo se borran los datos de ese dispositivo; los de la nube permanecen en la cuenta del usuario hasta que él los elimine.</p>
+<h2>11. Derechos de las personas usuarias</h2><p>Como los datos están bajo el control exclusivo del usuario, puede acceder a ellos, rectificarlos, exportarlos y suprimirlos directamente desde la aplicación o desde su cuenta de Microsoft o de Google, en los términos del Reglamento (UE) 2016/679 (RGPD) y de la Ley Orgánica 3/2018 (LOPDGDD). Para cualquier consulta puede usar el canal de contacto indicado en el apartado 1. Si considera que sus derechos no han sido atendidos, puede presentar una reclamación ante la Agencia Española de Protección de Datos (<a href="https://www.aepd.es">www.aepd.es</a>).</p>
+<h2>12. Menores</h2><p>La aplicación no está dirigida a menores de 14 años. Si es menor de esa edad, no debe usarla sin la autorización de sus padres o tutores.</p>
+<h2>13. Seguridad</h2><p>Todas las comunicaciones se realizan por HTTPS. El acceso a los datos lo protege el inicio de sesión de Microsoft o de Google (OAuth 2.0); la aplicación no guarda contraseñas ni claves secretas. Se recomienda activar la verificación en dos pasos en la cuenta.</p>
+<h2>14. Cambios</h2><p>Si esta política cambia, se publicará en esta misma dirección con su fecha de actualización.</p></main>
+<footer>Centro Financiero · Herramienta realizada y editada por X.C.I. · <a href="privacidad.html">Política de privacidad</a> · <a href="condiciones.html">Condiciones del servicio</a></footer></body></html>

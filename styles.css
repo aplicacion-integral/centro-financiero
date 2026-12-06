@@ -303,24 +303,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--verde)}
 /* =====================================================================================================
    2.12.0 · Pie de página al final de cada página (no fijo) y sección «Más información»
    ===================================================================================================== */
-body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
-main{flex:1 0 auto;width:100%;padding-bottom:28px}
-#foot{position:static;display:block;height:auto;white-space:normal;overflow:visible;z-index:auto;
-  padding:18px 22px calc(18px + 62px + env(safe-area-inset-bottom));font-size:13px;line-height:1.55}
-#foot .f-lines{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
-#foot .f-lines span{text-align:left;overflow:visible;white-space:normal}
-#foot #f-ver{display:block}#foot .lg{display:inline}
-#foot hr{border:0;border-top:1px solid rgba(0,0,0,.45);margin:12px 0}
-#foot .f-info{display:inline-flex;align-items:center;gap:8px;color:#000;font-weight:700;text-decoration:none}
-#foot .f-info:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
-#toast{bottom:calc(80px + env(safe-area-inset-bottom))}
-@media (min-width:960px){#foot{padding:18px 28px;margin-left:220px}#nav{bottom:0!important}main{padding-bottom:32px}#toast{bottom:24px}
-  body.menu-on #foot,body.info-on #foot{margin-left:0}}
 /* Sección «Más información»: sin menú lateral ni barra inferior */
 body.info-on #nav,body.info-on #bottom,body.info-on .fab{display:none!important}
 body.info-on main{max-width:1180px;padding-left:20px;padding-right:20px}
 @media (min-width:960px){body.info-on main{padding-left:28px;padding-right:28px}}
-body.info-on #foot{padding-bottom:18px}
 .infobar{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:15;display:flex;gap:4px;align-items:stretch;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);
   margin:-12px -20px 20px;padding:0 12px}
 @media (min-width:960px){.infobar{margin:-20px -28px 24px;padding:0 20px}}
@@ -345,3 +331,14 @@ body.info-on #foot{padding-bottom:18px}
 body.info-on main{padding-top:calc(56px + 48px + 24px + env(safe-area-inset-top))}
 @media (max-width:600px){.infobar a{padding:0 10px;font-size:14px}.infobar .lg-txt{display:none}}
 .info ul.aut{list-style:none;padding:0;margin:0}.info ul.aut li{margin:0 0 8px;max-width:none}
+
+/* 2.14.0 · Pie de página fijo de una línea (como en 2.11) y enlace de información bajo el logotipo */
+.brand-txt{display:flex;flex-direction:column;line-height:1.1}
+.brand-info{font-size:11.5px;font-style:italic;font-weight:400;color:rgba(255,255,255,.85);text-decoration:none;margin-top:2px}
+.brand-info:hover{color:#fff;text-decoration:underline;text-underline-offset:2px}
+@media (max-width:420px){.brand .brand-txt{display:flex}.brand .brand-name{display:none}}
+body.info-on main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.legal h2{font-size:20px;margin:22px 0 6px}.legal p,.legal li{line-height:1.6;max-width:78ch}.legal .meta{color:var(--muted);font-style:italic}
+.legal code{background:#F0F1F3;padding:1px 5px;border-radius:4px;font-size:14px}
+.infobar .sm-txt{display:none}@media (max-width:600px){.infobar .lg-txt2{display:none}.infobar .sm-txt{display:inline}}
+.welcome .wl{margin:8px 0 12px;padding-left:20px}.welcome .wl li{margin:3px 0}.welcome .legales{font-size:13.5px;color:var(--muted);margin-top:10px}

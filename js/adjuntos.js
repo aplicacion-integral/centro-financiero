@@ -2,7 +2,7 @@
 // La anotación guarda solo la ficha {id, nombre, tipo, tam}; el archivo se guarda en el dispositivo (IndexedDB) y se sube a
 // OneDrive › Aplicaciones › … › adjuntos. En otro dispositivo se descarga la primera vez que se abre.
 import { store } from "./store.js";
-import { graph } from "./graph.js";
+import { nube } from "./nube.js";
 import { uid } from "./util.js";
 
 export const MAX_MB = 25;
@@ -39,7 +39,7 @@ export async function confirmar(nuevos, quitados) {
 // Contenido de un adjunto: del dispositivo o, si no está, de OneDrive (y se guarda para la próxima vez)
 export async function obtener(a) {
   const f = await store.getFile(a.id); if (f?.blob) return f.blob;
-  const buf = await graph.getBlobPath(ruta(a)); const blob = new Blob([buf], { type: a.tipo || "application/octet-stream" });
+  const buf = await nube.getBlobPath(ruta(a)); const blob = new Blob([buf], { type: a.tipo || "application/octet-stream" });
   await store.putFile({ ...a, blob, subido: true }); return blob;
 }
 // En cada sincronización: subir lo pendiente y borrar lo quitado
@@ -47,12 +47,12 @@ export async function sincronizarAdjuntos(setStep, alive) {
   const pend = (await store.files()).filter((f) => !f.subido); let k = 0, n = 0;
   for (const f of pend) {
     alive(); setStep(`Subiendo adjuntos: ${++k} de ${pend.length} (${f.nombre})`);
-    if (f.blob.size <= SIMPLE) await graph.putBlob(ruta(f), f.blob);
-    else await graph.uploadLarge(ruta(f), f.blob, (p) => setStep(`Subiendo «${f.nombre}»: ${Math.round(p * 100)} %`));
+    if (f.blob.size <= SIMPLE) await nube.putBlob(ruta(f), f.blob);
+    else await nube.uploadLarge(ruta(f), f.blob, (p) => setStep(`Subiendo «${f.nombre}»: ${Math.round(p * 100)} %`));
     await store.putFile({ ...f, subido: true }); n++;
   }
   const q = (await store.getMeta("adjBorrar")) || [];
-  for (const r of q) { alive(); await graph.delPath(r); }
+  for (const r of q) { alive(); await nube.delPath(r); }
   if (q.length) await store.setMeta("adjBorrar", []);
   return n;
 }

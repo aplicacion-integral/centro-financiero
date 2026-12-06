@@ -3,6 +3,7 @@ import { S, ctx } from "../ctx.js";
 import { CONFIG } from "../config.js";
 import { store } from "../store.js";
 import { auth } from "../auth.js";
+import { nube } from "../nube.js";
 import { syncNow } from "../sync.js";
 import { card, field, opt, toast, subtabs } from "../ui.js";
 import { APP_VERSIONS, EXCEL_VERSIONS } from "../versions.js";
@@ -20,9 +21,9 @@ export async function renderAjustes(view, sub = "general") {
   const last = await store.getMeta("lastSync"), dev = (await store.getMeta("device")) || "", tc = S.cat.ajustes.traspaso, acc = auth.account();
   const np = S.cat.conceptos.filter((c) => effects(S.cat, c).pat === "Sin efecto").map((c) => c.nombre);
   view.innerHTML = `${head}
-  ${card("Conexión con OneDrive", S.demo ? `<p>Está en <b>modo demostración</b>. Los datos son de ejemplo y solo están en este dispositivo.</p><div class="btns"><button class="pri" id="s-real" ${auth.configured() ? "" : "disabled"}>Salir de la demostración y conectar OneDrive</button><button id="s-demo">Reiniciar la demostración</button></div>`
+  ${card(`Conexión con ${auth.nube()}`, S.demo ? `<p>Está en <b>modo demostración</b>. Los datos son de ejemplo y solo están en este dispositivo.</p><div class="btns"><button class="pri" id="s-real" ${auth.configured() ? "" : "disabled"}>Salir de la demostración y conectar</button><button id="s-demo">Reiniciar la demostración</button></div>`
     : `<p>${acc ? `Conectado como <b>${esc(acc.name || "")}</b> (${esc(acc.user || "")}).` : "Sin sesión iniciada."} ${last ? "Última sincronización: " + new Date(last).toLocaleString("es-ES") + "." : ""}</p>
-       <p class="hint">Sus datos están en OneDrive › Aplicaciones › Centro Financiero (o el nombre con que registró la aplicación), en las carpetas «${CONFIG.DATA_FOLDER}» (cambios recientes, un archivo por anotación) y «archivo» (paquetes por bimestre y año).</p>
+       <p class="hint">${auth.proveedor() === "google" ? "Sus datos están en la carpeta privada de la aplicación en Google Drive (no se ve entre sus archivos de Drive; aparece en Drive › Configuración › Gestionar aplicaciones)" : "Sus datos están en OneDrive › Aplicaciones › Centro Financiero (o el nombre con que registró la aplicación)"}, en las carpetas «${CONFIG.DATA_FOLDER}» (cambios recientes, un archivo por anotación) y «archivo» (paquetes por bimestre y año).</p>
        <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button>${acc ? `<button id="s-out">Cerrar sesión</button>` : `<button id="s-in">Iniciar sesión</button>`}</div>`)}
   ${card("Importar desde el libro de Excel", `<p>Elija su archivo «Centro de Control Financiero.xlsx». Se importan las bases de datos (cuentas, conceptos, clasificaciones, suscripciones y activos) y, si lo marca, el histórico de movimientos, operaciones y valoraciones. Lo que ya exista con el mismo nombre no se sobrescribe y nada se duplica.</p>
      <label class="chk"><input type="checkbox" id="imp-h" checked> Importar también el histórico</label><div class="btns"><label class="btn" for="imp-f">Elegir archivo .xlsx…</label><input type="file" id="imp-f" accept=".xlsx" hidden></div>`)}
@@ -33,10 +34,10 @@ export async function renderAjustes(view, sub = "general") {
   <p class="hint center">Centro Financiero ${CONFIG.VERSION} · ${S.recs.length} registros en este dispositivo · ${S.pending.size} pendientes de enviar</p>`;
   const on = (id, fn) => $(id)?.addEventListener("click", fn);
   on("#s-demo", () => ctx.startDemo());
-  on("#s-real", async () => { if (!confirm("Se borrarán los datos de ejemplo de este dispositivo. ¿Continuar?")) return; await store.clearAll(); auth.login(); });
+  on("#s-real", async () => { if (!confirm("Se borrarán los datos de ejemplo de este dispositivo y volverá a la pantalla de bienvenida para elegir OneDrive o Google Drive. ¿Continuar?")) return; await store.clearAll(); location.hash = "#/inicio"; location.reload(); });
   on("#s-sync", async () => { await syncNow(); await ctx.reload(); renderAjustes(view); });
   on("#s-out", () => ctx.logout());
-  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
+  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await nube.reiniciar(); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login(undefined, [], "ms")); on("#s-ing", () => auth.login(undefined, [], "google"));
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
   $("#s-menu").onchange = async (e) => { await store.setMeta("abrirMenu", e.target.value === "1"); toast("Guardado"); };
@@ -56,15 +57,15 @@ async function sincro(view, head) {
   const st = S.sync.state, stTxt = { ok: "Sincronizado", syncing: "Sincronizando…", error: "Con errores", signedout: "Sesión caducada: vuelva a entrar", offline: "Sin conexión", demo: "Modo demostración", idle: "En espera" }[st] || st;
   const dv = currentDevice();
   view.innerHTML = `${head}
-  ${card("Cuenta vinculada", S.demo ? `<p>Modo demostración: no hay ninguna cuenta vinculada.</p>` : acc ? `<div class="grid kpis k4">${kpi("Cuenta de Microsoft", esc(acc.name || "—"), esc(acc.user || ""))}${kpi("Estado de la sesión", auth.signedIn() ? "Iniciada" : "Caducada", auth.signedIn() ? "" : "Pulse «Volver a entrar» arriba", auth.signedIn() ? "#003C32" : "#D92D20")}${kpi("Este dispositivo", esc(dv?.name || "Sin nombre"), esc(dv?.label || ""))}</div>
-     <div class="btns"><button id="s-out">Cerrar sesión en este dispositivo</button></div>` : `<p>No hay ninguna cuenta vinculada en este dispositivo.</p><div class="btns"><button class="pri" id="s-in">Iniciar sesión con Microsoft</button></div>`)}
-  ${card("Sincronización con OneDrive", `<div class="grid kpis k4">${kpi("Estado", stTxt, st === "syncing" && S.sync.step ? esc(S.sync.step) + (S.sync.desde ? ` · desde las ${new Date(S.sync.desde).toLocaleTimeString("es-ES")}` : "") : S.sync.error ? esc(S.sync.error) : "", st === "ok" ? "#003C32" : st === "error" || st === "signedout" ? "#D92D20" : "")}${kpi("Última sincronización", last ? new Date(last).toLocaleString("es-ES") : "Nunca")}
-     ${kpi("Pendientes de enviar", S.pending.size, S.pending.size ? "Se enviarán al recuperar la conexión" : "Todo enviado")}${kpi("Archivos en OneDrive", files ?? "—", mode ? "Modo: " + mode : "")}</div>
-     <ul class="rows"><li><div><b>Carpeta de la aplicación</b><small>OneDrive › Aplicaciones › ${esc(drive.rootName || "Centro Financiero")} › ${CONFIG.DATA_FOLDER}</small></div>${drive.webUrl ? `<a class="btn ghost" href="${esc(drive.webUrl)}" target="_blank" rel="noopener">Abrir en OneDrive</a>` : ""}</li>
+  ${card("Cuenta vinculada", S.demo ? `<p>Modo demostración: no hay ninguna cuenta vinculada.</p>` : acc ? `<div class="grid kpis k4">${kpi(auth.proveedor() === "google" ? "Cuenta de Google" : "Cuenta de Microsoft", esc(acc.name || "—"), esc(acc.user || ""))}${kpi("Estado de la sesión", auth.signedIn() ? "Iniciada" : "Caducada", auth.signedIn() ? "" : `Pulse «${auth.proveedor() === "google" ? "Renovar acceso" : "Volver a entrar"}» arriba`, auth.signedIn() ? "#003C32" : "#D92D20")}${kpi("Este dispositivo", esc(dv?.name || "Sin nombre"), esc(dv?.label || ""))}</div>
+     <div class="btns"><button id="s-out">Cerrar sesión en este dispositivo</button></div>` : `<p>No hay ninguna cuenta vinculada en este dispositivo.</p><div class="btns">${auth.disponibles().ms ? `<button class="pri" id="s-in">Iniciar sesión con Microsoft</button>` : ""}${auth.disponibles().google ? `<button class="pri" id="s-ing">Iniciar sesión con Google</button>` : ""}</div>`)}
+  ${card(`Sincronización con ${auth.nube()}`, `<div class="grid kpis k4">${kpi("Estado", stTxt, st === "syncing" && S.sync.step ? esc(S.sync.step) + (S.sync.desde ? ` · desde las ${new Date(S.sync.desde).toLocaleTimeString("es-ES")}` : "") : S.sync.error ? esc(S.sync.error) : "", st === "ok" ? "#003C32" : st === "error" || st === "signedout" ? "#D92D20" : "")}${kpi("Última sincronización", last ? new Date(last).toLocaleString("es-ES") : "Nunca")}
+     ${kpi("Pendientes de enviar", S.pending.size, S.pending.size ? "Se enviarán al recuperar la conexión" : "Todo enviado")}${kpi(`Archivos en ${auth.nube()}`, files ?? "—", mode ? "Modo: " + mode : "")}</div>
+     <ul class="rows"><li><div><b>Carpeta de la aplicación</b><small>${auth.proveedor() === "google" ? `Google Drive › carpeta privada de la aplicación › ${CONFIG.DATA_FOLDER}` : `OneDrive › Aplicaciones › ${esc(drive.rootName || "Centro Financiero")} › ${CONFIG.DATA_FOLDER}`}</small></div>${drive.webUrl ? `<a class="btn ghost" href="${esc(drive.webUrl)}" target="_blank" rel="noopener">Abrir en OneDrive</a>` : ""}</li>
        <li><div><b>Último cambio sincronizado</b><small>${lastOk ? `${new Date(lastOk.t).toLocaleString("es-ES")} · ${lastOk.sent || 0} enviados, ${lastOk.got || 0} recibidos · ${esc(lastOk.devName)}` : "—"}</small></div></li>
        <li><div><b>Último error</b><small>${lastErr ? `${new Date(lastErr.t).toLocaleString("es-ES")} · ${esc(lastErr.error)} · ${esc(lastErr.devName)}` : "Ninguno"}</small></div></li></ul>
      <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button><button id="s-reset">Restablecer conexión</button><a class="btn ghost" href="#/diario">Ver el diario</a></div>
-     <p class="hint">«Restablecer conexión» vuelve a localizar la carpeta en OneDrive y la recorre entera, sin tocar sus datos. Úselo si la sincronización falla de forma repetida.</p>`)}
+     <p class="hint">«Restablecer conexión» vuelve a localizar la carpeta en ${auth.nube()} y la recorre entera, sin tocar sus datos. Úselo si la sincronización falla de forma repetida.</p>`)}
   ${S.demo ? "" : await archivoCard()}
   ${card("Libro de Excel de base", base ? `<div class="grid kpis k4">${kpi("Archivo", esc(base.archivo), base.tam ? (base.tam / 1024).toFixed(0) + " KB" : "")}${kpi("Modificado", base.modificado ? new Date(base.modificado).toLocaleString("es-ES") : "—", "Fecha del archivo")}${kpi("Importado", new Date(base.t).toLocaleString("es-ES"), esc(base.devName || ""))}${kpi("Estado", "Importado", "Sin conexión automática")}</div>
      <p>${esc(base.resumen || "")}</p><p class="hint">El libro no se sincroniza solo: la aplicación es ahora la base de datos principal. Si añade datos en el Excel, vuelva a importarlo en Ajustes › General; solo entrará lo nuevo.</p><h3>Historial de importaciones</h3><div id="s-ex"></div>`
@@ -74,7 +75,7 @@ async function sincro(view, head) {
   on("#s-sync", async () => { await syncNow(); await ctx.reload(); });
   on("#s-comp", async () => { await syncNow({ compactar: true }); await ctx.reload(); });
   document.querySelectorAll("[data-cierre]").forEach((b) => b.addEventListener("click", () => ctx.cerrarEjercicio(Number(b.dataset.cierre)))); on("#s-out", () => ctx.logout());
-  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
+  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await nube.reiniciar(); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login(undefined, [], "ms")); on("#s-ing", () => auth.login(undefined, [], "google"));
   if ($("#s-ex")) mountTable($("#s-ex"), { rows: ex, cols: [{ k: "t", t: "Fecha", f: (v) => new Date(v).toLocaleString("es-ES") }, { k: "archivo", t: "Archivo" }, { k: "k", t: "Resultado", f: (v, e) => (v === "excel" ? chip("Correcto", "i") + " " + esc(e.resumen || "") : chip("Error", "g") + " " + esc(e.error)) }, { k: "devName", t: "Dispositivo" }] });
 }
 
@@ -96,7 +97,7 @@ async function archivoCard() {
   };
   const sueltos = Object.keys(tags).length, paquetes = Object.keys(ptags).length;
   const cy = cerrables(S.recs);
-  return card("Archivo en OneDrive", `<div class="grid kpis k4">${kpi("Paquetes", paquetes, "En la carpeta «archivo»")}${kpi("Archivos sueltos", sueltos, "En la carpeta «datos»")}${kpi("Última compactación", lc?.at ? new Date(lc.at).toLocaleString("es-ES") : "Nunca", lc?.at ? `${lc.paquetes || 0} paquetes, ${lc.retirados || 0} sueltos retirados` : "")}${kpi("Ejercicios cerrados", cerr.size ? [...cerr].sort().join(", ") : "Ninguno", cy.length ? `Listo para cerrar: ${cy.join(", ")}` : "")}</div>
+  return card(`Archivo en ${auth.nube()}`, `<div class="grid kpis k4">${kpi("Paquetes", paquetes, "En la carpeta «archivo»")}${kpi("Archivos sueltos", sueltos, "En la carpeta «datos»")}${kpi("Última compactación", lc?.at ? new Date(lc.at).toLocaleString("es-ES") : "Nunca", lc?.at ? `${lc.paquetes || 0} paquetes, ${lc.retirados || 0} sueltos retirados` : "")}${kpi("Ejercicios cerrados", cerr.size ? [...cerr].sort().join(", ") : "Ninguno", cy.length ? `Listo para cerrar: ${cy.join(", ")}` : "")}</div>
     <p class="hint">Cada bimestre se empaqueta en un solo archivo 15 días después de terminar (enero–febrero, el 15 de marzo; noviembre–diciembre, el 15 de enero). Antes de retirar los archivos sueltos se comprueba que el paquete se ha guardado bien y está completo; si algo no cuadra, no se borra nada. La compactación se hace sola tras sincronizar, como mucho una vez al día.</p>
     <div class="tbl"><table><thead><tr><th>Periodo</th><th class="num">Registros</th><th class="num">Sueltos</th><th>Estado</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${esc(etiqueta(x.k))}</td><td class="num">${x.n}</td><td class="num">${x.sueltos}</td><td>${estado(x)}</td></tr>`).join("")}</tbody></table></div>
     <div class="btns"><button id="s-comp">Compactar ahora</button>${cy.map((y) => `<button class="pri" data-cierre="${y}">Cerrar el ejercicio ${y}</button>`).join("")}</div>`);

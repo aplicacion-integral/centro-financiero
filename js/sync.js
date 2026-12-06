@@ -1,7 +1,7 @@
 // Sincronización: cola local → OneDrive (un archivo JSON por anotación) y OneDrive → local (consulta delta).
 import { CONFIG } from "./config.js";
 import { store } from "./store.js";
-import { graph } from "./graph.js";
+import { nube } from "./nube.js";
 import { auth } from "./auth.js";
 import { fetchT, hash } from "./util.js";
 import { claveDe, cerrados, elegible, etiqueta } from "./archivo.js";
@@ -33,12 +33,12 @@ export async function syncNow({ reason = "", compactar: forzar = false } = {}) {
       const job2 = job.then(async (res) => ({ ...res, compactacion: await compactar(myGen, forzar).catch((e) => { if (e.cancelled) throw e; return { hecho: false, error: e.message }; }) }));
       job2.catch(() => {});
       const res = await Promise.race([job2, new Promise((_, rej) => { wd = setInterval(() => { if (Date.now() - stepAt > WATCHDOG) { gen++; rej(Object.assign(new Error(`La sincronización se ha interrumpido: más de 2 minutos sin avanzar en el paso «${step}»`), { timeout: true })); } }, 5000); })]);
-      if (!auth.account()?.name && !window.__TEST_TOKEN__) { try { const me = await graph.me(); await auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user }); } catch {} }
+      if (!auth.account()?.name && !window.__TEST_TOKEN__) { try { const me = await nube.me(); await auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user }); } catch {} }
       await store.setMeta("lastSync", new Date().toISOString()); await store.delMeta("lastError");
       emit({ state: "ok", ...res }); return { ok: true, state: "ok", ...res };
     } catch (e) {
       const st = e.code === "login_required" ? "signedout" : !navigator.onLine || e instanceof TypeError ? "offline" : "error";
-      const msg = e instanceof TypeError && navigator.onLine ? `No se pudo contactar con OneDrive en el paso «${step}» (${e.message}). Puede deberse a la red, a un bloqueo del navegador o a una extensión.` : e.message;
+      const msg = e instanceof TypeError && navigator.onLine ? `No se pudo contactar con ${auth.nube()} en el paso «${step}» (${e.message}). Puede deberse a la red, a un bloqueo del navegador o a una extensión.` : e.message;
       await store.setMeta("lastError", { at: new Date().toISOString(), msg, step });
       emit({ state: st === "offline" && navigator.onLine ? "error" : st, error: msg }); return { ok: false, state: st, error: msg };
     } finally { clearInterval(wd); step = ""; }
@@ -48,11 +48,11 @@ export async function syncNow({ reason = "", compactar: forzar = false } = {}) {
 
 async function ids() {
   let m = (await store.getMeta("drive")) || {};
-  if (!m.rootId || !m.webUrl) { setStep("Localizando la carpeta de la aplicación en OneDrive"); const ar = await graph.appRoot(); m.rootId = ar.id; m.webUrl = ar.webUrl; m.rootName = ar.name; }
+  if (!m.rootId || m.webUrl === undefined) { setStep(`Localizando la carpeta de la aplicación en ${auth.nube()}`); const ar = await nube.appRoot(); m.rootId = ar.id; m.webUrl = ar.webUrl; m.rootName = ar.name; }
   if (!m.dataId) setStep("Creando la carpeta «datos»");
-  if (!m.dataId) m.dataId = (await graph.ensureFolder(CONFIG.DATA_FOLDER, m.rootId)).id;
+  if (!m.dataId) m.dataId = (await nube.ensureFolder(CONFIG.DATA_FOLDER, m.rootId)).id;
   if (!m.archId) { setStep("Creando la carpeta «archivo»");
-    m.archId = (await graph.ensureFolder("archivo", m.rootId, "Archivo de Centro Financiero: paquetes de registros por bimestre (b-AAAA-N.json), por año cerrado (a-AAAA.json) y de las bases de datos (catalogo.json). No borre ni edite estos archivos a mano.")).id; }
+    m.archId = (await nube.ensureFolder("archivo", m.rootId, "Archivo de Centro Financiero: paquetes de registros por bimestre (b-AAAA-N.json), por año cerrado (a-AAAA.json) y de las bases de datos (catalogo.json). No borre ni edite estos archivos a mano.")).id; }
   await store.setMeta("drive", m); return m;
 }
 
@@ -67,23 +67,23 @@ async function doSync(myGen) {
   await pool(out, 4, async ({ id }) => {
     alive();
     const rec = await store.get(id);
-    if (rec) { const item = await graph.putJson(`${CONFIG.DATA_FOLDER}/${id}.json`, rec); tags[id] = item.cTag || item.eTag; if (!id.startsWith("log-")) sent++; }
+    if (rec) { const item = await nube.putJson(`${CONFIG.DATA_FOLDER}/${id}.json`, rec); tags[id] = item.cTag || item.eTag; if (!id.startsWith("log-")) sent++; }
     await store.dequeue(id); setStep(`Subiendo ${++k} de ${out.length}`);
     if (k % 50 === 0) await store.setMeta("ctags", tags);
   });
   await store.setMeta("ctags", tags);
   // 2) traer cambios (delta); las descargas van en paralelo y el avance se guarda página a página,
   //    de modo que una interrupción no obliga a empezar de cero
-  let link = (await store.getMeta("deltaLink")) || `/me/drive/items/${m.rootId}/delta`;
+  let link = (await store.getMeta("deltaLink")) || nube.deltaInicio(m);
   let got = 0, gotLog = 0, done = 0;
   const pending = new Set((await store.outbox()).map((o) => o.id));
   for (let guard = 0; guard < 500; guard++) {
-    let page; setStep(guard ? `Consultando cambios (página ${guard + 1})` : "Consultando cambios en OneDrive");
+    let page; setStep(guard ? `Consultando cambios (página ${guard + 1})` : `Consultando cambios en ${auth.nube()}`);
     if (link === "listado") page = null;
-    else try { page = await graph.delta(link); }
-    catch (e) { if (e.status === 410) { link = `/me/drive/items/${m.rootId}/delta`; continue; } if (e.status === 400 || e.status === 403 || e.status === 501) { link = "listado"; page = null; } else throw e; }
+    else try { page = await nube.delta(link); }
+    catch (e) { if (e.status === 410) { link = nube.deltaInicio(m); continue; } if (e.status === 400 || e.status === 403 || e.status === 501) { link = "listado"; page = null; } else throw e; }
     if (!page) {   // sin consulta delta: listado completo de la carpeta de la aplicación y de la de datos
-      const top = await graph.listAll(m.rootId), dat = await graph.listAll(m.dataId), arc = await graph.listAll(m.archId);
+      const top = await nube.listAll(m.rootId), dat = await nube.listAll(m.dataId), arc = await nube.listAll(m.archId);
       page = { value: [...top.map((i) => ({ ...i, parentReference: { id: m.rootId } })), ...dat.map((i) => ({ ...i, parentReference: { id: m.dataId } })), ...arc.map((i) => ({ ...i, parentReference: { id: m.archId } }))] };
     }
     for (const it of page.value || []) if (it.deleted && it.name?.endsWith(".json")) { delete tags[it.name.slice(0, -5)]; if (it.parentReference?.id === m.archId) delete ptags[it.name.slice(0, -5)]; }
@@ -137,12 +137,12 @@ async function pool(list, n, fn) {
 // Descarga de un archivo: primero por su enlace directo de descarga (más rápido, sin pasar por Graph); si falla, por Graph
 let directOk = true;
 async function download(it) {
-  const u = it["@microsoft.graph.downloadUrl"];
+  const u = it["@microsoft.nube.downloadUrl"];
   if (u && directOk) {
     try { const { r, body } = await fetchT(u, {}, 30000, "json"); if (r.ok) return body; }
     catch (e) { if (e instanceof TypeError) directOk = false; }   // el navegador no permite el enlace directo: se usa Graph en adelante
   }
-  return graph.getJson(it.id);
+  return nube.getJson(it.id);
 }
 
 // ------------------------------------------------------------------ compactación del archivo
@@ -174,8 +174,8 @@ async function compactar(myGen, forzar) {
   if (!(await bloquear())) return { hecho: false, motivo: "otro dispositivo está compactando" };
   let paquetes = 0, retirados = 0;
   try {
-    setStep("Compactando: comprobando los archivos sueltos en OneDrive");
-    const vivos = new Map((await graph.listAll(m.dataId)).filter((i) => i.file && i.name.endsWith(".json")).map((i) => [i.name.slice(0, -5), i]));
+    setStep(`Compactando: comprobando los archivos sueltos en ${auth.nube()}`);
+    const vivos = new Map((await nube.listAll(m.dataId)).filter((i) => i.file && i.name.endsWith(".json")).map((i) => [i.name.slice(0, -5), i]));
     const dev = (await store.getMeta("device")) || "";
     for (const [clave, sueltos] of grupos) {
       alive(); setStep(`Compactando «${etiqueta(clave)}»: preparando el paquete`);
@@ -184,15 +184,15 @@ async function compactar(myGen, forzar) {
       const previos = [...(ptags[clave] ? [clave] : []), ...(fundir.get(clave) || [])];
       const ids = new Set(regs.map((r) => r.id));
       for (const k of previos) {
-        const old = await graph.getPath(`archivo/${k}.json`).catch((e) => { if (e.status === 404) return null; throw e; });
+        const old = await nube.getPath(`archivo/${k}.json`).catch((e) => { if (e.status === 404) return null; throw e; });
         const falta = (old?.registros || []).filter((r) => !ids.has(r.id));
         if (falta.length) throw new Error(`Compactación detenida: el paquete «${etiqueta(k)}» tiene ${falta.length} registros que no están en este dispositivo. No se ha borrado nada.`);
       }
       const huella = await hash(JSON.stringify(regs));
       setStep(`Compactando «${etiqueta(clave)}»: subiendo ${regs.length} registros`);
-      const item = await graph.putJson(`archivo/${clave}.json`, { formato: 1, clave, etiqueta: etiqueta(clave), creado: new Date().toISOString(), dispositivo: dev, version: CONFIG.VERSION, n: regs.length, huella, registros: regs });
+      const item = await nube.putJson(`archivo/${clave}.json`, { formato: 1, clave, etiqueta: etiqueta(clave), creado: new Date().toISOString(), dispositivo: dev, version: CONFIG.VERSION, n: regs.length, huella, registros: regs });
       setStep(`Compactando «${etiqueta(clave)}»: verificando el paquete`);
-      const back = await graph.getJson(item.id);
+      const back = await nube.getJson(item.id);
       if (!back || back.n !== regs.length || !Array.isArray(back.registros) || back.registros.length !== regs.length || (await hash(JSON.stringify(back.registros))) !== huella)
         throw new Error(`La verificación del paquete «${etiqueta(clave)}» ha fallado. No se ha borrado nada.`);
       ptags[clave] = item.cTag || item.eTag; await store.setMeta("ptags", ptags); paquetes++;
@@ -201,12 +201,12 @@ async function compactar(myGen, forzar) {
       let k = 0;
       await pool(quitar, 4, async (id) => {
         alive(); const it = vivos.get(id);
-        if (await graph.delItem(it.id, it.eTag)) { delete tags[id]; retirados++; }
+        if (await nube.delItem(it.id, it.eTag)) { delete tags[id]; retirados++; }
         setStep(`Compactando «${etiqueta(clave)}»: ${++k} de ${quitar.length} archivos sueltos retirados`);
         if (k % 50 === 0) await store.setMeta("ctags", tags);
       });
       await store.setMeta("ctags", tags);
-      for (const k2 of fundir.get(clave) || []) { await graph.delPath(`archivo/${k2}.json`); delete ptags[k2]; }
+      for (const k2 of fundir.get(clave) || []) { await nube.delPath(`archivo/${k2}.json`); delete ptags[k2]; }
       await store.setMeta("ptags", ptags);
     }
     await store.setMeta("files", Object.keys(tags).length + Object.keys(ptags).length);
@@ -219,9 +219,9 @@ let lockId = "";
 async function bloquear() {
   lockId = Math.random().toString(36).slice(2);
   const body = { dispositivo: (await store.getMeta("device")) || "", at: new Date().toISOString(), id: lockId };
-  try { await graph.putJson("archivo/bloqueo.json", body, { fail: true }); return true; } catch (e) { if (e.status !== 409) throw e; }
-  const cur = await graph.getPath("archivo/bloqueo.json").catch(() => null);
+  try { await nube.putJson("archivo/bloqueo.json", body, { fail: true }); return true; } catch (e) { if (e.status !== 409) throw e; }
+  const cur = await nube.getPath("archivo/bloqueo.json").catch(() => null);
   if (cur && Date.now() - Date.parse(cur.at) < 30 * 60000) return false;
-  await graph.putJson("archivo/bloqueo.json", body); return true;
+  await nube.putJson("archivo/bloqueo.json", body); return true;
 }
-async function desbloquear() { try { await graph.delPath("archivo/bloqueo.json"); } catch {} }
+async function desbloquear() { try { await nube.delPath("archivo/bloqueo.json"); } catch {} }

@@ -5,7 +5,7 @@ import { auth } from "./auth.js";
 import { readTables } from "./xlsx.js";
 import { syncNow, onSync } from "./sync.js";
 import { cerrados, fechaDe } from "./archivo.js";
-import { graph } from "./graph.js";
+import { nube } from "./nube.js";
 import { S, ctx } from "./ctx.js";
 import { buildCatalog, recordsFromExcel, defaultRecords, cascadeRename, IMPORT_TABLES } from "./db.js";
 import { engine } from "./engine.js";
@@ -110,6 +110,7 @@ async function persistLog(rec) { rec = { ...rec, mod: new Date().toISOString() }
 // Informe por correo a la propia cuenta
 async function enviarCorreo(accion) {
   if (S.demo || !auth.signedIn()) return toast("Para enviar informes por correo hay que iniciar sesión con su cuenta de Microsoft.");
+  if (auth.proveedor() === "google") return toast("El envío por correo solo está disponible con una cuenta de Microsoft. Use «Informe PDF» y guárdelo o compártalo desde el navegador.");
   toast("Preparando el informe…");
   try {
     const doc = accion.tipo === "economico" ? economicReport({ ...accion.params, salida: "html" }) : journalReport({ ...accion.params, salida: "html" });
@@ -143,12 +144,12 @@ function route() { const h = location.hash.replace(/^#\/?/, "") || "inicio"; con
 function shell() {
   $("#nav").innerHTML = NAV.map(([k, t, subs]) => `<a href="#/${k}" data-k="${k}">${icon(I[k])}<span>${t}</span></a>${subs ? `<div class="subnav" data-k="${k}">${subs.map(([s, st]) => `<a href="#/${k}/${s}" data-s="${k}/${s}">${st}</a>`).join("")}</div>` : ""}`).join("");
   $("#bottom").innerHTML = [["inicio", "Inicio"], ["anotar", "Anotar"], ["movimientos", "Registro"], ["analisis", "Análisis"]].map(([k, t]) => `<a href="#/${k}" data-k="${k}">${icon(I[k])}<span>${t}</span></a>`).join("") + `<a href="#" id="more" data-k="mas">${icon(I.mas)}<span>Más</span></a>`;
-  const br = document.querySelector(".brand"); br.style.cursor = "pointer"; br.title = "Menú"; br.onclick = () => { location.hash = "#/menu"; };
+  const br = document.querySelector(".brand"); br.style.cursor = "pointer"; br.title = "Menú"; br.onclick = (e) => { if (e.target.closest("a")) return; location.hash = "#/menu"; };
   $("#more").onclick = (e) => { e.preventDefault(); document.body.classList.toggle("navopen"); };
   $("#scrim").onclick = () => document.body.classList.remove("navopen");
   window.addEventListener("hashchange", () => { document.body.classList.remove("navopen"); render(); });
   window.addEventListener("online", () => scheduleSync(200)); window.addEventListener("offline", paintSync);
-  $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout") auth.login(auth.account()?.user); else syncNow().then(afterSync); });
+  $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout" || (auth.caducado() && !window.__TEST_TOKEN__)) auth.login(auth.account()?.user); else syncNow().then(afterSync); });
   // Solo se vuelve a dibujar el registro si cambia entre vista de tabla y de lista (no con cada cambio de tamaño)
   let rt, ancho = window.innerWidth >= 760; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const w = window.innerWidth >= 760; if (w !== ancho) { ancho = w; if (route().r === "movimientos") render(); } }, 300); });
   // «Anotar» de la barra inferior del móvil abre la ventana emergente
@@ -157,9 +158,11 @@ function shell() {
 function paintSync() {
   const b = $("#syncbtn"); if (!b) return; const n = [...S.pending].filter((id) => !id.startsWith("log-")).length;
   let cls = "ok", txt = "Sincronizado";
-  if (S.demo) { cls = "demo"; txt = "Demostración"; } else if (!auth.configured() || (!auth.signedIn() && !window.__TEST_TOKEN__)) { cls = "off"; txt = n ? `Sin conectar · ${n}` : "Sin conectar"; }
+  const renovar = auth.proveedor() === "google" ? "Renovar acceso" : "Volver a entrar";
+  if (S.demo) { cls = "demo"; txt = "Demostración"; } else if (auth.configured() && auth.caducado() && !window.__TEST_TOKEN__) { cls = "warn"; txt = n ? `${renovar} · ${n} pendiente${n > 1 ? "s" : ""}` : renovar; }
+  else if (!auth.configured() || (!auth.signedIn() && !window.__TEST_TOKEN__)) { cls = "off"; txt = n ? `Sin conectar · ${n}` : "Sin conectar"; }
   else if (!navigator.onLine) { cls = "off"; txt = n ? `Sin conexión · ${n} pendiente${n > 1 ? "s" : ""}` : "Sin conexión"; }
-  else if (S.sync.state === "syncing") { cls = "busy"; txt = "Sincronizando…"; } else if (S.sync.state === "signedout") { cls = "warn"; txt = "Volver a entrar"; }
+  else if (S.sync.state === "syncing") { cls = "busy"; txt = "Sincronizando…"; } else if (S.sync.state === "signedout") { cls = "warn"; txt = renovar; }
   else if (S.sync.state === "error") { cls = "warn"; txt = "Error · reintentar"; } else if (n) { cls = "warn"; txt = `${n} pendiente${n > 1 ? "s" : ""}`; }
   b.className = "sync " + cls; b.innerHTML = `<i></i><span>${txt}</span>`; b.title = S.sync.error || "";
   paintFoot(cls, txt);
@@ -198,13 +201,18 @@ function render() {
 function renderWelcome(v) {
   const signed = auth.signedIn() || window.__TEST_TOKEN__;
   v.innerHTML = `<div class="welcome">${card("Bienvenido al Centro Financiero", `
-    <p>Sus cuentas, conceptos, movimientos e inversiones, en el móvil y en el ordenador, guardados en su propio OneDrive y disponibles sin conexión.</p>
-    ${!S.demo && auth.configured() && !signed ? `<div class="btns"><button class="pri" id="w-login">Conectar con OneDrive</button></div><p class="hint">Si ya usa la aplicación en otro dispositivo, al conectar se descargarán sus datos.</p><hr>` : ""}
+    <p>Aplicación gratuita para llevar sus finanzas personales en el móvil y en el ordenador, con los datos guardados en su propio OneDrive o Google Drive y disponibles sin conexión:</p>
+    <ul class="wl"><li>Registro de gastos, ingresos, traspasos e inversiones, con adjuntos.</li><li>Análisis por categorías, cuentas y patrimonio, presupuesto e indicadores de salud financiera.</li>
+      <li>Tendencia del patrimonio, plan de ahorro y simulador de hipotecas con datos oficiales.</li><li>Informes en PDF.</li></ul>
+    <p class="legales"><a href="#/info/sobre">Más información</a> · <a href="privacidad.html">Política de privacidad</a> · <a href="condiciones.html">Condiciones del servicio</a></p>
+    ${!S.demo && (auth.disponibles().ms || auth.disponibles().google) && !signed ? `<div class="btns">${auth.disponibles().ms ? `<button class="pri" id="w-login">Conectar con OneDrive</button>` : ""}${auth.disponibles().google ? `<button class="pri" id="w-google">Conectar con Google Drive</button>` : ""}</div>
+      <p class="hint">Elija dónde guardar sus datos: OneDrive (cuenta de Microsoft) o Google Drive (cuenta de Google). Si ya usa la aplicación en otro dispositivo, conecte con la misma cuenta y se descargarán sus datos.${auth.disponibles().google ? " Con Google Drive, el acceso dura una hora: después basta pulsar «Renovar acceso» para seguir sincronizando (lo que anote mientras tanto se guarda y se envía al renovar)." : ""}</p><hr>` : ""}
     ${signed ? `<p class="banner">Sesión de Microsoft iniciada. ${S.sync.state === "syncing" ? "Comprobando si hay datos en su OneDrive…" : S.sync.state === "ok" ? "Su OneDrive no tiene datos todavía: elija cómo empezar." : S.sync.state === "error" ? "No se ha podido leer su OneDrive: " + esc(S.sync.error || "") : "Aún no hay bases de datos: elija cómo empezar."}</p>` : ""}
     <h3>Empezar</h3>
     <div class="btns"><label class="btn" for="w-file">Importar mi libro de Excel…</label><input type="file" id="w-file" accept=".xlsx" hidden><button id="w-empty">Empezar desde cero</button><button id="w-demo">Probar con datos de ejemplo</button></div>
     <label class="chk"><input type="checkbox" id="w-h" checked> Al importar el Excel, traer también el histórico de movimientos</label>`)}</div>`;
-  $("#w-login")?.addEventListener("click", () => auth.login());
+  $("#w-login")?.addEventListener("click", () => auth.login(undefined, [], "ms"));
+  $("#w-google")?.addEventListener("click", () => auth.login(undefined, [], "google"));
   $("#w-demo").addEventListener("click", startDemo);
   $("#w-file").onchange = (e) => e.target.files[0] && importExcel(e.target.files[0], $("#w-h").checked);
   $("#w-empty").onclick = async () => { const recs = (await defaultRecords((await store.getMeta("device")) || "")).filter((r) => !S.recs.some((x) => x.id === r.id)); await save(recs); location.hash = "#/datos/cuentas"; toast("Bases de datos creadas. Empiece por dar de alta sus cuentas."); };
@@ -238,9 +246,9 @@ async function importExcel(file, historico) {
   shell();
   let loggedIn = null;
   try { await auth.load(); const t = await auth.handleRedirect(); if (t) { loggedIn = t.account?.user || "";
-      // Si entra otra cuenta en este navegador, se borran los datos locales de la anterior (siguen a salvo en su OneDrive)
+      // Si entra otra cuenta en este navegador, se borran los datos locales de la anterior (siguen a salvo en su nube)
       const owner = await store.getMeta("owner"), me = t.account?.id || loggedIn;
-      if (owner && owner !== me) { const tok = await store.getMeta("token"); await store.clearAll(); await store.setMeta("token", tok); toast("Se ha cambiado de cuenta: se han cargado los datos de la nueva cuenta."); }
+      if (owner && owner !== me) { const guardar = {}; for (const k of ["token", "gtoken", "proveedor"]) guardar[k] = await store.getMeta(k); await store.clearAll(); for (const [k, v] of Object.entries(guardar)) if (v != null) await store.setMeta(k, v); toast("Se ha cambiado de cuenta: se han cargado los datos de la nueva cuenta."); }
       await store.setMeta("owner", me); if (!(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); } }
   catch (e) { toast("Inicio de sesión: " + e.message); }
   await store.delMeta("catalog"); await store.delMeta("excel");
@@ -249,9 +257,9 @@ async function importExcel(file, historico) {
   await reload(); render();
   await initLog(persistLog); if (loggedIn != null) logEvent("login", { cuenta: loggedIn });
   if (!S.demo && auth.configured() && auth.signedIn() && !auth.account()?.name)   // nombre de la cuenta para el pie y Ajustes
-    graph.me().then((me) => auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user })).then(paintSync).catch(() => {});
+    nube.me().then((me) => auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user })).then(paintSync).catch(() => {});
   if (!S.demo && auth.configured() && (auth.signedIn() || window.__TEST_TOKEN__)) {
-    if (S.cat.vacio) view().innerHTML = card("", `<p>Conectando con OneDrive y descargando sus datos…</p>`);
+    if (S.cat.vacio) view().innerHTML = card("", `<p>Conectando con ${auth.nube()} y descargando sus datos…</p>`);
     const r = await syncNow(); await reload(); render();
     if (!r.ok && S.cat.vacio) view().innerHTML = card("No se pudo conectar", `<p>${esc(r.error || r.state)}</p><div class="btns"><button class="pri" onclick="location.reload()">Reintentar</button></div>`);
   }
