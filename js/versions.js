@@ -1,5 +1,9 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.12.0", f: "06/12/2026", t: "Más información y manual de uso", items: [
+    "Pie de página al final de cada página: usuario y estado, fecha y hora y versión, uno debajo de otro y alineados a la izquierda, una línea separadora y el acceso «Más información sobre la herramienta».",
+    "Nueva sección «Más información», con su propia barra superior y sin menú lateral: «Sobre la herramienta» (concepto, motivo, funcionamiento, fuentes de datos y autoría: autor, fecha de la última actualización del repositorio y versión en vigor) y «Manual» (guía completa en 20 capítulos con índice, descargable en PDF). «Volver a la aplicación» regresa al menú principal.",
+  ] },
   { v: "2.11.0", f: "06/12/2026", t: "Nueva identidad visual", items: [
     "Colores corporativos: naranja #FF6A13 (acciones y destacados, siempre con texto negro), rojo #D92D20 (avisos, errores y valores negativos), verde pino #003C32 (identidad, títulos y navegación), gris humo #D9DDE1 (fondos), blanco y negro. Gráficos, quesitos, informes PDF, menú principal y avisos adaptados.",
     "Tipografía: Gill Sans Std si está instalada en el equipo; si no, EHU Sans (incluida en la aplicación) y, como último recurso, Arial. Jerarquía de la guía: títulos en Extra Bold y Bold, texto en Regular, notas aclaratorias en cursiva y textos complementarios en Light.",

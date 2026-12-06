@@ -18,6 +18,7 @@ import { renderInv } from "./views/inversion.js";
 import { renderPresupuesto } from "./views/presupuesto.js";
 import { renderHipotecas } from "./views/hipotecas.js";
 import { renderAhorro } from "./views/ahorro.js";
+import { renderInfo } from "./views/info.js";
 import { renderMenu } from "./views/menu.js";
 import { renderIndicadores } from "./views/indicadores.js";
 import { renderDatos } from "./views/basedatos.js";
@@ -183,7 +184,9 @@ function render() {
   if (!["inicio", "anotar", "movimientos", "analisis"].includes(R)) $("#more")?.classList.add("on");
   paintSync();
   document.body.classList.toggle("menu-on", R === "menu" && !!S.cat && !S.cat.vacio);
+  document.body.classList.toggle("info-on", R === "info");
   const v = view();
+  if (R === "info") { renderInfo(v, a); scrollTo(0, 0); return; }
   if (!S.cat || S.cat.vacio) { if (r === "ajustes") return renderAjustes(v, a || "general"); return renderWelcome(v); }
   try {
     ({ menu: () => renderMenu(v), inicio: () => renderHome(v), anotar: () => renderForm(v, null, a), editar: () => renderForm(v, a), movimientos: () => renderMovs(v), analisis: () => renderAnalisis(v, a || "general"),
