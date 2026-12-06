@@ -17,6 +17,7 @@ import { renderAnalisis } from "./views/analisis.js";
 import { renderInv } from "./views/inversion.js";
 import { renderPresupuesto } from "./views/presupuesto.js";
 import { renderHipotecas } from "./views/hipotecas.js";
+import { renderAhorro } from "./views/ahorro.js";
 import { renderMenu } from "./views/menu.js";
 import { renderIndicadores } from "./views/indicadores.js";
 import { renderDatos } from "./views/basedatos.js";
@@ -131,10 +132,10 @@ async function logout() {
 }
 // ------------------------------------------------------------------ navegación
 const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
-  inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11", hipotecas: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", menu: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3", datos: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11", ahorro: "M4 6h4v4h4v4h4v4h4M17 4h4v4", hipotecas: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", menu: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3", datos: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 12a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", mas: "M5 12h.01M12 12h.01M19 12h.01", diario: "M6 3h12v18H6zM9 7h6M9 11h6M9 15h4" };
 const NAV = [["menu", "Menú"], ["inicio", "Inicio"], ["movimientos", "Registro contable"], ["analisis", "Análisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]]],
-  ["inversion", "Inversión"], ["presupuesto", "Presupuesto"], ["indicadores", "Indicadores"], ["hipotecas", "Gestiones Hipotecarias"], ["datos", "Base de datos", [["cuentas", "Cuentas"], ["conceptos", "Conceptos"], ["clasificaciones", "Clasificaciones"], ["suscripciones", "Suscripciones"], ["activos", "Activos"]]],
+  ["inversion", "Inversión"], ["presupuesto", "Presupuesto"], ["ahorro", "Plan de ahorro"], ["indicadores", "Indicadores"], ["hipotecas", "Gestiones Hipotecarias"], ["datos", "Base de datos", [["cuentas", "Cuentas"], ["conceptos", "Conceptos"], ["clasificaciones", "Clasificaciones"], ["suscripciones", "Suscripciones"], ["activos", "Activos"]]],
   ["diario", "Diario"], ["ajustes", "Ajustes", [["general", "General"], ["sincronizacion", "Sincronización"], ["versiones", "Historial de versiones"]]]];
 const icon = (d) => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 function route() { const h = location.hash.replace(/^#\/?/, "") || "inicio"; const [r, a, ...rest] = h.split("/"); return { r, a: decodeURIComponent(a || ""), b: decodeURIComponent(rest.join("/")) }; }
@@ -186,7 +187,7 @@ function render() {
   if (!S.cat || S.cat.vacio) { if (r === "ajustes") return renderAjustes(v, a || "general"); return renderWelcome(v); }
   try {
     ({ menu: () => renderMenu(v), inicio: () => renderHome(v), anotar: () => renderForm(v, null, a), editar: () => renderForm(v, a), movimientos: () => renderMovs(v), analisis: () => renderAnalisis(v, a || "general"),
-       inversion: () => renderInv(v), presupuesto: () => renderPresupuesto(v), indicadores: () => renderIndicadores(v), hipotecas: () => renderHipotecas(v), datos: () => renderDatos(v, a || "cuentas", b), ajustes: () => renderAjustes(v, a || "general"), diario: () => renderDiario(v) }[r] || (() => renderHome(v)))();
+       inversion: () => renderInv(v), presupuesto: () => renderPresupuesto(v), ahorro: () => renderAhorro(v), indicadores: () => renderIndicadores(v), hipotecas: () => renderHipotecas(v), datos: () => renderDatos(v, a || "cuentas", b), ajustes: () => renderAjustes(v, a || "general"), diario: () => renderDiario(v) }[r] || (() => renderHome(v)))();
   } catch (e) { console.error(e); v.innerHTML = card("Se ha producido un error", `<p>${esc(e.message)}</p><pre class="hint">${esc(e.stack || "")}</pre>`); }
 }
 
@@ -261,7 +262,7 @@ async function importExcel(file, historico) {
     const habia = !!navigator.serviceWorker.controller, t0 = Date.now(); let recargada = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (!habia || recargada) return;
       if (Date.now() - t0 < 8000) { recargada = true; location.reload(); return; }
-      const b = document.createElement("div"); b.className = "banner"; b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:120px;z-index:60;box-shadow:0 8px 24px rgba(0,0,27,.2)";
+      const b = document.createElement("div"); b.className = "banner"; b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:120px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.2)";
       b.innerHTML = 'Hay una versión nueva de la aplicación. <button class="pri" style="margin-left:8px;padding:6px 12px">Actualizar ahora</button>'; b.querySelector("button").onclick = () => location.reload(); document.body.appendChild(b); });
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => { reg.update(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reg.update()); });
   }

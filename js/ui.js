@@ -1,6 +1,6 @@
 // Componentes de interfaz reutilizables: tarjetas, indicadores, tablas ordenables, ventanas de edición y campos.
 import { $, $$, esc, eur, seur, pct, fdate } from "./util.js";
-export const OK = "#0A7F55", RED = "#B42318";
+export const OK = "#003C32", RED = "#D92D20";
 export const sgn = (v) => (v > 0.004 ? OK : v < -0.004 ? RED : "");
 export const card = (t, body, cls = "", extra = "") => `<section class="card ${cls}">${t ? `<div class="ch"><h2>${t}</h2>${extra}</div>` : ""}${body}</section>`;
 export const kpi = (label, value, sub = "", color = "", accent = "") => `<div class="kpi" ${accent ? `style="border-top-color:${accent}"` : ""}><span>${label}</span><b style="${color ? "color:" + color + ";" : ""}${String(value).length > 16 ? "font-size:14px;" : ""}">${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
@@ -65,5 +65,5 @@ export const closeModal = () => $("#modal")?.close();
 export function formData(form) { const o = {}; for (const el of form.elements) if (el.name) o[el.name] = el.type === "checkbox" ? el.checked : el.value.trim(); return o; }
 export const yearOpts = (years, y) => opt([...new Set([...years, new Date().getFullYear(), y])].sort((a, b) => b - a).map((v) => [v, v]), y);
 export const MES3 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-export const bar = (v, max, color = "#1BEB83") => `<div class="mbar"><i style="width:${max > 0 ? Math.max(0, Math.min(100, (Math.abs(v) / max) * 100)) : 0}%;background:${v < 0 ? "#F87171" : color}"></i></div>`;
+export const bar = (v, max, color = "#73948E") => `<div class="mbar"><i style="width:${max > 0 ? Math.max(0, Math.min(100, (Math.abs(v) / max) * 100)) : 0}%;background:${v < 0 ? "#D92D20" : color}"></i></div>`;
 export const subtabs = (base, items, cur) => `<div class="tabs">${items.map(([k, t]) => `<a href="#/${base}/${k}" class="${k === cur ? "on" : ""}">${t}</a>`).join("")}</div>`;

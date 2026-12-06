@@ -27,7 +27,7 @@ export async function enviarInforme(doc, accion) {
   const r = await fetchT(`${CONFIG.GRAPH}/me/sendMail`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ saveToSentItems: true, message: {
       subject: `Centro Financiero · ${doc.title}`,
-      body: { contentType: "HTML", content: `<p>Adjunto encontrará el informe <b>${doc.title}</b>, generado el ${new Date().toLocaleString("es-ES")}.</p><p>Ábralo con cualquier navegador. Para guardarlo en PDF, pulse «Imprimir / Guardar PDF» y elija «Guardar como PDF».</p><p style="color:#5B6472">Enviado desde Centro Financiero.</p>` },
+      body: { contentType: "HTML", content: `<p>Adjunto encontrará el informe <b>${doc.title}</b>, generado el ${new Date().toLocaleString("es-ES")}.</p><p>Ábralo con cualquier navegador. Para guardarlo en PDF, pulse «Imprimir / Guardar PDF» y elija «Guardar como PDF».</p><p style="color:#55595E">Enviado desde Centro Financiero.</p>` },
       toRecipients: [{ emailAddress: { address: to } }],
       attachments: [{ "@odata.type": "#microsoft.graph.fileAttachment", name: nombre, contentType: "text/html", contentBytes: contenido }] } }) }, 60000, null);
   if (r.status === 202 || r.ok) return { enviado: true, to };

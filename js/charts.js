@@ -1,7 +1,7 @@
 // Gráficos SVG propios: se dibujan al ancho real del contenedor (sin deformar el texto), con información
 // al pasar el ratón o tocar. Las mismas funciones generan SVG estático para los informes PDF.
-export const PIE = ["#00003C", "#0071FF", "#1BEB83", "#003C32", "#7AA7FF", "#9AA3AF", "#5EEAD4", "#F59E0B", "#C9D1DA"];
-const C = { grid: "#E3E8EC", axis: "#9AA3AF", text: "#5B6472" };
+export const PIE = ["#003C32", "#FF6A13", "#73948E", "#FFAD7D", "#55595E", "#B24A0D", "#BFCECC", "#9A9FA5", "#D9DDE1"];
+const C = { grid: "#DFE2E6", axis: "#9A9FA5", text: "#55595E" };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const nf = (v, d = 2) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" });
 const fmtMoney = (v) => (v == null ? "—" : nf(v) + " €");
@@ -75,9 +75,9 @@ export function comboSvg(spec, W) {
   bars.forEach((s, k) => s.values.forEach((v, i) => { if (v == null || !isFinite(v)) return; const x0 = x(i) - (bw * nb) / 2 + k * bw, y0 = y(Math.max(0, v)), h = Math.abs(y(v) - y(0));
     g += `<rect class="bar" data-i="${i}" x="${x0 + 1}" y="${y0}" width="${Math.max(1, bw - 2)}" height="${Math.max(1, h)}" rx="2" fill="${colorOf(s, v)}"/>`; }));
   lines.forEach((s) => { const pts = s.values.map((v, i) => (v == null || !isFinite(v) ? null : [x(i), y(v), i])).filter(Boolean);
-    if (pts.length > 1) g += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" points="${pts.map((p) => p[0] + "," + p[1]).join(" ")}"/>`;
-    pts.forEach((p) => (g += `<circle class="pt" data-i="${p[2]}" cx="${p[0]}" cy="${p[1]}" r="${n > 24 ? 2.2 : 3.4}" fill="#fff" stroke="${s.color}" stroke-width="2"/>`)); });
-  g += `<line class="guide" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#0071FF" stroke-dasharray="3 3" opacity="0"/>`;
+    if (pts.length > 1) g += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 2.2}"${s.dash ? ` stroke-dasharray="${s.dash === true ? "6 4" : s.dash}"` : ""} stroke-linejoin="round" points="${pts.map((p) => p[0] + "," + p[1]).join(" ")}"/>`;
+    if (s.puntos !== false) pts.forEach((p) => (g += `<circle class="pt" data-i="${p[2]}" cx="${p[0]}" cy="${p[1]}" r="${n > 24 ? 2.2 : 3.4}" fill="#fff" stroke="${s.color}" stroke-width="2"/>`)); });
+  g += `<line class="guide" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#FF6A13" stroke-dasharray="3 3" opacity="0"/>`;
   return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`, geo: { L, R, cw, n, x } };
 }
 function drawCombo(el, full, key, force) {
@@ -110,14 +110,14 @@ function drawCombo(el, full, key, force) {
 // ------------------------------------------------------------------ anillo
 function donutSvg(xs, tot, opts, hi) {
   const R = 74, r = 46, cx = 90, cy = 90; let a0 = -Math.PI / 2, g = "";
-  if (!xs.length) return `<svg viewBox="0 0 180 180" width="180" height="180"><circle cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" stroke="#E3E8EC" stroke-width="${R - r}"/><text x="90" y="94" text-anchor="middle" font-size="11" fill="#5B6472">Todo oculto</text></svg>`;
+  if (!xs.length) return `<svg viewBox="0 0 180 180" width="180" height="180"><circle cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" stroke="#DFE2E6" stroke-width="${R - r}"/><text x="90" y="94" text-anchor="middle" font-size="11" fill="#55595E">Todo oculto</text></svg>`;
   xs.forEach((it, i) => { const a1 = a0 + it.p * Math.PI * 2; const big = a1 - a0 > Math.PI ? 1 : 0; const off = i === hi ? 5 : 0; const am = (a0 + a1) / 2; const dx = Math.cos(am) * off, dy = Math.sin(am) * off;
     const p = (a, rr) => `${(cx + dx + rr * Math.cos(a)).toFixed(2)},${(cy + dy + rr * Math.sin(a)).toFixed(2)}`;
     g += xs.length === 1 ? `<circle data-i="0" cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" stroke="${it.color}" stroke-width="${R - r}"/>`
       : `<path data-i="${i}" d="M${p(a0, R)} A${R},${R} 0 ${big} 1 ${p(a1, R)} L${p(a1, r)} A${r},${r} 0 ${big} 0 ${p(a0, r)} Z" fill="${it.color}" stroke="#fff" stroke-width="1.5" opacity="${hi >= 0 && hi !== i ? 0.45 : 1}"/>`; a0 = a1; });
   const money = opts.money !== false, h = xs[hi];
   const l1 = h ? (h.k.length > 18 ? h.k.slice(0, 17) + "…" : h.k) : opts.center || "", l2 = h ? nf(h.p * 100, 1) + " %" : money ? fmtMoney(tot) : nf(tot, 0);
-  return `<svg viewBox="0 0 180 180" width="180" height="180">${g}<text x="90" y="85" text-anchor="middle" font-size="10.5" fill="#5B6472">${esc(l1)}</text><text x="90" y="104" text-anchor="middle" font-size="${h ? 17 : 13}" font-weight="700" fill="#00003C">${esc(l2)}</text></svg>`;
+  return `<svg viewBox="0 0 180 180" width="180" height="180">${g}<text x="90" y="85" text-anchor="middle" font-size="10.5" fill="#55595E">${esc(l1)}</text><text x="90" y="104" text-anchor="middle" font-size="${h ? 17 : 13}" font-weight="700" fill="#003C32">${esc(l2)}</text></svg>`;
 }
 function drawDonut(el, d, force) {
   if (el._w && !force) return; el._w = 1;

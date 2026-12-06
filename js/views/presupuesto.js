@@ -23,9 +23,9 @@ export function renderPresupuesto(view) {
     ${kpi(`Gasto real ${B.yb}`, eur(B.realBase), B.yb === now ? "En lo que va de año" : "Año completo")}
     ${kpi("Base por conceptos", eur(B.baseTotal), `Proyección automática ${eur(B.proyTotal)}`)}
     ${kpi("Tras ajustes por clasificación", eur(B.subtotal), seur(B.subtotal - B.baseTotal) + " de ajuste")}
-    ${kpi(`Presupuesto total ${B.para}`, eur(B.total), `Incluye margen ${pc(B.margen, 0)} (${eur(B.margenE)})`, "", "#0071FF")}
+    ${kpi(`Presupuesto total ${B.para}`, eur(B.total), `Incluye margen ${pc(B.margen, 0)} (${eur(B.margenE)})`, "", "#FF6A13")}
     ${kpi("Ingresos previstos", eur(B.ingPrev), typeof p.ingresosPrevistos === "number" ? "Indicados por usted" : `Proyección de ${B.yb}`)}
-    ${kpi("Ahorro previsto", seur(B.ahorroPrev), B.tasaPrev != null ? "Tasa de ahorro " + pc(B.tasaPrev) : "", sgn(B.ahorroPrev), "#1BEB83")}
+    ${kpi("Ahorro previsto", seur(B.ahorroPrev), B.tasaPrev != null ? "Tasa de ahorro " + pc(B.tasaPrev) : "", sgn(B.ahorroPrev), "#73948E")}
     ${kpi("Gasto mensual previsto", eur(B.total / 12))}${kpi("Conceptos incluidos", B.rows.length)}
   </div>
   <div class="grid two">${card(`Por ${LISTAS[vp].t.toLowerCase()}`, `<div id="pp-c"></div><p class="hint">«Ajuste %» sube o baja todo lo de esa clasificación; «Objetivo €» fija la cifra y reparte en proporción. Se guarda en Base de datos › Clasificaciones.</p>`)}

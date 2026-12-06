@@ -1,5 +1,16 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.11.0", f: "06/12/2026", t: "Nueva identidad visual", items: [
+    "Colores corporativos: naranja #FF6A13 (acciones y destacados, siempre con texto negro), rojo #D92D20 (avisos, errores y valores negativos), verde pino #003C32 (identidad, títulos y navegación), gris humo #D9DDE1 (fondos), blanco y negro. Gráficos, quesitos, informes PDF, menú principal y avisos adaptados.",
+    "Tipografía: Gill Sans Std si está instalada en el equipo; si no, EHU Sans (incluida en la aplicación) y, como último recurso, Arial. Jerarquía de la guía: títulos en Extra Bold y Bold, texto en Regular, notas aclaratorias en cursiva y textos complementarios en Light.",
+    "Botones: principal naranja con texto negro (más claro al pasar el ratón, más oscuro al pulsar, contorno verde pino con el teclado), secundario con contorno verde pino, eliminar en rojo; esquinas de 6 px, altura mínima de 44 px y transiciones de 220 ms.",
+    "Cabecera verde pino, pie de página naranja con texto negro e icono nuevo de la aplicación.",
+  ] },
+  { v: "2.10.0", f: "06/12/2026", t: "Tendencia del patrimonio, Plan de ahorro y hipotecas completas", items: [
+    "Indicadores: «Tendencia del patrimonio a 12 meses». Recta de tendencia de los últimos 12 cierres de mes, previsión a 12 meses con rango probable del 80 %, previsión según el ahorro medio, e índice de crecimiento anual comparado con el IPC (sube, se estabiliza o baja), con tabla de interpretación y lo que haría falta ahorrar para superar el IPC.",
+    "Nueva pantalla «Plan de ahorro»: calcula cada fin de mes cuánto transferir de la cuenta de la nómina a la de gastos diarios (consumo real de los últimos meses + un margen que baja cada mes que alcanza, descontando lo que sobra), con evolución, previsión de los próximos cierres y un reto opcional de reducción del consumo.",
+    "Gestiones Hipotecarias: provincia en lugar de comunidad (los impuestos se deducen solos; el supuesto fiscal y las bonificaciones pasan a «Opciones avanzadas»), gastos netos editables, recomendación de cuota fija o variable con el coste total a euríbor −1, actual y +1, aporte necesario con lo que sobra o falta, desglose detallado de la compra y evolución del patrimonio año a año hasta pagar la hipoteca. Si ningún banco es viable, se muestran la hipoteca, la cuota y el endeudamiento de la oferta más cercana y lo que falla.",
+  ] },
   { v: "2.9.0", f: "05/12/2026", t: "Gráficos: ocultar y mostrar partidas con un clic", items: [
     "En todos los quesitos y gráficos de barras y líneas, al pulsar una partida, un concepto o una serie de la leyenda se oculta y el gráfico se recalcula sin ella (los porcentajes del quesito pasan a calcularse sobre lo visible y la escala del gráfico se ajusta). Volviendo a pulsarla se muestra de nuevo; «Mostrar todo» recupera el gráfico completo.",
     "Lo ocultado se mantiene al cambiar filtros o al actualizarse los datos durante la sesión, y se restablece al cerrar la aplicación. Los informes en PDF y por correo muestran siempre todas las partidas.",

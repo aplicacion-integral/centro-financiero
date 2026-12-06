@@ -78,3 +78,13 @@ export function gastosCompra(P) {
   return { notaria: Math.round(notaria), registro: Math.round(registro), gestoria, tasacion };
 }
 export const FUENTE_GASTOS = "Notaría, registro, gestoría y tasación: valores centrales de los rangos publicados por hablandodehipotecas.com (22/08/2026). Son estimaciones.";
+
+// Provincia (nombres del INE, como en «Indicadores») → territorio fiscal de TERRITORIOS
+const PT = { "Andalucía": ["Almería", "Cádiz", "Córdoba", "Granada", "Huelva", "Jaén", "Málaga", "Sevilla"], "Aragón": ["Huesca", "Teruel", "Zaragoza"], "Asturias": ["Asturias"],
+  "Illes Balears": ["Balears, Illes"], "Canarias": ["Palmas, Las", "Santa Cruz de Tenerife"], "Cantabria": ["Cantabria"], "Castilla-La Mancha": ["Albacete", "Ciudad Real", "Cuenca", "Guadalajara", "Toledo"],
+  "Castilla y León": ["Ávila", "Burgos", "León", "Palencia", "Salamanca", "Segovia", "Soria", "Valladolid", "Zamora"], "Cataluña": ["Barcelona", "Girona", "Lleida", "Tarragona"],
+  "Comunitat Valenciana": ["Alicante/Alacant", "Castellón/Castelló", "Valencia/València"], "Extremadura": ["Badajoz", "Cáceres"], "Galicia": ["Coruña, A", "Lugo", "Ourense", "Pontevedra"],
+  "La Rioja": ["Rioja, La"], "Comunidad de Madrid": ["Madrid"], "Región de Murcia": ["Murcia"], "Navarra": ["Navarra"], "País Vasco · Álava": ["Araba/Álava"], "País Vasco · Bizkaia": ["Bizkaia"],
+  "País Vasco · Gipuzkoa": ["Gipuzkoa"], "Ceuta": ["Ceuta"], "Melilla": ["Melilla"] };
+export const PROV_TERR = Object.fromEntries(Object.entries(PT).flatMap(([t, ps]) => ps.map((p) => [p, t])));
+export const PROVINCIAS_HIP = Object.keys(PROV_TERR).sort((a, b) => a.localeCompare(b, "es"));

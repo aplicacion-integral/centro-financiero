@@ -4,31 +4,36 @@ import { S } from "./ctx.js";
 import { staticCombo, staticDonut } from "./charts.js";
 import { computeKpis, SRC } from "./kpis.js";
 const MES3 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const FU = (f) => new URL(`../fonts/${f}`, import.meta.url).href;
+const FONTS = `@font-face{font-family:"CF Sans";font-weight:300 400;font-style:normal;src:local("Gill Sans Std"),local("GillSansStd"),url(${FU("ehu-sans.woff")}) format("woff")}
+@font-face{font-family:"CF Sans";font-weight:400;font-style:italic;src:local("Gill Sans Std Italic"),local("GillSansStd-Italic"),url(${FU("ehu-sans-italic.woff")}) format("woff")}
+@font-face{font-family:"CF Sans";font-weight:500 700;font-style:normal;src:local("Gill Sans Std Bold"),local("GillSansStd-Bold"),url(${FU("ehu-sans-bold.woff")}) format("woff")}
+@font-face{font-family:"CF Sans";font-weight:800 900;font-style:normal;src:local("Gill Sans Std ExtraBold"),local("GillSansStd-ExtraBold"),url(${FU("ehu-sans-bold.woff")}) format("woff")}`;
 const CSS = `
-@page{size:A4;margin:16mm 14mm 16mm 14mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font:8pt system-ui;color:#5B6472}@bottom-left{content:"Centro Financiero";font:8pt system-ui;color:#5B6472}}
+@page{size:A4;margin:16mm 14mm 16mm 14mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font:8pt "CF Sans",Arial,sans-serif;color:#55595E}@bottom-left{content:"Centro Financiero";font:8pt "CF Sans",Arial,sans-serif;color:#55595E}}
 @page ancha{size:A4 landscape;margin:14mm}
-*{box-sizing:border-box}body{font:9.5pt/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#00001B;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.portada{height:250mm;display:flex;flex-direction:column;justify-content:center;padding:0 10mm;background:#00003C;color:#fff;border-radius:6px}
-.portada h1{font-size:28pt;margin:0 0 4mm}.portada .sub{font-size:13pt;color:#1BEB83;margin-bottom:14mm}.portada .meta{font-size:9.5pt;color:#C9D1DA}
-.portada .big{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin:10mm 0}.portada .big div{background:rgba(255,255,255,.08);border-radius:6px;padding:5mm}.portada .big b{display:block;font-size:17pt;color:#fff}.portada .big span{font-size:8.5pt;color:#C9D1DA;text-transform:uppercase}
+*{box-sizing:border-box}body{font:9.5pt/1.45 "CF Sans",Arial,sans-serif;color:#000000;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.portada{height:250mm;display:flex;flex-direction:column;justify-content:center;padding:0 10mm;background:#003C32;color:#fff;border-radius:6px}
+.portada h1{font-size:28pt;font-weight:800;margin:0 0 4mm}.portada .sub{font-size:13pt;color:#FF6A13;margin-bottom:14mm}.portada .meta{font-size:9.5pt;color:#D9DDE1}
+.portada .big{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin:10mm 0}.portada .big div{background:rgba(255,255,255,.08);border-radius:6px;padding:5mm}.portada .big b{display:block;font-size:17pt;color:#fff}.portada .big span{font-size:8.5pt;color:#D9DDE1;text-transform:uppercase}
 section{break-before:page}section.cont{break-before:auto}.ancha{page:ancha}
-h2{font-size:15pt;color:#00003C;border-bottom:2.5px solid #1BEB83;padding-bottom:2mm;margin:0 0 4mm}h3{font-size:11pt;color:#003C32;margin:6mm 0 2mm;break-after:avoid}
-p.txt{margin:0 0 3mm;text-align:justify}.nota{color:#5B6472;font-size:8.5pt}
-.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin:3mm 0 4mm}.kp div{border:1px solid #E3E8EC;border-top:3px solid #0071FF;border-radius:4px;padding:2.5mm 3mm;break-inside:avoid}
-.kp span{display:block;font-size:7pt;font-weight:700;color:#5B6472;text-transform:uppercase}.kp b{font-size:12pt;color:#00003C}.kp small{display:block;font-size:7.5pt;color:#5B6472}
+h2{font-size:15pt;font-weight:800;color:#003C32;border-bottom:2.5px solid #FF6A13;padding-bottom:2mm;margin:0 0 4mm}h3{font-size:11pt;color:#003C32;margin:6mm 0 2mm;break-after:avoid}
+p.txt{margin:0 0 3mm;text-align:justify}.nota{color:#55595E;font-size:8.5pt}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin:3mm 0 4mm}.kp div{border:1px solid #DFE2E6;border-top:3px solid #FF6A13;border-radius:4px;padding:2.5mm 3mm;break-inside:avoid}
+.kp span{display:block;font-size:7pt;font-weight:700;color:#55595E;text-transform:uppercase}.kp b{font-size:12pt;color:#003C32}.kp small{display:block;font-size:7.5pt;color:#55595E}
 table{width:100%;border-collapse:collapse;font-size:8.5pt;margin:2mm 0 4mm;font-variant-numeric:tabular-nums}thead{display:table-header-group}tr{break-inside:avoid}
-th{background:#00003C;color:#fff;font-weight:600;text-align:left;padding:1.6mm 2mm;font-size:7.5pt;text-transform:uppercase}td{padding:1.3mm 2mm;border-bottom:.5px solid #E3E8EC;vertical-align:top}
-.r{text-align:right;white-space:nowrap}tr.tot td{font-weight:700;background:#F0F4F8;border-top:1.5px solid #00003C}tr.mh td{background:#003C32;color:#fff;font-weight:700;font-size:9pt}tr.dh td{background:#EEF3F8;font-weight:700;color:#00003C}
-.pos{color:#0A7F55}.neg{color:#B42318}.gris{color:#5B6472}
-.pchart{break-inside:avoid;margin:2mm 0 4mm}.pchart .legend{font-size:7.5pt;color:#5B6472;margin-bottom:1mm}.lg{margin-right:4mm}.lg i,.pdonut i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:1.5mm}
+th{background:#003C32;color:#fff;font-weight:600;text-align:left;padding:1.6mm 2mm;font-size:7.5pt;text-transform:uppercase}td{padding:1.3mm 2mm;border-bottom:.5px solid #DFE2E6;vertical-align:top}
+.r{text-align:right;white-space:nowrap}tr.tot td{font-weight:700;background:#F0F1F3;border-top:1.5px solid #003C32}tr.mh td{background:#003C32;color:#fff;font-weight:700;font-size:9pt}tr.dh td{background:#F0F1F3;font-weight:700;color:#003C32}
+.pos{color:#003C32}.neg{color:#D92D20}.gris{color:#55595E}
+.pchart{break-inside:avoid;margin:2mm 0 4mm}.pchart .legend{font-size:7.5pt;color:#55595E;margin-bottom:1mm}.lg{margin-right:4mm}.lg i,.pdonut i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:1.5mm}
 .pdonut{display:flex;gap:4mm;align-items:center;break-inside:avoid}.pdonut svg{width:38mm;height:38mm;flex:0 0 auto}.pdonut table{margin:0;flex:1;font-size:7.8pt}.pdonut td{padding:.8mm 1.2mm}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.chip{display:inline-block;padding:0 2mm;border-radius:6px;font-size:7.5pt;font-weight:700}
-.ch-ok{background:#D1FBE6;color:#003C32}.ch-w{background:#FFE8CC;color:#B45309}.ch-c{background:#FDE2E1;color:#B42318}.ch-i{background:#D6E8FF;color:#0050B5}
-@media screen{body{background:#E6E9ED}.hoja{max-width:210mm;margin:8mm auto;background:#fff;padding:12mm;box-shadow:0 2px 12px rgba(0,0,0,.15)}.barra{position:sticky;top:0;background:#00003C;color:#fff;padding:3mm 6mm;font:10pt system-ui;display:flex;gap:4mm;align-items:center;z-index:9}.barra button{font:600 10pt system-ui;padding:2mm 4mm;border-radius:6px;border:0;background:#1BEB83;color:#00003C;cursor:pointer}}
+.ch-ok{background:#E6ECEA;color:#003C32}.ch-w{background:#FFF0E7;color:#B24A0D}.ch-c{background:#FBEAE9;color:#D92D20}.ch-i{background:#E6ECEA;color:#003C32}
+@media screen{body{background:#E4E7EA}.hoja{max-width:210mm;margin:8mm auto;background:#fff;padding:12mm;box-shadow:0 2px 12px rgba(0,0,0,.15)}.barra{position:sticky;top:0;background:#003C32;color:#fff;padding:3mm 6mm;font:10pt "CF Sans",Arial,sans-serif;display:flex;gap:4mm;align-items:center;z-index:9}.barra button{font:700 10pt "CF Sans",Arial,sans-serif;background:#FF6A13;color:#000;border:0;border-radius:6px;padding:2.5mm 5mm;cursor:pointer;min-height:44px}.barra button:hover{background:#FF914D}.barra button:active{background:#E65A0B}}
 @media print{.barra{display:none}.hoja{padding:0}}`;
 const sg = (v) => (v > 0.004 ? "pos" : v < -0.004 ? "neg" : "");
 export function openPrint(title, body, salida = "imprimir") {
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body><div class="barra"><b>${esc(title)}</b><span>Para guardarlo en PDF elija «Guardar como PDF» en el destino de impresión.</span><button id="imprimir">Imprimir / Guardar PDF</button></div><div class="hoja">${body}</div></body></html>`;
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${FONTS}${CSS}</style></head><body><div class="barra"><b>${esc(title)}</b><span>Para guardarlo en PDF elija «Guardar como PDF» en el destino de impresión.</span><button id="imprimir">Imprimir / Guardar PDF</button></div><div class="hoja">${body}</div></body></html>`;
   // Para enviarlo por correo: el mismo documento, con el botón de imprimir funcionando al abrir el archivo adjunto
   if (salida === "html") return { title, html: html.replace("</body>", `<script>document.getElementById("imprimir")?.addEventListener("click",function(){print()})</script></body>`) };
   const w = window.open("", "_blank");
@@ -66,10 +71,10 @@ export function economicReport({ y, registro = true, salida }) {
     ${table([{ t: "Mes" }, { t: "Ingresos", r: 1 }, { t: "Gastos", r: 1 }, { t: "Ahorro", r: 1 }, { t: "Tasa", r: 1 }, { t: "Ahorro acum.", r: 1 }, { t: "Patrimonio", r: 1 }, { t: "Oper.", r: 1 }, { t: "Comentario" }],
       meses.map((m) => tr([MESES[m.m], { v: eur(m.ing), c: "r" }, { v: eur(m.gas), c: "r" }, { v: seur(m.aho), c: "r " + sg(m.aho) }, { v: pc(m.tasa), c: "r" }, { v: seur(m.acum), c: "r" }, { v: eur(m.pfin), c: "r" }, { v: m.n, c: "r" }, `<span class="nota">${comentMes(m.m)}</span>`])),
       tr(["Total", { v: eur(Y.ing), c: "r" }, { v: eur(Y.gas), c: "r" }, { v: seur(Y.aho), c: "r" }, { v: pc(Y.tasa), c: "r" }, "", { v: eur(Y.pfin), c: "r" }, { v: Y.n, c: "r" }, ""], "tot"))}
-    <h3>Ingresos, gastos y ahorro acumulado</h3>${staticCombo({ labels: MES3, bars: [{ name: "Ingresos", color: "#1BEB83", values: Y.months.map((m) => (m.fut ? null : m.ing)) }, { name: "Gastos", color: "#00003C", values: Y.months.map((m) => (m.fut ? null : m.gas)) }], lines: [{ name: "Ahorro acumulado", color: "#0071FF", values: Y.months.map((m) => (m.fut ? null : m.acum)) }] })}
+    <h3>Ingresos, gastos y ahorro acumulado</h3>${staticCombo({ labels: MES3, bars: [{ name: "Ingresos", color: "#73948E", values: Y.months.map((m) => (m.fut ? null : m.ing)) }, { name: "Gastos", color: "#003C32", values: Y.months.map((m) => (m.fut ? null : m.gas)) }], lines: [{ name: "Ahorro acumulado", color: "#FF6A13", values: Y.months.map((m) => (m.fut ? null : m.acum)) }] })}
     <h3>Evolución del patrimonio a fin de mes</h3>${staticCombo({ labels: MES3, lines: [{ name: "Patrimonio", color: "#003C32", values: Y.months.map((m) => m.pfin) }], height: 200 })}</section>`;
   h += `<section><h2>3. Reparto del gasto y del ingreso</h2><div class="dos"><div><h3>Gastos por categoría</h3>${staticDonut(Y.gasCat)}</div><div><h3>Ingresos por categoría</h3>${staticDonut(Y.ingCat)}</div></div>
-    <h3>Regla 50/30/20 (sobre ingresos)</h3><p class="txt">${regla}</p>${staticDonut([{ k: "Necesidades", v: Y.nec, color: "#00003C" }, { k: "Deseos", v: Y.des, color: "#0071FF" }, { k: "Ahorro", v: Math.max(0, Y.aho), color: "#1BEB83" }, { k: "Gasto sin clasificar", v: Y.sinBloque, color: "#C9D1DA" }])}</section>`;
+    <h3>Regla 50/30/20 (sobre ingresos)</h3><p class="txt">${regla}</p>${staticDonut([{ k: "Necesidades", v: Y.nec, color: "#003C32" }, { k: "Deseos", v: Y.des, color: "#FF6A13" }, { k: "Ahorro", v: Math.max(0, Y.aho), color: "#73948E" }, { k: "Gasto sin clasificar", v: Y.sinBloque, color: "#D9DDE1" }])}</section>`;
   const matrix = (trans, titulo) => { const A = E.analysis({ dim: "categoria", trans, y }); return `<h3>${titulo}</h3>${table([{ t: "Categoría" }, ...MES3.map((m) => ({ t: m, r: 1 })), { t: "Total", r: 1 }, { t: "%", r: 1 }],
     A.list.map((r) => tr([esc(r.k), ...r.m.map((v) => ({ v: v ? Math.round(v).toLocaleString("es-ES") : "·", c: "r" })), { v: eur(r.total), c: "r" }, { v: pc(r.pct), c: "r" }])), tr(["Total", ...A.col.map((v) => ({ v: Math.round(v).toLocaleString("es-ES"), c: "r" })), { v: eur(A.tot), c: "r" }, ""], "tot"))}`; };
   h += `<section class="ancha"><h2>4. Análisis por categoría</h2><p class="txt">Importes mensuales en euros (redondeados) por categoría. Los totales y porcentajes incluyen céntimos.</p>${matrix("Gasto", "Gastos por categoría y mes")}${matrix("Ingreso", "Ingresos por categoría y mes")}</section>`;

@@ -36,16 +36,16 @@ export function renderInv(view) {
     <label class="sel">Año <select id="iv-y">${opt(years.map((y) => [y, y]), F.y)}</select></label>
     <label class="sel">Reparto por <select id="iv-p">${opt([["activo", "Activo"], ["tipo", "Tipo de activo"], ["broker", "Bróker"]], F.por)}</select></label></div></div>
   <div class="grid kpis k4">
-    ${kpi("Vale ahora", eur(T.valor), lab, "", "#0071FF")}${kpi("Aportado por usted", eur(T.aportado), "Neto: aportaciones − retiradas")}
-    ${kpi("Ganancia / pérdida total", seur(T.ganancia), T.aportado > 0 ? pct(T.ganancia / T.aportado) + " sobre lo aportado" : "", sgn(T.ganancia), "#1BEB83")}
-    ${kpi("Efectivo disponible", eur(T.efectivo), "Para comprar sin traspasar más", T.efectivo < -0.005 ? "#B42318" : "")}
+    ${kpi("Vale ahora", eur(T.valor), lab, "", "#FF6A13")}${kpi("Aportado por usted", eur(T.aportado), "Neto: aportaciones − retiradas")}
+    ${kpi("Ganancia / pérdida total", seur(T.ganancia), T.aportado > 0 ? pct(T.ganancia / T.aportado) + " sobre lo aportado" : "", sgn(T.ganancia), "#73948E")}
+    ${kpi("Efectivo disponible", eur(T.efectivo), "Para comprar sin traspasar más", T.efectivo < -0.005 ? "#D92D20" : "")}
     ${kpi("Ganancia latente", seur(latente), "Posiciones abiertas, a último precio", sgn(latente))}${kpi("Realizada + dividendos", seur(realiz), "Ventas y cobros ya hechos", sgn(realiz))}
     ${kpi(`Resultado de ${F.y} por precios`, seur(pygAno), "Variación del valor sin contar traspasos", sgn(pygAno))}${kpi(`Traspasos ${F.y}`, `${eur(entAno)} / ${eur(salAno)}`, "Entradas al bróker / salidas")}</div>
   <div class="grid two">
-    ${card(`Movimientos entre el bróker y sus cuentas · ${F.y}`, combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Entradas al bróker", color: "#0071FF", values: M.map((x) => x?.entradas ?? null) }, { name: "Salidas a otras cuentas", color: "#F87171", values: M.map((x) => (x ? -x.salidas : null)) }], lines: [{ name: "Aportado acumulado", color: "#00003C", values: M.map((x) => x?.aportado ?? null) }] }))}
-    ${card(`Ganancias y pérdidas por variación de precios · ${F.y}`, combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Resultado del mes", color: (v) => (v >= 0 ? "#1BEB83" : "#F87171"), values: M.map((x) => x?.pyg ?? null) }], lines: [{ name: "Acumulado del año", color: "#003C32", values: pygAcc }] }))}</div>
+    ${card(`Movimientos entre el bróker y sus cuentas · ${F.y}`, combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Entradas al bróker", color: "#FF6A13", values: M.map((x) => x?.entradas ?? null) }, { name: "Salidas a otras cuentas", color: "#D92D20", values: M.map((x) => (x ? -x.salidas : null)) }], lines: [{ name: "Aportado acumulado", color: "#003C32", values: M.map((x) => x?.aportado ?? null) }] }))}
+    ${card(`Ganancias y pérdidas por variación de precios · ${F.y}`, combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Resultado del mes", color: (v) => (v >= 0 ? "#73948E" : "#D92D20"), values: M.map((x) => x?.pyg ?? null) }], lines: [{ name: "Acumulado del año", color: "#003C32", values: pygAcc }] }))}</div>
   <div class="grid two">
-    ${card("Lo que vale frente a lo aportado", combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Aportado", color: "#C9D1DA", values: M.map((x) => x?.aportado ?? null) }], lines: [{ name: "Valor", color: "#00003C", values: M.map((x) => x?.valor ?? null) }, { name: "Efectivo", color: "#0071FF", values: M.map((x) => x?.efectivo ?? null) }] }))}
+    ${card("Lo que vale frente a lo aportado", combo({ labels: M.map((_, i) => MES3[i]), bars: [{ name: "Aportado", color: "#D9DDE1", values: M.map((x) => x?.aportado ?? null) }], lines: [{ name: "Valor", color: "#003C32", values: M.map((x) => x?.valor ?? null) }, { name: "Efectivo", color: "#FF6A13", values: M.map((x) => x?.efectivo ?? null) }] }))}
     ${card(`Reparto del valor por ${{ activo: "activo", tipo: "tipo de activo", broker: "bróker" }[F.por]}`, donut(reparto, { center: "Valor" }))}</div>
   ${card("Posiciones", `<div id="iv-pos"></div><p class="hint">Pulse un activo para ver la evolución de su precio y sus operaciones. Con títulos y precio, el valor es títulos × último precio; las posiciones antiguas sin títulos se valoran con su última valoración en euros.</p>`)}
   ${card(`Mes a mes · ${F.y}`, `<div id="iv-mes"></div>`)}
@@ -83,7 +83,7 @@ function historiaActivo(p) {
   const E = S.E, pts = E.preciosDe(p.nombre), os = E.ops.filter((o) => o.activo === p.nombre);
   const last = pts.slice(-40);
   modal(`${esc(p.nombre)}${p.identificador ? " · " + esc(p.identificador) : ""}`, `<div class="grid kpis k4">${kpi("Títulos", num6(p.unidades))}${kpi("Precio medio", p.precioMedio == null ? "—" : eur(p.precioMedio))}${kpi("Último precio", p.ultimoPrecio == null ? "—" : eur(p.ultimoPrecio), p.valorado ? fdate(p.valorado.fecha) : "")}${kpi("Valor", eur(p.valor), seur(p.latente) + " latente", sgn(p.latente))}</div>
-    ${last.length > 1 ? combo({ labels: last.map((x) => fdate(x.fecha).slice(0, 5)), lines: [{ name: "Precio por título", color: "#0071FF", values: last.map((x) => x.precio) }], bars: [] }) : `<p class="hint">Anote precios del activo (Anotar › Precio / valoración) para ver su evolución.</p>`}
+    ${last.length > 1 ? combo({ labels: last.map((x) => fdate(x.fecha).slice(0, 5)), lines: [{ name: "Precio por título", color: "#FF6A13", values: last.map((x) => x.precio) }], bars: [] }) : `<p class="hint">Anote precios del activo (Anotar › Precio / valoración) para ver su evolución.</p>`}
     <h3>Operaciones</h3><ul class="rows">${os.map((o) => `<li><div><b>${esc(o.operacion)}${o.unidades ? ` · ${num6(o.unidades)} títulos a ${eur(o.precio ?? o.importe / o.unidades)}` : ""}</b><small>${fdate(o.fecha)} ${o.hora || ""}${o.comisiones ? " · comisión " + eur(o.comisiones) : ""}</small></div><span class="amt">${eur(o.importe)}</span></li>`).join("") || `<li><div class="hint">Sin operaciones.</div></li>`}</ul>
     <div class="btns"><button class="pri" data-an="valoracion">Anotar precio</button><button data-an="operacion">Comprar / vender</button></div>`, { wide: true, onMount: (d) => d.querySelectorAll("[data-an]").forEach((b) => (b.onclick = () => { closeModal(); ctx.anotar(b.dataset.an); })) });
 }

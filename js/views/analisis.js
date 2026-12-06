@@ -26,7 +26,7 @@ function general(view, head) {
     ${signed ? `<div class="banner">Con «${esc(A.trans)}» los importes llevan signo según su efecto en la cuenta (entradas + / salidas −). Incluye las operaciones no procesables (traspasos y ajustes).</div>` : ""}
     <div class="grid kpis k4">${kpi(`Total ${A.trans.toLowerCase()} ${A.y}`, fm(R.tot))}${kpi("Operaciones", R.xs.length)}${kpi("Media mensual", fm(R.tot / R.mesesT), `${R.mesesT} meses`)}${kpi(`Elementos de «${dimT}»`, R.list.length)}</div>
     <div class="grid two">${card(`Reparto por ${dimT.toLowerCase()} · ${A.mes < 0 ? A.y : MESES[A.mes] + " " + A.y}`, donut(donutItems, { center: A.trans, key: "reparto-" + A.trans }))}
-    ${card("Evolución mensual", combo({ key: "evolucion", labels: MES3, bars: R.list.slice(0, 5).map((r, i) => ({ name: r.k, color: PIE[i], values: r.m })) , lines: [{ name: "Total", color: "#B42318", values: R.col }] }))}</div>
+    ${card("Evolución mensual", combo({ key: "evolucion", labels: MES3, bars: R.list.slice(0, 5).map((r, i) => ({ name: r.k, color: PIE[i], values: r.m })) , lines: [{ name: "Total", color: "#D92D20", values: R.col }] }))}</div>
     ${card(`Detalle por ${dimT.toLowerCase()} y mes`, `<div id="a-t"></div><p class="hint">Pulse una fila para ver sus movimientos.</p>`)}`;
   mountTable($("#a-t"), { rows: R.list, search: true, sort: { k: "total", d: -1 }, onRow: (r) => detalle(r, R),
     cols: [{ k: "k", t: dimT, f: (v) => `<b>${esc(v)}</b>` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", s: (r) => r.m[i], f: (v, r) => (r.m[i] ? fm(r.m[i]).replace(" €", "") : "·") })),
@@ -53,13 +53,13 @@ function bancos(view, head) {
   const shown = BK.ocultarBaja ? rows.filter((r) => r.estado !== "Baja") : rows;
   view.innerHTML = `${head}<div class="filters f3"><label class="sel">Año <select id="b-y">${yearOpts(years(), BK.y)}</select></label>
     <label class="sel">Agrupar por <select id="b-g">${opt(Object.entries(G), BK.grp)}</select></label><label class="chk"><input type="checkbox" id="b-o" ${BK.ocultarBaja ? "checked" : ""}> Ocultar cuentas de baja</label></div>
-    <div class="grid kpis k4">${kpi("Saldo a 01/01", eur(tot("ini")))}${kpi("Entradas del año", eur(tot("ent")), "Incluye traspasos", OK)}${kpi("Salidas del año", eur(tot("sal")), "Incluye traspasos", RED, "#B42318")}${kpi("Saldo actual / al cierre", eur(tot("fin")), seur(tot("fin") - tot("ini")), "", "#00003C")}</div>
+    <div class="grid kpis k4">${kpi("Saldo a 01/01", eur(tot("ini")))}${kpi("Entradas del año", eur(tot("ent")), "Incluye traspasos", OK)}${kpi("Salidas del año", eur(tot("sal")), "Incluye traspasos", RED, "#D92D20")}${kpi("Saldo actual / al cierre", eur(tot("fin")), seur(tot("fin") - tot("ini")), "", "#003C32")}</div>
     ${card("Resumen por cuenta (movimientos brutos, con traspasos)", `<div id="b-r"></div>`)}
     ${card("Saldo a fin de cada mes", `<div id="b-m"></div>`)}
     ${card("Evolución de los saldos", combo({ key: "saldos", labels: MES3, lines: act.slice(0, 7).map((r, i) => ({ name: r.nombre, color: PIE[i], values: r.months.map((m) => m?.saldo ?? null) })) }))}
     ${card("Detalle de una cuenta", `<div class="filters"><select id="b-c">${opt(rows.map((r) => r.nombre), BK.cuenta)}</select></div>
-      ${det ? `<div class="grid kpis k4">${kpi("Saldo 01/01", eur(det.ini))}${kpi("Entradas", eur(det.ent), "", OK)}${kpi("Salidas", eur(det.sal), "", RED, "#B42318")}${kpi("Saldo", eur(det.fin))}</div>
-      ${combo({ labels: MES3, bars: [{ name: "Entradas", color: "#1BEB83", values: det.months.map((m) => m?.ent ?? null) }, { name: "Salidas", color: "#00003C", values: det.months.map((m) => (m ? -m.sal : null)) }], lines: [{ name: "Saldo", color: "#0071FF", values: det.months.map((m) => m?.saldo ?? null) }] })}<div id="b-h"></div>` : ""}`)}`;
+      ${det ? `<div class="grid kpis k4">${kpi("Saldo 01/01", eur(det.ini))}${kpi("Entradas", eur(det.ent), "", OK)}${kpi("Salidas", eur(det.sal), "", RED, "#D92D20")}${kpi("Saldo", eur(det.fin))}</div>
+      ${combo({ labels: MES3, bars: [{ name: "Entradas", color: "#73948E", values: det.months.map((m) => m?.ent ?? null) }, { name: "Salidas", color: "#003C32", values: det.months.map((m) => (m ? -m.sal : null)) }], lines: [{ name: "Saldo", color: "#FF6A13", values: det.months.map((m) => m?.saldo ?? null) }] })}<div id="b-h"></div>` : ""}`)}`;
   mountTable($("#b-r"), { rows: shown, sort: { k: "fin", d: -1 }, search: true, group: grp, onRow: (r) => { BK.cuenta = r.nombre; bancos(view, head); },
     cols: [{ k: "nombre", t: "Cuenta", f: (v, r) => `<b>${esc(v)}</b><small>${esc(r.tipoCuenta || "")}</small>` }, { k: "estado", t: "Estado", f: estadoChip }, { k: "ini", t: "Saldo 01/01", a: "r", f: eur },
       { k: "ent", t: "Entradas", a: "r", f: eur }, { k: "sal", t: "Salidas", a: "r", f: eur }, { k: "fin", t: "Saldo", a: "r", f: (v) => `<b>${eur(v)}</b>` }, { k: "var", t: "Variación", a: "r", s: (r) => r.fin - r.ini, f: (v, r) => `<span style="color:${sgn(r.fin - r.ini)}">${seur(r.fin - r.ini)}</span>` }, { k: "n", t: "Mov.", a: "r" }, { k: "peso", t: "Peso", a: "r", f: (v) => pc(v) }],
@@ -74,8 +74,8 @@ function patrimonio(view, head) {
   const E = S.E, R = E.patrimony(P.y, Math.min(P.m0, P.m1), Math.max(P.m0, P.m1));
   view.innerHTML = `${head}<div class="filters f3"><label class="sel">Año <select id="p-y">${yearOpts(years(), P.y)}</select></label>
     <label class="sel">Desde <select id="p-0">${opt(MESES.map((m, i) => [i, m]), P.m0)}</select></label><label class="sel">Hasta <select id="p-1">${opt(MESES.map((m, i) => [i, m]), P.m1)}</select></label></div>
-    <div class="grid kpis k4">${kpi(`Patrimonio a ${fdate(R.prev)}`, eur(R.pini))}${kpi(`Patrimonio a ${fdate(R.b)}`, eur(R.pfin), "", "", "#00003C")}
-      ${kpi("Variación", seur(R.varia), R.variaPct != null ? pct(R.variaPct, 1) : "", sgn(R.varia), "#003C32")}${kpi("Ahorro del periodo", seur(R.aho), R.ing > 0 ? "Tasa " + pc(R.aho / R.ing) : "", sgn(R.aho), "#1BEB83")}</div>
+    <div class="grid kpis k4">${kpi(`Patrimonio a ${fdate(R.prev)}`, eur(R.pini))}${kpi(`Patrimonio a ${fdate(R.b)}`, eur(R.pfin), "", "", "#003C32")}
+      ${kpi("Variación", seur(R.varia), R.variaPct != null ? pct(R.variaPct, 1) : "", sgn(R.varia), "#003C32")}${kpi("Ahorro del periodo", seur(R.aho), R.ing > 0 ? "Tasa " + pc(R.aho / R.ing) : "", sgn(R.aho), "#73948E")}</div>
     <div class="grid two">${card("¿De dónde viene la variación?", `<ul class="rows">
         <li><div><b>Ingresos</b><small>Sin no procesables</small></div><span class="amt" style="color:${OK}">${seur(R.ing)}</span></li>
         <li><div><b>Gastos</b><small>Sin no procesables</small></div><span class="amt" style="color:${RED}">${seur(-R.gas)}</span></li>
@@ -83,7 +83,7 @@ function patrimonio(view, head) {
         ${Math.abs(R.otros) > 0.004 ? `<li><div><b>Otros ajustes</b><small>No procesables sin pareja y diferencias</small></div><span class="amt">${seur(R.otros)}</span></li>` : ""}
         <li><div><b>Variación del patrimonio</b></div><span class="amt"><b style="color:${sgn(R.varia)}">${seur(R.varia)}</b></span></li></ul>`)}
       ${card("Composición por tipo de cuenta", donut(R.porTipo, { center: "Patrimonio" }))}</div>
-    ${card("Evolución mensual", combo({ labels: R.months.map((m) => MES3[m.m]), bars: [{ name: "Ahorro del mes", color: (v) => (v >= 0 ? "#1BEB83" : "#F87171"), values: R.months.map((m) => (m.fut ? null : m.aho)) }], lines: [{ name: "Patrimonio", color: "#00003C", values: R.months.map((m) => (m.fut ? null : m.pfin)) }] }))}
+    ${card("Evolución mensual", combo({ labels: R.months.map((m) => MES3[m.m]), bars: [{ name: "Ahorro del mes", color: (v) => (v >= 0 ? "#73948E" : "#D92D20"), values: R.months.map((m) => (m.fut ? null : m.aho)) }], lines: [{ name: "Patrimonio", color: "#003C32", values: R.months.map((m) => (m.fut ? null : m.pfin)) }] }))}
     ${card("Patrimonio por años", `<div id="p-a"></div>`)}`;
   mountTable($("#p-a"), { rows: R.multi, sort: { k: "y", d: -1 }, cols: [{ k: "y", t: "Año", f: (v) => `<b>${v}</b>` }, { k: "ing", t: "Ingresos", a: "r", f: eur }, { k: "gas", t: "Gastos", a: "r", f: eur }, { k: "aho", t: "Ahorro", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "pfin", t: "Patrimonio al cierre", a: "r", f: (v) => `<b>${eur(v)}</b>` }, { k: "n", t: "Operaciones", a: "r" }] });
   $("#p-y").onchange = (e) => { P.y = +e.target.value; patrimonio(view, head); }; $("#p-0").onchange = (e) => { P.m0 = +e.target.value; patrimonio(view, head); }; $("#p-1").onchange = (e) => { P.m1 = +e.target.value; patrimonio(view, head); };

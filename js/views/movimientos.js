@@ -10,7 +10,7 @@ const VISTAS = [["lista", "Lista completa"], ["dia", "Por días"], ["mes", "Por 
 export function recLine(r) {
   const p = S.pending.has(r.id) ? `<em class="pend" title="Pendiente de sincronizar">●</em>` : "";
   if (r.tipo === "registro") { const x = S.E.L.find((l) => l.id === r.id); const v = x?.flow ?? null;
-    return `<li class="item" data-id="${r.id}"><div><b>${esc(r.titulo || r.concepto)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt" style="color:${!x?.sen ? "#B45309" : x.pat === "Sin efecto" ? "#5B6472" : v >= 0 ? OK : RED}">${!x?.sen ? "¿concepto?" : seur(v)}</span>${p}</li>`; }
+    return `<li class="item" data-id="${r.id}"><div><b>${esc(r.titulo || r.concepto)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt" style="color:${!x?.sen ? "#B24A0D" : x.pat === "Sin efecto" ? "#55595E" : v >= 0 ? OK : RED}">${!x?.sen ? "¿concepto?" : seur(v)}</span>${p}</li>`; }
   if (r.tipo === "operacion") return `<li class="item" data-id="${r.id}"><div><b>${esc(r.operacion)} · ${esc(r.activo)}</b><small>Inversión · ${fdate(r.fecha)} ${r.hora || ""}${r.comisiones ? " · comisión " + eur(r.comisiones) : ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt">${eur(r.importe)}</span>${p}</li>`;
   return `<li class="item" data-id="${r.id}"><div><b>Valoración · ${esc(r.activo || "Total de la cuenta")}</b><small>${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt">${eur(r.valor)}</span>${p}</li>`;
 }
@@ -61,7 +61,7 @@ export function renderMovs(view) {
       <label class="chk"><input type="checkbox" id="f-inc" ${F.incid ? "checked" : ""}> Solo con incidencias (${nInc})</label>
       ${activos ? `<button id="f-clr" class="mini">Quitar filtros</button>` : ""}
     </div></div>
-  <div class="grid kpis k5">${kpi("Registros", rs.length.toLocaleString("es-ES"))}${kpi("Ingresos", eur(sum("ing")), "Sin no procesables", OK)}${kpi("Gastos", eur(sum("gas")), "Sin no procesables", RED, "#B42318")}${kpi("Entradas en cuentas", eur(ent), "Incluye traspasos")}${kpi("Salidas de cuentas", eur(sal), "Incluye traspasos")}</div>
+  <div class="grid kpis k5">${kpi("Registros", rs.length.toLocaleString("es-ES"))}${kpi("Ingresos", eur(sum("ing")), "Sin no procesables", OK)}${kpi("Gastos", eur(sum("gas")), "Sin no procesables", RED, "#D92D20")}${kpi("Entradas en cuentas", eur(ent), "Incluye traspasos")}${kpi("Salidas de cuentas", eur(sal), "Incluye traspasos")}</div>
   <div id="mv"></div>`;
   const wide = window.innerWidth >= 760;
   const keyF = { dia: (r) => r.fecha, mes: (r) => r.fecha.slice(0, 7), cuenta: (r) => r.cuenta || "(sin cuenta)", concepto: (r) => r.concepto || "(sin concepto)", categoria: (r) => r.categoria || "(sin categoría)", tr: (r) => r.tr }[F.vista];
@@ -81,13 +81,13 @@ export function renderMovs(view) {
       group: keyF ? { key: keyF, label: (k, g) => gchk(k) + labF(k, g), order: ordF, sums: { v: sumV } } : null,
       cols: [...(F.sel ? [{ k: "_s", t: "", nos: true, f: (v, r) => rchk(r.id) }] : []), { k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora}</small>`, s: (r) => r.st }, { k: "titulo", t: "Título", f: (v, r) => `<b>${esc(v)}</b>${clip(r.id)}${S.pending.has(r.id) ? ' <em class="pend" title="Pendiente de sincronizar">●</em>' : ""}${r.notas ? `<small>${esc(r.notas)}</small>` : ""}` },
         { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto" }, { k: "tr", t: "Transacción", f: (v) => chip(v, v === "Gasto" ? "g" : v === "Ingreso" ? "i" : v === "Inversión" || v === "Valoración" ? "s" : "n") }, { k: "categoria", t: "Categoría" },
-        { k: "v", t: "Importe", a: "r", s: (r) => r.v ?? r.valor, f: (v, r) => (r.tipo === "valoracion" ? `<span class="muted">${eur(r.valor)}</span>` : `<b style="color:${r.neutral ? "#5B6472" : sgn(v)}">${seur(v)}</b>`) },
+        { k: "v", t: "Importe", a: "r", s: (r) => r.v ?? r.valor, f: (v, r) => (r.tipo === "valoracion" ? `<span class="muted">${eur(r.valor)}</span>` : `<b style="color:${r.neutral ? "#55595E" : sgn(v)}">${seur(v)}</b>`) },
         { k: "saldo", t: "Saldo cuenta", a: "r", f: (v) => (v == null ? "" : eur(v)) }, { k: "control", t: "Control", f: (v) => (v === "OK" ? "" : avisoChip(v)) }] });
   } else {
     const groups = new Map(); const lim = rs.slice(0, F.show);
     lim.forEach((r) => { const k = keyF ? keyF(r) : "Todos"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const ks = [...groups.keys()].sort(keyF ? ordF : () => 0);
-    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? gchk(k) + labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}">${rchk(r.id)}<div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}${clip(r.id)}</small></div><span class="amt" style="color:${r.neutral ? "#5B6472" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
+    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? gchk(k) + labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}">${rchk(r.id)}<div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}${clip(r.id)}</small></div><span class="amt" style="color:${r.neutral ? "#55595E" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
       + (rs.length > F.show ? `<div class="btns center"><button id="more-r">Mostrar más (${rs.length - F.show} restantes)</button></div>` : "");
     if (F.sel) $("#mv").querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = (e) => { if (!e.target.closest("input")) toggle(li.dataset.id); })); else bindItems($("#mv")); $("#more-r") && ($("#more-r").onclick = () => { F.show += 300; renderMovs(view); });
   }

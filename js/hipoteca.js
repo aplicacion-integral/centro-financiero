@@ -115,3 +115,22 @@ function analizarBase(o, P, perfil, euribor, v, ajGastos) {
   let cRev = c0; if (o.tipo !== "fija" && k < n) cRev = cuota(pendiente(L, tIni, n, k), Math.max(0, euribor + (dif || 0)), n - k);
   return { plazo, fin, cRef: Math.max(c0, cRev), ahorroNec: P - L + costesCompra(P, v, ajGastos).total + (o.apertura || 0) };
 }
+
+// ------------------------------------------------------------------ calendario de pagos y coste con otro euríbor
+// Cuadro de amortización mes a mes de un análisis «r» (de analizar) con el euríbor «e» constante tras el periodo inicial,
+// agregado por años: cuotas pagadas, intereses, capital amortizado y capital pendiente al final de cada año.
+export function calendario(r, e) {
+  const { L, n, k, tIni, dif, o } = r; if (!(L > 0) || !(n > 0)) return [];
+  const tras = Math.max(0, e + (dif || 0)), c0 = cuota(L, tIni, n), Lk = o.tipo !== "fija" && k < n ? pendiente(L, tIni, n, k) : 0, c1 = Lk ? cuota(Lk, tras, n - k) : c0;
+  const anos = []; let P = L, A = null;
+  for (let m = 0; m < n; m++) {
+    const variable = o.tipo !== "fija" && m >= k, t = variable ? tras : tIni, c = variable ? c1 : c0;
+    const int = (P * t) / 1200, am = Math.min(P, c - int); P = Math.max(0, P - am);
+    if (m % 12 === 0) anos.push((A = { ano: m / 12 + 1, cuotas: 0, intereses: 0, amortizado: 0, pendiente: 0, cuotaMes: c }));
+    A.cuotas += c; A.intereses += int; A.amortizado += am; A.pendiente = P;
+  }
+  return anos;
+}
+export const interesesCon = (r, e) => calendario(r, e).reduce((s, a) => s + a.intereses, 0);
+// Coste total (intereses + impuestos + gastos + apertura) con un euríbor distinto del actual
+export const costeCon = (r, e) => interesesCon(r, e) + r.compra.total + (r.o.apertura || 0);
