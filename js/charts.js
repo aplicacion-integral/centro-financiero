@@ -64,7 +64,10 @@ export function comboSvg(spec, W) {
   const H = spec.height || 230, money = spec.money !== false, L = W < 420 ? 44 : 56, R = 12, T = 12, B = 26;
   const { labels, bars = [], lines = [] } = spec;
   const vals = [...bars, ...lines].flatMap((s) => s.values.filter((v) => v != null && isFinite(v)));
-  let mn = Math.min(0, ...vals), mx = Math.max(0, ...vals); if (mx === mn) mx = mn + 1;
+  let mn = Math.min(0, ...vals), mx = Math.max(0, ...vals);
+  // sinCero: en gráficos solo de líneas, la escala se ajusta a los datos (para ver diferencias pequeñas entre series grandes)
+  if (spec.sinCero && !bars.length && vals.length) { const a = Math.min(...vals), b = Math.max(...vals), m = (b - a) * 0.15 || Math.abs(a) * 0.02 || 1; mn = a - m; mx = b + m; }
+  if (mx === mn) mx = mn + 1;
   const step = niceStep((mx - mn) / (H < 200 ? 3 : 4)); mn = Math.floor(mn / step) * step; mx = Math.ceil(mx / step) * step;
   const y = (v) => T + (H - T - B) * (1 - (v - mn) / (mx - mn)); const n = labels.length, cw = (W - L - R) / Math.max(1, n); const x = (i) => L + cw * (i + 0.5);
   let g = "";

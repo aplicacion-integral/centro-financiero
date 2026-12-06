@@ -1,5 +1,10 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.15.0", f: "06/12/2026", t: "Plan de ahorro rehecho: repartos, gastos y simulación", items: [
+    "Repartos mensuales desde la cuenta principal (detectados o añadidos a mano): traspasos a cada cuenta y gastos fijos, con lo programado frente a lo real y las transferencias de apoyo. Aviso cuando a la cuenta de gastos se le pasa más de lo programado.",
+    "Gastos medios de la cuenta de gastos por concepto o categoría (media mensual y total del año), con un objetivo editable por partida y recorte en porcentaje para todas.",
+    "Simulación a 2, 6 o 12 meses del patrimonio como ahora y con los recortes, del saldo de la cuenta de gastos y de lo que se queda en la principal. Se recalcula al instante.",
+  ] },
   { v: "2.14.0", f: "06/12/2026", t: "Información en la cabecera, privacidad y condiciones", items: [
     "El pie de página vuelve a ser una franja fija con el usuario y su estado, la fecha y hora y la versión.",
     "«ⓘ Más información» pasa a la cabecera, bajo el nombre de la aplicación. Abre «Sobre la herramienta», «Manual», «Política de privacidad» y «Condiciones del servicio».",

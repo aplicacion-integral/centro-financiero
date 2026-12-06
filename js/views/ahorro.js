@@ -1,87 +1,146 @@
-// Plan de ahorro y estabilización: bajar poco a poco la transferencia de fin de mes a la cuenta de gastos diarios.
+// Plan de ahorro: repartos desde la cuenta principal, gastos de la cuenta de gastos y simulación del patrimonio.
+// Los objetivos y la transferencia se recalculan al instante mientras se escribe; se guardan con «Guardar escenario».
 import { $, esc, num } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { card, kpi, opt, toast, OK, RED } from "../ui.js";
 import { combo } from "../charts.js";
-import { plan, sugerirCuentas, PLAN_DEF } from "../plan.js";
+import { PLAN_DEF, sugerirCuentas, ventanas, repartos, consumoCuenta, simular } from "../plan.js";
 
-const e0 = (x) => (x == null || !isFinite(x) ? "—" : (x < -0.004 ? "−" : "") + Math.abs(x).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }) + " €");
-const e00 = (x) => (x == null || !isFinite(x) ? "—" : (x < -0.4 ? "−" : "") + Math.round(Math.abs(x)).toLocaleString("es-ES", { useGrouping: "always" }) + " €");
-const pc = (x, d = 0) => (x == null ? "—" : (x * 100).toFixed(d).replace(".", ",") + " %");
-const fd = (f) => f.slice(8, 10) + "/" + f.slice(5, 7);
+const e2 = (x) => (x == null || !isFinite(x) ? "—" : (x < -0.004 ? "−" : "") + Math.abs(x).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }) + " €");
+const e0 = (x) => (x == null || !isFinite(x) ? "—" : (x < -0.4 ? "−" : "") + Math.round(Math.abs(x)).toLocaleString("es-ES", { useGrouping: "always" }) + " €");
+const sg = (x) => (x > 0.004 ? "+" : "") + e2(x);
+const vIn = (x) => (x == null ? "" : String(Math.round(x * 100) / 100).replace(".", ","));
+const fd = (f) => f.slice(8, 10) + "/" + f.slice(5, 7) + "/" + f.slice(2, 4);
 
 function cfg() {
   const { id, tipo, creado, mod, dev, clave, anulado, ...g } = S.cat.ajustes.planAhorro || {};
   const c = { ...PLAN_DEF, ...g };
-  if (!c.origen || !c.destino) { const s = sugerirCuentas(S.E); c.origen ||= s.origen; c.destino ||= s.destino; c.sugeridas = true; }
+  c.principal ||= g.origen || ""; c.gastos ||= g.destino || "";   // nombres de la versión anterior
+  if (!c.principal || !c.gastos) { const s = sugerirCuentas(S.E); c.principal ||= s.principal; c.gastos ||= s.gastos; c.sugeridas = true; }
   return c;
 }
-async function guardar(patch) { const { sugeridas, ...c } = cfg(); await ctx.saveAjuste("planAhorro", { ...c, ...patch }); }
-
-export function renderAhorro(view) {
-  const c = cfg(), P = plan(S.E, c);
-  const ctas = S.E.cuentas.filter((k) => k.estado !== "Baja" && k.tipoCuenta !== "Corretaje").map((k) => k.nombre);
-  const hoy = new Date(), mesAct = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
-  const meses12 = Array.from({ length: 13 }, (_, i) => { const d = new Date(hoy.getFullYear(), hoy.getMonth() - 12 + i, 1); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, d.toLocaleDateString("es-ES", { month: "long", year: "numeric" })]; });
-  const form = `<form id="pa-f" class="grid2">
-      <label class="f"><span>Cuenta donde se cobra la nómina (origen)</span><select name="origen">${opt(["", ...ctas], c.origen)}</select></label>
-      <label class="f"><span>Cuenta de gastos diarios (destino)</span><select name="destino">${opt(["", ...ctas], c.destino)}</select></label>
-      <label class="f"><span>Meses para calcular el consumo de referencia</span><select name="meses">${opt([[3, "Últimos 3 meses"], [6, "Últimos 6 meses"], [12, "Últimos 12 meses"]], c.meses)}</select></label>
-      <label class="f"><span>Inicio del plan</span><select name="inicio">${opt(meses12, c.inicio || mesAct)}</select></label>
-      <label class="f"><span>Margen de seguridad inicial (%)</span><input name="margenIni" inputmode="decimal" value="${String(c.margenIni * 100).replace(".", ",")}"></label>
-      <label class="f"><span>Margen mínimo (%)</span><input name="margenMin" inputmode="decimal" value="${String(c.margenMin * 100).replace(".", ",")}"></label>
-      <label class="f"><span>Bajada del margen cada mes que alcanza (puntos)</span><input name="paso" inputmode="decimal" value="${String(c.paso * 100).replace(".", ",")}"></label>
-      <label class="f"><span>Redondear la transferencia a</span><select name="redondeo">${opt([[1, "1 €"], [5, "5 €"], [10, "10 €"], [50, "50 €"]], c.redondeo)}</select></label>
-      <label class="f"><span>Reto: reducir el consumo un % cada mes (opcional)</span><input name="reto" inputmode="decimal" value="${String((c.reto || 0) * 100).replace(".", ",")}" placeholder="0"></label>
-    </form>${c.sugeridas ? `<p class="hint">Cuentas propuestas por la aplicación (la que más ingresos recibe y la que más transferencias recibe de ella a fin de mes). Compruébelas y cámbielas si no son las correctas.</p>` : ""}`;
-  if (!P.ok) { view.innerHTML = `<div class="pagehead"><h1>Plan de ahorro</h1></div>${card("Configuración", form)}<div class="banner">${esc(P.motivo)}</div>`; return bind(view); }
-
-  const ch = combo({ key: "plan-ahorro", labels: [...P.meses.map((m) => m.et + (m.completo ? "" : " (en curso)")), ...P.prox.map((p) => p.et)],
-    bars: [{ name: "Transferencia recibida", color: "#FF6A13", values: [...P.meses.map((m) => m.tIn), ...P.prox.map(() => null)] },
-      { name: "Consumo del mes", color: "#003C32", values: [...P.meses.map((m) => m.consumo), ...P.prox.map(() => null)] },
-      { name: "Transferencia propuesta", color: "#73948E", values: [...P.meses.map((m) => (m.completo ? null : P.propuesta)), ...P.prox.map((p) => p.transferencia)] }],
-    lines: [{ name: "Sobrante antes de la transferencia", color: "#FF6A13", values: [...P.meses.map((m) => (m.completo ? m.sobrante : null)), ...P.prox.map((p) => p.saldoAntes)] }] });
-  const ahorroCol = P.ahorroMes == null ? "" : P.ahorroMes > 0 ? OK : P.ahorroMes < 0 ? RED : "";
-  view.innerHTML = `<div class="pagehead"><h1>Plan de ahorro</h1></div>
-  <div class="banner">Estrategia: de «${esc(c.origen)}» (nómina) se pasa a final de mes a «${esc(c.destino)}» (gastos diarios) solo lo necesario para el mes siguiente más un margen que se va reduciendo. Lo que sobra se queda en la cuenta y se descuenta de la siguiente transferencia.</div>
-  ${card("Transferencia de este fin de mes", `<div class="grid kpis k4">
-      ${kpi("Transferencia propuesta", e00(P.propuesta), `De ${esc(c.origen)} a ${esc(c.destino)}`, "", "#73948E")}
-      ${kpi("Transferencia habitual", e00(P.habitual), P.habitual == null ? "No se han encontrado transferencias" : "Media de las últimas transferencias de cierre")}
-      ${kpi("Ahorro respecto a lo habitual", P.ahorroMes == null ? "—" : e00(P.ahorroMes) + " este mes", P.ahorroAno == null ? "" : `${e00(P.ahorroAno)} en los próximos 12 cierres, según la previsión`, ahorroCol)}
-      ${kpi("Margen actual", pc(P.margen), `Empieza en ${pc(c.margenIni)} y baja ${String(c.paso * 100).replace(".", ",")} punto${c.paso === 0.01 ? "" : "s"} cada mes que alcanza (mínimo ${pc(c.margenMin)})`)}</div>
-    <h3>Cómo se calcula</h3>
-    <ul class="rows">
-      <li><div><b>Consumo de referencia</b><small>Media de ${P.ref0} mes${P.ref0 > 1 ? "es" : ""} completo${P.ref0 > 1 ? "s" : ""}: ${e0(P.consumoMedio)}${c.reto ? ` · con el reto del ${pc(c.reto, 1)} mensual (${P.mesesPlan} mes${P.mesesPlan === 1 ? "" : "es"} de plan)` : ""}. El mes más alto fue de ${e0(P.consumoMax)}.</small></div><span class="amt">${e0(P.ref)}</span></li>
-      <li><div><b>+ Margen de seguridad (${pc(P.margen)})</b><small>Para imprevistos del mes</small></div><span class="amt">${e0(P.objetivo - P.ref)}</span></li>
-      <li><div><b>= Dinero necesario al empezar el mes</b><small>Saldo objetivo en ${esc(c.destino)}</small></div><span class="amt"><b>${e0(P.objetivo)}</b></span></li>
-      <li><div><b>− Saldo previsto a fin de mes</b><small>Saldo de hoy ${e0(P.saldoHoy)} − lo que previsiblemente queda por gastar este mes ${e0(P.pendiente)} (referencia ${e0(P.ref)} − ya consumido ${e0(P.consumoYa)})</small></div><span class="amt">${e0(P.saldoPrev)}</span></li>
-      <li><div><b>= Transferencia propuesta</b><small>Redondeada hacia arriba a ${c.redondeo} €</small></div><span class="amt"><b>${e00(P.propuesta)}</b></span></li></ul>
-    ${P.faltaron ? `<div class="reco warn"><div>En ${P.faltaron} de los últimos ${P.ref0} meses el consumo superó el dinero necesario que ahora se propone (${e0(P.objetivo)}). Si se repite, el plan subirá el margen automáticamente; también puede aumentar el margen mínimo.</div></div>` : ""}`)}
-  ${card("Evolución y previsión", `${ch}<p class="hint">Los 6 meses siguientes suponen que cada mes se consume la referencia${c.reto ? " (reducida por el reto)" : ""} y que el margen sigue bajando hasta el mínimo. Cada «mes» va del día ${c.diasArrastre + 1} al día ${c.diasArrastre} del mes siguiente, para que la transferencia de cierre cuente en el mes que cierra aunque se haga los primeros días del siguiente.</p>`)}
-  ${card("Mes a mes", `<div class="tbl"><table><thead><tr><th>Mes</th><th>Periodo</th><th class="num">Saldo al empezar</th><th class="num">Consumo</th><th class="num">Sobrante</th><th class="num">Transferencia recibida</th><th class="num">Saldo final</th><th class="num">Margen del plan</th><th>Resultado</th></tr></thead><tbody>
-    ${P.meses.map((m) => `<tr><td><b>${m.et}</b></td><td><small>${fd(m.desde)} – ${fd(m.hasta)}</small></td><td class="num">${e0(m.sIni)}</td><td class="num">${e0(m.consumo)}</td>
-      <td class="num" style="color:${m.completo && m.sobrante < 0 ? RED : "inherit"}">${m.completo ? e0(m.sobrante) : "—"}</td><td class="num">${e0(m.tIn)}${m.nTr > 1 ? `<br><small>${m.nTr} transferencias</small>` : ""}</td><td class="num">${e0(m.sFin)}</td>
-      <td class="num">${m.margen == null ? "—" : pc(m.margen)}</td><td>${!m.completo ? `<span class="chip s">En curso</span>` : m.margen == null ? "" : m.alcanzo ? `<span class="chip i">Alcanzó</span>` : `<span class="chip g">Faltó</span>`}</td></tr>`).join("")}</tbody></table></div>
-    <h3>Próximos cierres (previsión)</h3>
-    <div class="tbl"><table><thead><tr><th>Cierre de</th><th class="num">Consumo previsto</th><th class="num">Margen</th><th class="num">Quedará antes de transferir</th><th class="num">Transferencia</th></tr></thead><tbody>
-    ${P.prox.map((p) => `<tr><td>${p.et}</td><td class="num">${e0(p.consumo)}</td><td class="num">${pc(p.margen)}</td><td class="num">${e0(p.saldoAntes)}</td><td class="num"><b>${e00(p.transferencia)}</b></td></tr>`).join("")}</tbody></table></div>`)}
-  ${card("Configuración", form)}
-  ${card("Cómo funciona y qué esperar", `<ul class="vl">
-    <li><b>Consumo</b>: todo lo que sale de la cuenta de gastos en el mes (compras, bares, bizums…) menos lo que entra en ella que no sea la transferencia de la nómina (devoluciones, bizums recibidos). Los traspasos entre cuentas no se cuentan como gasto en el resto de la aplicación, pero aquí sí, porque es dinero que sale de la cuenta de gastos.</li>
-    <li><b>Transferencias de cierre</b>: se reconocen los traspasos de «${esc(c.origen)}» a «${esc(c.destino)}» (${P.nTrs} encontrados). En datos importados sin emparejar, se aceptan una salida y una entrada del mismo día e importe.</li>
-    <li><b>Margen</b>: cada mes completo desde el inicio del plan en que el dinero alcanzó (sobrante ≥ 0), el margen baja un paso; si faltó, sube un paso. Nunca baja del mínimo ni sube del inicial, y la transferencia nunca deja la cuenta por debajo del consumo de referencia.</li>
-    <li><b>De dónde sale el ahorro</b>: como el sobrante se queda en la cuenta y se descuenta, a la larga la transferencia se iguala a lo que se consume. El ahorro real llega por dos vías: el colchón que deja de acumularse en la cuenta de gastos (el margen que baja) y, sobre todo, gastar menos al disponer de menos. Si el consumo baja, la referencia (media de los últimos meses) baja con él y la transferencia propuesta también. El <b>reto</b> opcional acelera esto proponiendo cada mes un consumo algo menor que el real; úselo con prudencia, porque puede dejar la cuenta corta.</li>
-    <li>Lo que deja de transferirse se queda en la cuenta de la nómina; para que sea ahorro de verdad, conviene moverlo a la cuenta de ahorro o inversión que tenga asignada.</li></ul>`)}`;
-  bind(view);
+async function guardar(c) {
+  const y = scrollY; const { sugeridas, origen, destino, margenIni, margenMin, paso, reto, inicio, redondeo, diasArrastre, meses, ...limpio } = c;
+  await ctx.saveAjuste("planAhorro", limpio); requestAnimationFrame(() => scrollTo(0, y));
 }
 
-function bind(view) {
-  const f = $("#pa-f", view); if (!f) return;
-  f.addEventListener("change", async () => {
-    const v = (n) => f.elements[n].value, pct = (n, def) => { const x = num(v(n)); return x == null ? def : Math.max(0, x) / 100; };
-    const patch = { origen: v("origen"), destino: v("destino"), meses: +v("meses"), inicio: v("inicio"), redondeo: +v("redondeo"),
-      margenIni: pct("margenIni", PLAN_DEF.margenIni), margenMin: pct("margenMin", PLAN_DEF.margenMin), paso: pct("paso", PLAN_DEF.paso), reto: Math.min(0.2, pct("reto", 0)) };
-    if (patch.margenMin > patch.margenIni) patch.margenMin = patch.margenIni;
-    await guardar(patch); toast("Plan guardado");
-  });
+let EST = null;   // estado en pantalla (objetivos y transferencia que se están probando)
+
+export function renderAhorro(view) {
+  const c = cfg(), E = S.E;
+  const ctas = E.cuentas.filter((k) => k.estado !== "Baja").map((k) => k.nombre), ordinarias = E.cuentas.filter((k) => k.estado !== "Baja" && (k.tipoCuenta || "Ordinaria") !== "Corretaje").map((k) => k.nombre);
+  const V = ventanas(E, [c.principal, c.gastos].filter(Boolean));
+  const R = repartos(E, c.principal, V, c), fG = R.find((r) => r.clase === "traspaso" && r.destino === c.gastos);
+  const C = consumoCuenta(E, c.gastos, c.principal, V, c.dim);
+  const objs = c.objetivos?.[c.dim] || {};
+  EST = { c, V, R, fG, C, objetivos: Object.fromEntries((C?.filas || []).map((f) => [f.nombre, objs[f.nombre] ?? f.media])),
+    transferencia: c.transferencia ?? fG?.programado ?? fG?.real ?? C?.recibidoMes ?? 0 };
+
+  const cabecera = `<form id="pa-f" class="grid2">
+      <label class="f"><span>Cuenta principal (donde se cobra la nómina)</span><select name="principal">${opt(["", ...ctas], c.principal)}</select></label>
+      <label class="f"><span>Cuenta de gastos (la transferencia que quiere reducir)</span><select name="gastos">${opt(["", ...ordinarias], c.gastos)}</select></label>
+      <label class="f"><span>Desglosar los gastos por</span><select name="dim">${opt([["concepto", "Concepto"], ["categoria", "Categoría"]], c.dim)}</select></label>
+      <label class="f"><span>Simular a</span><select name="horizonte">${opt([[2, "2 meses"], [6, "6 meses"], [12, "12 meses"]], c.horizonte)}</select></label>
+    </form>${c.sugeridas ? `<p class="hint">Cuentas propuestas por la aplicación: la que más ingresos recibe y la cuenta ordinaria que más transferencias recibe de ella. Compruébelas.</p>` : ""}`;
+  if (!c.principal || !c.gastos || c.principal === c.gastos || !V.length) {
+    view.innerHTML = `<div class="pagehead"><h1>Plan de ahorro</h1></div>${card("1 · Cuentas", cabecera)}<div class="banner">${!V.length ? "No hay movimientos suficientes en estas cuentas." : "Elija la cuenta principal y la cuenta de gastos (deben ser distintas)."}</div>`;
+    return bindCab(view, c);
+  }
+  const periodo = `${V.length} mes${V.length > 1 ? "es" : ""} (${fd(V[0].desde)} – ${fd(V[V.length - 1].hasta)})`;
+
+  // ---- 2 · repartos
+  const totProg = R.reduce((s, r) => s + (r.programado || 0), 0), totReal = R.reduce((s, r) => s + (r.real || 0), 0);
+  const filaR = (r) => { const dif = r.real != null && r.programado != null ? r2(r.real - r.programado) : null, esG = r === fG;
+    return `<tr${esG ? ' class="hlrow"' : ""}><td><b>${esc(r.destino)}</b>${esG ? ` ${chip("Cuenta de gastos", "w")}` : ""}<br><small>${esc(r.clase === "gasto" ? "Gasto fijo desde la principal" : r.manual ? "Añadido a mano" : "Traspaso · " + r.tipoCuenta)}</small></td>
+      <td class="num"><input class="pa-ov" data-k="${esc(r.key)}" inputmode="decimal" value="${vIn(r.programado)}" placeholder="${r.detectado == null ? "irregular" : vIn(r.detectado)}" style="width:7.5em;text-align:right"></td>
+      <td class="num">${r.real == null ? "—" : e2(r.real)}</td>
+      <td class="num" style="color:${dif > 0.5 ? RED : "inherit"}">${dif == null ? "—" : sg(dif)}</td>
+      <td class="num">${r.nApoyos ? `${r.nApoyos} en ${r.mesesApoyo} mes${r.mesesApoyo > 1 ? "es" : ""}` : r.clase === "traspaso" && r.detectado == null ? "importes variables" : "—"}</td>
+      <td>${r.manual ? `<button type="button" class="mini pa-delm" data-d="${esc(r.destino)}">Quitar</button>` : ""}</td></tr>`; };
+  const alerta = fG && fG.programado != null && fG.real > fG.programado * 1.02
+    ? `<div class="reco bad"><div><b>Tiene programados ${e2(fG.programado)} al mes a «${esc(c.gastos)}», pero en realidad le pasa de media ${e2(fG.real)}: ${e2(fG.real - fG.programado)} más cada mes.</b> Son ${fG.nApoyos} transferencias de apoyo en ${fG.mesesApoyo} de los ${V.length} meses.
+        <details class="mt"><summary>Ver las transferencias de apoyo</summary><ul>${fG.detalle.filter((d) => d.apoyo).map((d) => `<li>${fd(d.fecha)} · ${e2(d.imp)}</li>`).join("")}</ul></details></div></div>`
+    : fG && fG.programado == null ? `<div class="reco warn"><div>No se ha encontrado un importe fijo en las transferencias a «${esc(c.gastos)}». Escriba en «Programado» el importe que tiene programado para comparar.</div></div>`
+    : fG ? `<div class="reco"><div>Las transferencias a «${esc(c.gastos)}» se ajustan a lo programado (${e2(fG.programado)} al mes).</div></div>` : `<div class="reco warn"><div>No hay transferencias desde «${esc(c.principal)}» a «${esc(c.gastos)}» en el periodo.</div></div>`;
+
+  // ---- 3 · gastos de la cuenta de gastos
+  const filaG = (f) => `<tr data-n="${esc(f.nombre)}"><td>${f.otros ? `<i>${esc(f.nombre)}</i><br><small>Traspasos a otras cuentas, retiradas, devoluciones, bizums recibidos…</small>` : esc(f.nombre)}</td>
+      <td class="num">${f.meses == null ? "—" : `${f.meses} de ${V.length}`}</td><td class="num">${e2(f.media)}</td><td class="num">${e2(f.total)}</td>
+      <td class="num"><input class="pa-obj" data-n="${esc(f.nombre)}" inputmode="decimal" value="${vIn(EST.objetivos[f.nombre])}" style="width:7.5em;text-align:right"></td>
+      <td class="num pa-ah"></td></tr>`;
+
+  view.innerHTML = `<div class="pagehead"><h1>Plan de ahorro</h1></div>
+  <div class="banner">Objetivo: reducir poco a poco lo que pasa cada mes de «${esc(c.principal)}» a «${esc(c.gastos)}», recortando los gastos que se pagan desde esa cuenta. Análisis de los últimos ${periodo}.</div>
+  ${card("1 · Cuentas", cabecera)}
+  ${card(`2 · Repartos mensuales desde «${esc(c.principal)}»`, `<div class="tbl"><table><thead><tr><th>Destino</th><th class="num">Programado al mes</th><th class="num">Real medio al mes</th><th class="num">Diferencia</th><th class="num">Transferencias de apoyo</th><th></th></tr></thead>
+      <tbody>${R.map(filaR).join("")}</tbody><tfoot><tr><td><b>Total repartido</b></td><td class="num"><b>${e2(totProg)}</b></td><td class="num"><b>${e2(totReal)}</b></td><td class="num">${sg(totReal - totProg)}</td><td colspan="2"></td></tr></tfoot></table></div>
+    ${alerta}
+    <form id="pa-man" class="filters pa-bar" style="margin-top:10px"><label class="sel">Añadir reparto a mano <input name="destino" placeholder="Destino o concepto" style="width:13em"></label><label class="sel">Importe al mes (€) <input name="importe" inputmode="decimal" style="width:7em"></label><button class="mini">Añadir</button></form>
+    <p class="hint">Se detectan solos los traspasos desde «${esc(c.principal)}» a cada cuenta y los gastos que se repiten cada mes desde ella. «Programado» es el importe que se repite (±2 %) en al menos la mitad de los meses; puede corregirlo escribiendo otro. Lo transferido de más en un mes cuenta como apoyo. «Real medio» = todo lo transferido ÷ ${V.length} meses.</p>`)}
+  ${card(`3 · Gastos de «${esc(c.gastos)}»`, C ? `<div class="filters pa-bar"><label class="sel">Recortar todo un (%) <input id="pa-pct" inputmode="decimal" value="10" style="width:5em"></label><button type="button" class="mini" id="pa-apl">Aplicar</button><button type="button" class="mini" id="pa-rst">Restablecer</button></div>
+    <div class="tbl"><table id="pa-gt"><thead><tr><th>${c.dim === "concepto" ? "Concepto" : "Categoría"}</th><th class="num">Meses con gasto</th><th class="num">Media mensual</th><th class="num">Total del periodo</th><th class="num">Objetivo mensual</th><th class="num">Ahorro al mes</th></tr></thead>
+      <tbody>${C.filas.map(filaG).join("")}</tbody><tfoot><tr><td><b>Consumo de la cuenta</b></td><td></td><td class="num"><b>${e2(C.consumoMes)}</b></td><td class="num"><b>${e2(C.consumoTotal)}</b></td><td class="num"><b id="pa-tobj"></b></td><td class="num"><b id="pa-tah"></b></td></tr></tfoot></table></div>
+    <p class="hint">Escriba en «Objetivo mensual» lo que quiere gastar en cada partida: la simulación se recalcula al instante. Consumo = todo lo que sale de la cuenta menos lo que entra en ella que no venga de «${esc(c.principal)}». De media ha recibido ${e2(C.recibidoMes)} al mes desde la cuenta principal.</p>` : "")}
+  ${card("4 · Simulación", `<div class="filters pa-bar"><label class="sel">Transferir cada mes a «${esc(c.gastos)}» (€) <input id="pa-tr" inputmode="decimal" value="${vIn(EST.transferencia)}" style="width:8em"></label>
+      <button type="button" class="mini" id="pa-ajt">Ajustar a los gastos objetivo</button><button type="button" class="pri" id="pa-save">Guardar escenario</button></div><div id="pa-sim"></div>`)}`;
+  bindCab(view, c); bindResto(view, c); refrescar(view);
+}
+const r2 = (x) => Math.round(x * 100) / 100;
+const chip = (t, k) => `<span class="chip ${k}">${t}</span>`;
+
+// Recalcula totales y simulación con los objetivos y la transferencia que hay en pantalla (sin guardar)
+function refrescar(view) {
+  const { c, V, fG, C } = EST; if (!C) return;
+  let tObj = 0;
+  view.querySelectorAll("#pa-gt tbody tr").forEach((tr) => { const n = tr.dataset.n, f = C.filas.find((x) => x.nombre === n), o = EST.objetivos[n] ?? f.media; tObj += o;
+    const a = f.media - o, td = tr.querySelector(".pa-ah"); td.textContent = sg(a); td.style.color = a > 0.004 ? OK : a < -0.004 ? RED : "inherit"; });
+  tObj = r2(tObj); $("#pa-tobj", view).textContent = e2(tObj); const tA = r2(C.consumoMes - tObj); $("#pa-tah", view).textContent = sg(tA); $("#pa-tah", view).style.color = tA > 0 ? OK : tA < 0 ? RED : "inherit";
+  const transfActual = fG?.real ?? C.recibidoMes, tr = EST.transferencia;
+  const Sm = simular(S.E, { V, h: c.horizonte, consumoActual: C.consumoMes, consumoObjetivo: tObj, transfActual, transfNueva: tr, saldoGastos: C.saldo });
+  const fin = Sm.filas[Sm.filas.length - 1];
+  const aviso = Sm.deficit > 0.004
+    ? `<div class="reco bad"><div><b>Con ${e2(tr)} al mes no llega:</b> los gastos objetivo son ${e2(tObj)}, así que la cuenta de gastos pierde ${e2(Sm.deficit)} cada mes. ${Sm.mesesHastaCero != null && Sm.mesesHastaCero < c.horizonte ? `Con su saldo actual (${e2(C.saldo)}) aguantaría unos ${Sm.mesesHastaCero} mes${Sm.mesesHastaCero === 1 ? "" : "es"}; después harían falta transferencias de apoyo.` : `Su saldo actual (${e2(C.saldo)}) lo cubre durante ${c.horizonte} meses, pero no indefinidamente.`} Para no necesitar apoyos, recorte ${e2(Sm.deficit)} más al mes o suba la transferencia a ${e2(tObj)}.</div></div>`
+    : tr - tObj > 5 ? `<div class="reco warn"><div>Con ${e2(tr)} al mes y unos gastos de ${e2(tObj)}, sobran ${e2(tr - tObj)} cada mes en la cuenta de gastos: puede bajar la transferencia hasta ${e2(tObj)}.</div></div>`
+    : `<div class="reco"><div><b>La transferencia cubre justo los gastos objetivo.</b></div></div>`;
+  const ch = combo({ key: "plan-sim", height: 240, sinCero: true, labels: Sm.filas.map((f) => f.et), lines: [
+    { name: "Patrimonio como ahora", color: "#9A9FA5", dash: true, values: Sm.filas.map((f) => f.base) },
+    { name: "Patrimonio con los recortes", color: "#003C32", values: Sm.filas.map((f) => f.escenario) }] });
+  const ch2 = combo({ key: "plan-cuentas", height: 200, labels: Sm.filas.map((f) => f.et), bars: [{ name: `Saldo de «${c.gastos}»`, color: "#FF6A13", values: Sm.filas.map((f) => f.saldoGastos) }],
+    lines: [{ name: `Se queda en «${c.principal}» (acumulado)`, color: "#003C32", values: Sm.filas.map((f) => f.quedaPrincipal) }] });
+  $("#pa-sim", view).innerHTML = `<div class="grid kpis k4">
+      ${kpi("Transferencia real ahora", e2(transfActual) + "/mes", fG?.programado != null ? `Programada: ${e2(fG.programado)}` : "Media de los últimos meses")}
+      ${kpi("Nueva transferencia", e2(tr) + "/mes", `${sg(tr - transfActual)} al mes respecto a lo real`, "", "#FF6A13")}
+      ${kpi("Gastos objetivo", e2(tObj) + "/mes", `Ahora ${e2(C.consumoMes)} · recorte ${sg(Sm.recorte)}`, Sm.recorte > 0 ? OK : Sm.recorte < 0 ? RED : "")}
+      ${kpi("Ahorro medio al mes", e2(Sm.ahorro), "Ingresos − gastos de los últimos meses")}
+      ${kpi("Patrimonio hoy", e0(Sm.P0))}
+      ${kpi(`En ${c.horizonte} meses, como ahora`, e0(fin.base), `${sg(Sm.ahorro * c.horizonte)}`)}
+      ${kpi(`En ${c.horizonte} meses, con los recortes`, e0(fin.escenario), `${sg((Sm.ahorro + Sm.recorte) * c.horizonte)}`, "", "#003C32")}
+      ${kpi("Diferencia a favor", e0(Sm.ganancia), `${e2(Sm.recorte)} al mes × ${c.horizonte} meses`, Sm.ganancia > 0 ? OK : Sm.ganancia < 0 ? RED : "")}</div>
+    ${aviso}${ch}${ch2}
+    <details class="mt"><summary>Mes a mes</summary><div class="tbl"><table><thead><tr><th>Mes</th><th class="num">Patrimonio como ahora</th><th class="num">Con los recortes</th><th class="num">Saldo de «${esc(c.gastos)}»</th><th class="num">Se queda en «${esc(c.principal)}»</th></tr></thead><tbody>
+      ${Sm.filas.map((f) => `<tr><td>${f.et}</td><td class="num">${e0(f.base)}</td><td class="num"><b>${e0(f.escenario)}</b></td><td class="num" style="color:${f.saldoGastos < 0 ? RED : "inherit"}">${e2(f.saldoGastos)}</td><td class="num">${sg(f.quedaPrincipal)}</td></tr>`).join("")}</tbody></table></div></details>
+    <p class="hint">Cómo se calcula: el patrimonio parte del de hoy y suma cada mes su ahorro medio (ingresos − gastos de los últimos ${V.length} meses, sin traspasos entre sus cuentas ni revalorización de inversiones). Con los recortes, el ahorro aumenta lo que bajan los gastos de «${esc(c.gastos)}». Pasar menos dinero a esa cuenta no cambia por sí solo el patrimonio (el dinero se queda en «${esc(c.principal)}»): lo que lo hace crecer es gastar menos. Por eso la transferencia debe acompañar a los gastos objetivo; si es menor, la cuenta de gastos se irá vaciando y acabarán haciendo falta apoyos.</p>`;
+}
+
+function bindCab(view, c) {
+  $("#pa-f", view)?.addEventListener("change", (ev) => { const f = ev.currentTarget, n = { ...c, principal: f.elements.principal.value, gastos: f.elements.gastos.value, dim: f.elements.dim.value, horizonte: +f.elements.horizonte.value };
+    if (n.gastos !== c.gastos || n.principal !== c.principal) n.transferencia = null;
+    if (ev.target.name === "horizonte" && EST?.C) { EST.c.horizonte = n.horizonte; refrescar(view); guardar({ ...n, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); return; }
+    guardar(n); });
+}
+const objetivosGuardar = (c) => ({ ...(c.objetivos || {}), [c.dim]: { ...EST.objetivos } });
+function bindResto(view, c) {
+  view.querySelectorAll(".pa-obj").forEach((i) => i.addEventListener("input", () => { const v = num(i.value); EST.objetivos[i.dataset.n] = v == null ? 0 : v; refrescar(view); }));
+  $("#pa-tr", view)?.addEventListener("input", (e) => { EST.transferencia = num(e.target.value) ?? 0; refrescar(view); });
+  $("#pa-ajt", view)?.addEventListener("click", () => { const t = Object.values(EST.objetivos).reduce((s, v) => s + v, 0); EST.transferencia = Math.ceil(t / 5) * 5; $("#pa-tr", view).value = vIn(EST.transferencia); refrescar(view); });
+  $("#pa-apl", view)?.addEventListener("click", () => { const p = (num($("#pa-pct", view).value) || 0) / 100;
+    for (const f of EST.C.filas) { EST.objetivos[f.nombre] = r2(f.media * (1 - p)); const i = view.querySelector(`.pa-obj[data-n="${CSS.escape(f.nombre)}"]`); if (i) i.value = vIn(EST.objetivos[f.nombre]); } refrescar(view); });
+  $("#pa-rst", view)?.addEventListener("click", () => { for (const f of EST.C.filas) { EST.objetivos[f.nombre] = f.media; const i = view.querySelector(`.pa-obj[data-n="${CSS.escape(f.nombre)}"]`); if (i) i.value = vIn(f.media); } refrescar(view); });
+  $("#pa-save", view)?.addEventListener("click", async () => { await guardar({ ...c, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); toast("Escenario guardado"); });
+  view.querySelectorAll(".pa-ov").forEach((i) => i.addEventListener("change", () => { const v = num(i.value), ov = { ...(c.overrides || {}) }; if (v == null) delete ov[i.dataset.k]; else ov[i.dataset.k] = v;
+    guardar({ ...c, overrides: ov, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); }));
+  $("#pa-man", view)?.addEventListener("submit", (e) => { e.preventDefault(); const f = e.currentTarget, d = f.elements.destino.value.trim(), v = num(f.elements.importe.value);
+    if (!d || v == null) return toast("Indique el destino y el importe");
+    guardar({ ...c, manuales: [...(c.manuales || []).filter((m) => m.destino !== d), { destino: d, importe: v }], objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); });
+  view.querySelectorAll(".pa-delm").forEach((b) => b.addEventListener("click", () => guardar({ ...c, manuales: (c.manuales || []).filter((m) => m.destino !== b.dataset.d), objetivos: objetivosGuardar(c), transferencia: EST.transferencia })));
 }

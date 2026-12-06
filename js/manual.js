@@ -152,16 +152,20 @@ export const MANUAL = [
 <p>Se puede ver por cualquiera de esas clasificaciones, ordenar los conceptos e indicar los ingresos previstos para comparar. La tabla explica de dónde sale cada importe.</p>` },
 
   { id: "plan", t: "10. Plan de ahorro", html: `
-<p>Ayuda a bajar poco a poco la transferencia que se hace a final de mes desde la cuenta de la nómina a la cuenta de gastos diarios.</p>
-<h3>Cálculo de la transferencia</h3>
-<ol>
-<li><b>Consumo de referencia</b>: media de lo que realmente sale de la cuenta de gastos en los últimos 3, 6 o 12 meses completos (gastos, bizums…, menos lo que entra que no sea la transferencia).</li>
-<li><b>Margen de seguridad</b>: empieza en el porcentaje inicial y baja un punto (configurable) cada mes en que el dinero alcanzó; si un mes faltó, sube. Nunca baja del mínimo.</li>
-<li><b>Saldo previsto a fin de mes</b>: saldo de hoy menos lo que previsiblemente queda por gastar en el mes.</li>
-<li><b>Transferencia propuesta</b> = consumo de referencia × (1 + margen) − saldo previsto, redondeada hacia arriba.</li>
-</ol>
-<p>Lo que sobra se queda en la cuenta de gastos y se descuenta de la siguiente transferencia. Cada «mes» va del día 6 al día 5 del mes siguiente, para que una transferencia hecha los primeros días cuente como cierre del mes anterior.</p>
-<p>La pantalla muestra la evolución mes a mes (si alcanzó o faltó), la previsión de los próximos cierres y el ahorro estimado frente a la transferencia habitual. El <b>reto</b> opcional reduce cada mes el consumo propuesto en un porcentaje para forzar un gasto menor; úselo con prudencia.</p>` },
+<p>Ayuda a reducir poco a poco lo que se pasa cada mes desde la cuenta donde se cobra la nómina a la cuenta ordinaria de los gastos generales, recortando esos gastos, y muestra al instante qué pasaría con el patrimonio.</p>
+<h3>1 · Cuentas</h3>
+<p>Se elige la <b>cuenta principal</b> (la aplicación propone la que más ingresos recibe) y la <b>cuenta de gastos</b> (propone la cuenta ordinaria que más transferencias recibe de ella), cómo desglosar los gastos (por concepto o por categoría) y el plazo de la simulación (2, 6 o 12 meses). Se analizan los últimos 12 meses completos; cada «mes» va del día 6 al día 5 del siguiente, para que una transferencia de fin de mes hecha los primeros días cuente en el mes que cierra.</p>
+<h3>2 · Repartos mensuales</h3>
+<p>Lista lo que sale cada mes de la cuenta principal: los traspasos a cada cuenta (remuneradas, inversión, cuenta de gastos…) y los gastos fijos que se pagan desde ella. Para cada uno muestra el importe <b>programado</b> (el que se repite, ±2 %, en al menos la mitad de los meses; se puede corregir escribiendo otro), el <b>real medio</b> (todo lo transferido ÷ número de meses) y las <b>transferencias de apoyo</b> (lo transferido de más). Si a la cuenta de gastos se le pasa de media más de lo programado, aparece un aviso con el detalle de los apoyos. Se pueden añadir repartos a mano.</p>
+<h3>3 · Gastos de la cuenta de gastos</h3>
+<p>Media mensual y total del periodo de cada concepto o categoría pagado desde esa cuenta, y una fila con los demás movimientos netos (traspasos a otras cuentas, devoluciones, bizums recibidos…), de modo que el total coincide con el consumo real de la cuenta. En «Objetivo mensual» se escribe lo que se quiere gastar en cada partida; «Recortar todo un %» lo aplica a todas a la vez.</p>
+<h3>4 · Simulación</h3>
+<ul>
+<li>Se indica la nueva transferencia mensual (por ejemplo, 300 € en lugar de 415 €); «Ajustar a los gastos objetivo» la iguala a la suma de los objetivos.</li>
+<li>El patrimonio parte del de hoy y suma cada mes el ahorro medio (ingresos − gastos de los últimos 12 meses, sin traspasos ni revalorización de inversiones). Con los recortes, el ahorro aumenta lo que bajan los gastos.</li>
+<li>Pasar menos dinero entre cuentas propias no cambia por sí solo el patrimonio: lo que lo hace crecer es gastar menos. Si la transferencia es menor que los gastos objetivo, la aplicación avisa de cuánto pierde cada mes la cuenta de gastos y cuántos meses aguantaría su saldo antes de necesitar apoyos.</li>
+<li>Todo se recalcula al instante mientras se escribe; «Guardar escenario» conserva los objetivos y la transferencia.</li>
+</ul>` },
 
   { id: "indicadores", t: "11. Indicadores", html: `
 <h3>Cuadro de mando</h3>
