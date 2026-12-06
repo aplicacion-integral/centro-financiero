@@ -5,7 +5,7 @@ import { combo, donut, PIE } from "../charts.js";
 import { LISTAS } from "../db.js";
 
 const DIMS = [["categoria", "Categoría"], ["naturaleza", "Naturaleza económica"], ["tipoOp", "Tipo de operación"], ["grupo", "Grupo contable"], ["periodicidad", "Periodicidad"], ["concepto", "Concepto"], ["cuenta", "Cuenta"], ["transaccion", "Transacción"]];
-const A = { dim: "categoria", trans: "Gasto", y: new Date().getFullYear(), cuenta: "", mes: -1 }, BK = { y: new Date().getFullYear(), cuenta: "", grp: "tipoCuenta", ocultarBaja: false }, P = { y: new Date().getFullYear(), m0: 0, m1: 11 };
+const A = { dim: "categoria", trans: "Gasto", y: new Date().getFullYear(), cuenta: "", mes: -1 }, BK = { y: new Date().getFullYear(), cuenta: "", grp: "tipoCuenta", ocultarBaja: false, tipo: "gas", modo: "neto", dim: "cuenta", ioCuenta: "" }, P = { y: new Date().getFullYear(), m0: 0, m1: 11 };
 const years = () => [...new Set(S.E.L.map((x) => x.y))];
 export function renderAnalisis(view, sub = "general") {
   const head = `<div class="pagehead"><h1>Análisis</h1></div>${subtabs("analisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]], sub)}`;
@@ -51,10 +51,12 @@ function bancos(view, head) {
   const grp = BK.grp ? { key: (r) => r[BK.grp] || "(sin dato)", label: (k, g) => `${esc(k)} <small class="gsub">${g.length} cuenta${g.length === 1 ? "" : "s"}</small>`,
     sums: { ini: (g) => eur(g.reduce((s, r) => s + r.ini, 0)), ent: (g) => eur(g.reduce((s, r) => s + r.ent, 0)), sal: (g) => eur(g.reduce((s, r) => s + r.sal, 0)), fin: (g) => eur(g.reduce((s, r) => s + r.fin, 0)), n: (g) => g.reduce((s, r) => s + r.n, 0) } } : null;
   const shown = BK.ocultarBaja ? rows.filter((r) => r.estado !== "Baja") : rows;
+  if (BK.ioCuenta && !shown.some((c) => c.nombre === BK.ioCuenta)) BK.ioCuenta = "";
   view.innerHTML = `${head}<div class="filters f3"><label class="sel">Año <select id="b-y">${yearOpts(years(), BK.y)}</select></label>
     <label class="sel">Agrupar por <select id="b-g">${opt(Object.entries(G), BK.grp)}</select></label><label class="chk"><input type="checkbox" id="b-o" ${BK.ocultarBaja ? "checked" : ""}> Ocultar cuentas de baja</label></div>
     <div class="grid kpis k4">${kpi("Saldo a 01/01", eur(tot("ini")))}${kpi("Entradas del año", eur(tot("ent")), "Incluye traspasos", OK)}${kpi("Salidas del año", eur(tot("sal")), "Incluye traspasos", RED, "#D92D20")}${kpi("Saldo actual / al cierre", eur(tot("fin")), seur(tot("fin") - tot("ini")), "", "#003C32")}</div>
     ${card("Resumen por cuenta (movimientos brutos, con traspasos)", `<div id="b-r"></div>`)}
+    ${card("Actividad por cuenta: gastos e ingresos", ioCard(shown))}
     ${card("Saldo a fin de cada mes", `<div id="b-m"></div>`)}
     ${card("Evolución de los saldos", combo({ key: "saldos", labels: MES3, lines: act.slice(0, 7).map((r, i) => ({ name: r.nombre, color: PIE[i], values: r.months.map((m) => m?.saldo ?? null) })) }))}
     ${card("Detalle de una cuenta", `<div class="filters"><select id="b-c">${opt(rows.map((r) => r.nombre), BK.cuenta)}</select></div>
@@ -66,9 +68,83 @@ function bancos(view, head) {
     foot: (c) => ({ nombre: "<b>Total</b>", ini: `<b>${eur(tot("ini"))}</b>`, ent: `<b>${eur(tot("ent"))}</b>`, sal: `<b>${eur(tot("sal"))}</b>`, fin: `<b>${eur(tot("fin"))}</b>`, n: `<b>${tot("n")}</b>` }[c.k]) });
   mountTable($("#b-m"), { rows: act, group: grp ? { key: grp.key, label: grp.label, sums: Object.fromEntries(MES3.map((m, i) => ["m" + i, (g) => g.some((r) => r.months[i]) ? eur(g.reduce((s, r) => s + (r.months[i]?.saldo || 0), 0)).replace(" €", "") : ""])) } : null, cols: [{ k: "nombre", t: "Cuenta", f: (v) => `<b>${esc(v)}</b>` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", s: (r) => r.months[i]?.saldo, f: (v, r) => (r.months[i] ? eur(r.months[i].saldo).replace(" €", "") : "") }))],
     foot: (c) => (c.k === "nombre" ? "<b>Patrimonio</b>" : (() => { const i = +c.k.slice(1); const v = act.reduce((s, r) => s + (r.months[i]?.saldo || 0), 0); return act.some((r) => r.months[i]) ? `<b>${eur(v).replace(" €", "")}</b>` : ""; })()) });
+  mountIO(view, head, shown, grp);
   if (det) mountTable($("#b-h"), { rows: hist, search: true, pageSize: 50, onRow: (x) => ctx.editar(x.id), empty: "Sin movimientos en el año.",
     cols: [{ k: "fecha", t: "Fecha", f: (v, x) => `${fdate(v)} <small>${x.hora}</small>`, s: (x) => x.st }, { k: "concepto", t: "Concepto", f: (v, x) => `<b>${esc(x.r.titulo || v)}</b><small>${esc(v)}</small>` }, { k: "flow", t: "Importe", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "saldo", t: "Saldo", a: "r", f: eur }] });
   $("#b-y").onchange = (e) => { BK.y = +e.target.value; bancos(view, head); }; $("#b-g").onchange = (e) => { BK.grp = e.target.value; bancos(view, head); }; $("#b-o").onchange = (e) => { BK.ocultarBaja = e.target.checked; bancos(view, head); }; const bc = $("#b-c"); if (bc) bc.onchange = (e) => { BK.cuenta = e.target.value; bancos(view, head); };
+}
+// ---------------------------------------------------------------- actividad por cuenta (netos o brutos)
+// Netos: solo lo que es ingreso o gasto para el patrimonio (transacciones que suman o restan); excluye traspasos entre
+// cuentas, compras y ventas de inversión y demás movimientos internos. Brutos: todas las entradas o salidas de la cuenta.
+// «Toda la actividad»: entradas en positivo y salidas en negativo.
+const esNeto = (x) => S.E.isGas(x) || S.E.isIng(x);
+function movsIO(cuentas, y, tipo, modo) {
+  return cuentas.flatMap((n) => S.E.history(n)).filter((x) => x.y === y && (modo === "neto"
+    ? (tipo === "gas" ? S.E.isGas(x) : tipo === "ing" ? S.E.isIng(x) : esNeto(x))
+    : tipo === "gas" ? x.flow < 0 : tipo === "ing" ? x.flow > 0 : true));
+}
+const valIO = (x, tipo) => (tipo === "todo" ? x.flow : x.imp);
+const claveIO = (x, dim) => (dim === "cuenta" ? x.cuenta : dim === "categoria" ? x.categoria || "(sin categoría)" : x.concepto || "(sin concepto)");
+const r2c = (v) => Math.round(v * 100) / 100;
+function filasIO(cuentas, y, tipo, modo, dim) {
+  const m = new Map();
+  for (const x of movsIO(cuentas, y, tipo, modo)) { const k = claveIO(x, dim); if (!m.has(k)) m.set(k, { nombre: k, meses: Array(12).fill(0), total: 0, n: 0, categoria: x.categoria || "(sin categoría)", tipoCuenta: "", interno: !esNeto(x) });
+    const o = m.get(k), v = valIO(x, tipo); o.meses[x.m] += v; o.total += v; o.n++; if (esNeto(x)) o.interno = false; }
+  const tipos = new Map(S.E.cuentas.map((c) => [c.nombre, c]));
+  return [...m.values()].map((o) => ({ ...o, meses: o.meses.map(r2c), total: r2c(o.total), ...(dim === "cuenta" ? { tipoCuenta: tipos.get(o.nombre)?.tipoCuenta || "", estado: tipos.get(o.nombre)?.estado, entidad: tipos.get(o.nombre)?.entidad } : {}) }));
+}
+const mesesTranscurridos = (y) => { const h = new Date(); return y < h.getFullYear() ? 12 : y > h.getFullYear() ? 0 : h.getMonth() + 1; };
+const NOMIO = { gas: "Gastos", ing: "Ingresos", todo: "Actividad" };
+function ioCard(shown) {
+  const y = BK.y, io = BK, ctas = io.ioCuenta ? [io.ioCuenta] : shown.map((c) => c.nombre), nm = Math.max(1, mesesTranscurridos(y));
+  const tot = (tipo, modo) => movsIO(ctas, y, tipo, modo).reduce((a, x) => a + valIO(x, tipo), 0);
+  let kpis;
+  if (io.tipo === "todo") { const e = tot("ing", io.modo), sl = tot("gas", io.modo), q = io.modo === "neto" ? ["Ingresos", "Gastos"] : ["Entradas", "Salidas"];
+    kpis = `${kpi(`${q[0]} ${y}`, eur(e), io.modo === "neto" ? "Netos" : "Brutos", OK)}${kpi(`${q[1]} ${y}`, eur(sl), io.modo === "neto" ? "Netos" : "Brutos", RED)}
+      ${kpi("Resultado", seur(e - sl), `${q[0].toLowerCase()} − ${q[1].toLowerCase()}`, sgn(e - sl), "#FF6A13")}${kpi("Media mensual", seur((e - sl) / nm), `÷ ${nm} meses`)}`; }
+  else { const nom = NOMIO[io.tipo], tN = tot(io.tipo, "neto"), tB = tot(io.tipo, "bruto");
+    kpis = `${kpi(`${nom} netos ${y}`, eur(tN), "Sin traspasos ni operaciones de inversión", io.tipo === "gas" ? RED : OK, io.modo === "neto" ? "#FF6A13" : "")}
+      ${kpi(`${io.tipo === "gas" ? "Salidas" : "Entradas"} brutas ${y}`, eur(tB), "Todo lo que " + (io.tipo === "gas" ? "sale de" : "entra en") + (io.ioCuenta ? " la cuenta" : " las cuentas"), "", io.modo === "bruto" ? "#FF6A13" : "")}
+      ${kpi("Movimientos internos", eur(tB - tN), "Traspasos entre sus cuentas, compras y ventas de inversión…")}
+      ${kpi("Media mensual", eur((io.modo === "neto" ? tN : tB) / nm), `÷ ${nm} meses`)}`; }
+  // gráfico: por cuenta (brutos frente a netos) o mes a mes del desglose elegido
+  let ch = "";
+  if (io.dim === "cuenta" && io.tipo !== "todo") {
+    const B = new Map(filasIO(ctas, y, io.tipo, "bruto", "cuenta").map((r) => [r.nombre, r.total])), N = new Map(filasIO(ctas, y, io.tipo, "neto", "cuenta").map((r) => [r.nombre, r.total]));
+    const orden = [...B.keys()].sort((a, b) => B.get(b) - B.get(a)).slice(0, 12);
+    if (orden.length) ch = combo({ key: "io-" + io.tipo, labels: orden, bars: [{ name: "Brutos", color: "#B9BEC4", values: orden.map((k) => B.get(k)) }, { name: "Netos", color: io.tipo === "gas" ? "#FF6A13" : "#003C32", values: orden.map((k) => N.get(k) || 0) }] });
+  } else {
+    const F = filasIO(ctas, y, io.tipo, io.modo, io.dim).sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), top = F.slice(0, 6), resto = F.slice(6);
+    const series = top.map((r, i) => ({ name: r.nombre, color: PIE[i], values: r.meses }));
+    if (resto.length) series.push({ name: "Resto", color: "#D9DDE1", values: MES3.map((_, i) => r2c(resto.reduce((a, r) => a + r.meses[i], 0))) });
+    if (series.length) ch = combo({ key: `io-${io.dim}-${io.tipo}`, labels: MES3, bars: series });
+  }
+  return `<div class="filters f3"><label class="sel">Cuenta <select id="io-c">${opt([["", "Todas las cuentas"], ...shown.map((c) => [c.nombre, c.nombre])], io.ioCuenta || "")}</select></label>
+      <label class="sel">Ver <select id="io-t">${opt([["gas", "Gastos (salidas)"], ["ing", "Ingresos (entradas)"], ["todo", "Toda la actividad (entradas y salidas)"]], io.tipo)}</select></label>
+      <label class="sel">Importes <select id="io-m">${opt([["neto", "Netos (sin movimientos internos)"], ["bruto", "Brutos (con movimientos internos)"]], io.modo)}</select></label>
+      <label class="sel">Desglosar por <select id="io-d">${opt([["cuenta", "Cuenta"], ["categoria", "Categoría"], ["concepto", "Concepto (agrupado por categoría)"]], io.dim)}</select></label></div>
+    <div class="grid kpis k4">${kpis}</div>${ch}<div id="b-io"></div>
+    <p class="hint">Netos: solo los movimientos que son ingreso o gasto para su patrimonio. Brutos: todo lo que entra o sale de ${io.ioCuenta ? "la cuenta" : "cada cuenta"}, incluidos los traspasos entre sus cuentas y las compras y ventas de inversión (movimientos internos, que no cambian el patrimonio)${io.tipo === "todo" ? ". En «Toda la actividad» las entradas van en positivo y las salidas en negativo" : ""}. Pulse una fila para ver sus movimientos.</p>`;
+}
+function mountIO(view, head, shown, grpCta) {
+  const y = BK.y, io = BK, ctas = io.ioCuenta ? [io.ioCuenta] : shown.map((c) => c.nombre), nm = Math.max(1, mesesTranscurridos(y));
+  const rows = filasIO(ctas, y, io.tipo, io.modo, io.dim), tot = rows.reduce((a, r) => a + r.total, 0), totAbs = rows.reduce((a, r) => a + Math.abs(r.total), 0);
+  const firm = io.tipo === "todo", f2 = (v) => (v ? (firm ? seur(v) : eur(v)).replace(" €", "") : ""), fT = (v) => (firm ? `<span style="color:${sgn(v)}">${seur(v)}</span>` : eur(v));
+  rows.forEach((r) => { r.media = r.total / nm; r.peso = totAbs ? Math.abs(r.total) / totAbs : 0; MES3.forEach((_, i) => (r["m" + i] = r.meses[i])); });
+  const sumas = (g) => Object.fromEntries([...MES3.map((_, i) => ["m" + i, (gg) => `<b>${f2(r2c(gg.reduce((a, r) => a + r["m" + i], 0)))}</b>`]), ["total", (gg) => `<b>${fT(r2c(gg.reduce((a, r) => a + r.total, 0)))}</b>`]]);
+  const grp = io.dim === "cuenta" ? (grpCta ? { key: grpCta.key, label: grpCta.label, sums: sumas() } : null)
+    : io.dim === "concepto" ? { key: (r) => r.categoria, label: (k, g) => `${esc(k)} <small class="gsub">${g.length} concepto${g.length === 1 ? "" : "s"}</small>`, sums: sumas() } : null;
+  const nomCol = { cuenta: "Cuenta", categoria: "Categoría", concepto: "Concepto" }[io.dim];
+  mountTable($("#b-io", view), { rows, sort: { k: "total", d: firm ? 1 : -1 }, search: io.dim !== "cuenta", state: (BK.ioTabla ||= {}), empty: `Sin movimientos en ${y}.`, group: grp,
+    onRow: (r) => { const xs = movsIO(ctas, y, io.tipo, io.modo).filter((x) => claveIO(x, io.dim) === r.nombre).sort((a, b) => b.st - a.st);
+      modal(`${esc(r.nombre)} · ${io.ioCuenta ? esc(io.ioCuenta) + " · " : ""}${io.tipo === "todo" ? `actividad ${io.modo === "neto" ? "neta" : "bruta"}` : `${NOMIO[io.tipo].toLowerCase()} ${io.modo === "neto" ? "netos" : "brutos"}`} ${y}`, `<div id="io-x"></div>`, { wide: true, onMount: (d) => mountTable(d.querySelector("#io-x"), { rows: xs, search: true, pageSize: 50, onRow: (x) => { d.close(); ctx.editar(x.id); },
+        cols: [{ k: "fecha", t: "Fecha", f: fdate, s: (x) => x.st }, { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto", f: (v, x) => `<b>${esc(x.r.titulo || v)}</b><small>${esc(v)}${esNeto(x) ? "" : " · movimiento interno"}</small>` }, { k: "imp", t: "Importe", a: "r", f: (v, x) => `<span style="color:${sgn(x.flow)}">${seur(x.flow)}</span>` }],
+        foot: (c) => (c.k === "fecha" ? "<b>Total</b>" : c.k === "imp" ? `<b>${fT(r.total)}</b>` : "") }) }); },
+    cols: [{ k: "nombre", t: nomCol, f: (v, r) => `<b>${esc(v)}</b>${io.dim === "cuenta" ? `<small>${esc(r.tipoCuenta || "")}</small>` : r.interno ? `<small>movimiento interno</small>` : ""}` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", f: f2 })),
+      { k: "total", t: "Total", a: "r", f: (v) => `<b>${fT(v)}</b>` }, { k: "media", t: "Media/mes", a: "r", f: (v) => (firm ? seur(v) : eur(v)) }, { k: "peso", t: "Peso", a: "r", f: (v) => pc(v) }],
+    foot: (c) => (c.k === "nombre" ? "<b>Total</b>" : c.k === "total" ? `<b>${fT(r2c(tot))}</b>` : c.k === "media" ? `<b>${firm ? seur(tot / nm) : eur(tot / nm)}</b>` : c.k === "peso" ? "" : `<b>${f2(r2c(rows.reduce((a, r) => a + r[c.k], 0)))}</b>`) });
+  const re = (k) => (e) => { BK[k] = e.target.value; BK.ioTabla = {}; bancos(view, head); };
+  $("#io-t", view).onchange = re("tipo"); $("#io-m", view).onchange = re("modo"); $("#io-d", view).onchange = re("dim"); $("#io-c", view).onchange = re("ioCuenta");
 }
 function patrimonio(view, head) {
   const E = S.E, R = E.patrimony(P.y, Math.min(P.m0, P.m1), Math.max(P.m0, P.m1));

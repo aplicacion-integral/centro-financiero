@@ -1,5 +1,13 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.17.0", f: "06/12/2026", t: "Bancos: actividad de cada cuenta por categoría o concepto", items: [
+    "«Actividad por cuenta» permite elegir una cuenta concreta o todas, ver gastos, ingresos o toda la actividad (entradas en positivo y salidas en negativo), en importes netos o brutos, y desglosar por cuenta, por categoría o por concepto agrupado en su categoría con subtotales.",
+    "Tabla mes a mes con total, media mensual y peso; los movimientos internos se marcan; gráfico mensual de las partidas principales y detalle de movimientos al pulsar una fila.",
+  ] },
+  { v: "2.16.0", f: "06/12/2026", t: "Bancos: gastos e ingresos por cuenta", items: [
+    "Análisis › Bancos tiene un apartado nuevo, «Gastos e ingresos por cuenta»: tabla mes a mes de cada cuenta, con total, media mensual y peso, que se puede ver en gastos o en ingresos y en importes netos (solo lo que es gasto o ingreso, sin traspasos entre cuentas ni compras y ventas de inversión) o brutos (todo lo que sale o entra).",
+    "Indicadores de netos, brutos y movimientos internos (la diferencia), gráfico de brutos frente a netos por cuenta y detalle de movimientos al pulsar una cuenta. Respeta el año y la agrupación elegidos arriba.",
+  ] },
   { v: "2.15.0", f: "06/12/2026", t: "Plan de ahorro rehecho: repartos, gastos y simulación", items: [
     "Repartos mensuales desde la cuenta principal (detectados o añadidos a mano): traspasos a cada cuenta y gastos fijos, con lo programado frente a lo real y las transferencias de apoyo. Aviso cuando a la cuenta de gastos se le pasa más de lo programado.",
     "Gastos medios de la cuenta de gastos por concepto o categoría (media mensual y total del año), con un objetivo editable por partida y recorte en porcentaje para todas.",

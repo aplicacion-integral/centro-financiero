@@ -134,6 +134,7 @@ export const MANUAL = [
 <p>Reparto y evolución mensual de los importes según la transacción elegida (gastos, ingresos, todas…), agrupados por categoría, concepto, naturaleza u otra clasificación, para un año o un mes. Incluye quesito, gráfico mensual y tabla detallada.</p>
 <h3>Bancos</h3>
 <p>Resumen por cuenta (entradas y salidas brutas, incluidos los traspasos), evolución de los saldos y saldo a fin de cada mes. Pulsando una cuenta se ve su detalle mensual.</p>
+<p><b>Actividad por cuenta</b>: toda la actividad financiera mes a mes, de una cuenta concreta o de todas. Se elige ver <b>gastos</b>, <b>ingresos</b> o <b>toda la actividad</b> (entradas en positivo y salidas en negativo); importes <b>netos</b> (solo lo que es gasto o ingreso para el patrimonio, sin traspasos entre cuentas ni compras y ventas de inversión) o <b>brutos</b> (todo lo que entra o sale, marcando los movimientos internos); y desglosar por <b>cuenta</b>, <b>categoría</b> o <b>concepto</b> (agrupado en su categoría con subtotales). La tabla muestra cada mes, el total, la media mensual y el peso; pulsando una fila se ven sus movimientos.</p>
 <h3>Patrimonio</h3>
 <p>Evolución del patrimonio por meses y por años, composición por tipo de cuenta y explicación de la variación (ahorro del periodo frente a cambios de valor).</p>` },
 
