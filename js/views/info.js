@@ -28,7 +28,7 @@ async function ultimaActualizacion() {
 const pintarAct = async (root) => { const t = await ultimaActualizacion(); root.querySelectorAll(".f-act").forEach((e) => (e.textContent = t)); };
 
 // Política de privacidad y condiciones: el texto es el de las páginas públicas (privacidad.html y condiciones.html),
-// que son las que se enlazan en la pantalla de permiso de Google; aquí se muestran dentro de la aplicación.
+// públicas; aquí se muestran dentro de la aplicación.
 const LEGAL = { privacidad: ["privacidad.html", "Política de privacidad"], condiciones: ["condiciones.html", "Condiciones del servicio"] };
 async function pintarLegal(view, s) {
   const [url, titulo] = LEGAL[s], box = $("#legal", view);

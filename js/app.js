@@ -110,7 +110,6 @@ async function persistLog(rec) { rec = { ...rec, mod: new Date().toISOString() }
 // Informe por correo a la propia cuenta
 async function enviarCorreo(accion) {
   if (S.demo || !auth.signedIn()) return toast("Para enviar informes por correo hay que iniciar sesión con su cuenta de Microsoft.");
-  if (auth.proveedor() === "google") return toast("El envío por correo solo está disponible con una cuenta de Microsoft. Use «Informe PDF» y guárdelo o compártalo desde el navegador.");
   toast("Preparando el informe…");
   try {
     const doc = accion.tipo === "economico" ? economicReport({ ...accion.params, salida: "html" }) : journalReport({ ...accion.params, salida: "html" });
@@ -158,7 +157,7 @@ function shell() {
 function paintSync() {
   const b = $("#syncbtn"); if (!b) return; const n = [...S.pending].filter((id) => !id.startsWith("log-")).length;
   let cls = "ok", txt = "Sincronizado";
-  const renovar = auth.proveedor() === "google" ? "Renovar acceso" : "Volver a entrar";
+  const renovar = "Volver a entrar";
   if (S.demo) { cls = "demo"; txt = "Demostración"; } else if (auth.configured() && auth.caducado() && !window.__TEST_TOKEN__) { cls = "warn"; txt = n ? `${renovar} · ${n} pendiente${n > 1 ? "s" : ""}` : renovar; }
   else if (!auth.configured() || (!auth.signedIn() && !window.__TEST_TOKEN__)) { cls = "off"; txt = n ? `Sin conectar · ${n}` : "Sin conectar"; }
   else if (!navigator.onLine) { cls = "off"; txt = n ? `Sin conexión · ${n} pendiente${n > 1 ? "s" : ""}` : "Sin conexión"; }
@@ -201,18 +200,17 @@ function render() {
 function renderWelcome(v) {
   const signed = auth.signedIn() || window.__TEST_TOKEN__;
   v.innerHTML = `<div class="welcome">${card("Bienvenido al Centro Financiero", `
-    <p>Aplicación gratuita para llevar sus finanzas personales en el móvil y en el ordenador, con los datos guardados en su propio OneDrive o Google Drive y disponibles sin conexión:</p>
+    <p>Aplicación gratuita para llevar sus finanzas personales en el móvil y en el ordenador, con los datos guardados en su propio OneDrive y disponibles sin conexión:</p>
     <ul class="wl"><li>Registro de gastos, ingresos, traspasos e inversiones, con adjuntos.</li><li>Análisis por categorías, cuentas y patrimonio, presupuesto e indicadores de salud financiera.</li>
       <li>Tendencia del patrimonio, plan de ahorro y simulador de hipotecas con datos oficiales.</li><li>Informes en PDF.</li></ul>
     <p class="legales"><a href="#/info/sobre">Más información</a> · <a href="privacidad.html">Política de privacidad</a> · <a href="condiciones.html">Condiciones del servicio</a></p>
-    ${!S.demo && (auth.disponibles().ms || auth.disponibles().google) && !signed ? `<div class="btns">${auth.disponibles().ms ? `<button class="pri" id="w-login">Conectar con OneDrive</button>` : ""}${auth.disponibles().google ? `<button class="pri" id="w-google">Conectar con Google Drive</button>` : ""}</div>
-      <p class="hint">Elija dónde guardar sus datos: OneDrive (cuenta de Microsoft) o Google Drive (cuenta de Google). Si ya usa la aplicación en otro dispositivo, conecte con la misma cuenta y se descargarán sus datos.${auth.disponibles().google ? " Con Google Drive, el acceso dura una hora: después basta pulsar «Renovar acceso» para seguir sincronizando (lo que anote mientras tanto se guarda y se envía al renovar)." : ""}</p><hr>` : ""}
+    ${!S.demo && auth.configured() && !signed ? `<div class="btns"><button class="pri" id="w-login">Conectar con OneDrive</button></div>
+      <p class="hint">Inicie sesión con su cuenta de Microsoft. Si ya usa la aplicación en otro dispositivo, al conectar se descargarán sus datos. ¿Usa Gmail y no tiene cuenta de Microsoft? Puede <a href="https://signup.live.com/" target="_blank" rel="noopener">crearla gratis con su misma dirección de Gmail</a> (incluye OneDrive) o desde la propia pantalla de inicio de sesión, en «Crear una».</p><hr>` : ""}
     ${signed ? `<p class="banner">Sesión de Microsoft iniciada. ${S.sync.state === "syncing" ? "Comprobando si hay datos en su OneDrive…" : S.sync.state === "ok" ? "Su OneDrive no tiene datos todavía: elija cómo empezar." : S.sync.state === "error" ? "No se ha podido leer su OneDrive: " + esc(S.sync.error || "") : "Aún no hay bases de datos: elija cómo empezar."}</p>` : ""}
     <h3>Empezar</h3>
     <div class="btns"><label class="btn" for="w-file">Importar mi libro de Excel…</label><input type="file" id="w-file" accept=".xlsx" hidden><button id="w-empty">Empezar desde cero</button><button id="w-demo">Probar con datos de ejemplo</button></div>
     <label class="chk"><input type="checkbox" id="w-h" checked> Al importar el Excel, traer también el histórico de movimientos</label>`)}</div>`;
-  $("#w-login")?.addEventListener("click", () => auth.login(undefined, [], "ms"));
-  $("#w-google")?.addEventListener("click", () => auth.login(undefined, [], "google"));
+  $("#w-login")?.addEventListener("click", () => auth.login());
   $("#w-demo").addEventListener("click", startDemo);
   $("#w-file").onchange = (e) => e.target.files[0] && importExcel(e.target.files[0], $("#w-h").checked);
   $("#w-empty").onclick = async () => { const recs = (await defaultRecords((await store.getMeta("device")) || "")).filter((r) => !S.recs.some((x) => x.id === r.id)); await save(recs); location.hash = "#/datos/cuentas"; toast("Bases de datos creadas. Empiece por dar de alta sus cuentas."); };
@@ -248,7 +246,7 @@ async function importExcel(file, historico) {
   try { await auth.load(); const t = await auth.handleRedirect(); if (t) { loggedIn = t.account?.user || "";
       // Si entra otra cuenta en este navegador, se borran los datos locales de la anterior (siguen a salvo en su nube)
       const owner = await store.getMeta("owner"), me = t.account?.id || loggedIn;
-      if (owner && owner !== me) { const guardar = {}; for (const k of ["token", "gtoken", "proveedor"]) guardar[k] = await store.getMeta(k); await store.clearAll(); for (const [k, v] of Object.entries(guardar)) if (v != null) await store.setMeta(k, v); toast("Se ha cambiado de cuenta: se han cargado los datos de la nueva cuenta."); }
+      if (owner && owner !== me) { const guardar = {}; for (const k of ["token"]) guardar[k] = await store.getMeta(k); await store.clearAll(); for (const [k, v] of Object.entries(guardar)) if (v != null) await store.setMeta(k, v); toast("Se ha cambiado de cuenta: se han cargado los datos de la nueva cuenta."); }
       await store.setMeta("owner", me); if (!(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); } }
   catch (e) { toast("Inicio de sesión: " + e.message); }
   await store.delMeta("catalog"); await store.delMeta("excel");

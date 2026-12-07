@@ -6,10 +6,10 @@ export const SOBRE = `
 <h2>Qué es</h2>
 <p>El <b>Centro Financiero</b> es una herramienta personal para llevar al día las finanzas de un hogar: cuentas bancarias, ingresos, gastos, traspasos, inversiones, presupuesto, ahorro y planificación hipotecaria. Nace del libro de Excel «Centro de Control Financiero» y conserva sus fórmulas y su forma de trabajar, pero lo convierte en una aplicación web que funciona igual en el ordenador y en el móvil, con o sin conexión.</p>
 <h2>Por qué</h2>
-<p>Un libro de Excel es muy potente para analizar, pero incómodo para anotar un gasto desde el móvil en el momento en que se produce, y difícil de mantener sincronizado entre varios dispositivos. El objetivo de la herramienta es que anotar sea inmediato y que el análisis esté siempre al día, sin depender de terceros: los datos son del usuario y se guardan en su propio OneDrive o Google Drive, no en un servidor ajeno.</p>
+<p>Un libro de Excel es muy potente para analizar, pero incómodo para anotar un gasto desde el móvil en el momento en que se produce, y difícil de mantener sincronizado entre varios dispositivos. El objetivo de la herramienta es que anotar sea inmediato y que el análisis esté siempre al día, sin depender de terceros: los datos son del usuario y se guardan en su propio OneDrive, no en un servidor ajeno.</p>
 <p>Se ha diseñado con tres principios:</p>
 <ul>
-<li><b>Privacidad</b>: no hay servidor ni base de datos común. Cada usuario guarda sus datos en una carpeta privada de su propio OneDrive o Google Drive, a la que solo se accede iniciando sesión con su cuenta de Microsoft o de Google.</li>
+<li><b>Privacidad</b>: no hay servidor ni base de datos común. Cada usuario guarda sus datos en una carpeta privada de su propio OneDrive, a la que solo se accede iniciando sesión con su cuenta de Microsoft.</li>
 <li><b>Rigor</b>: los cálculos reproducen las fórmulas del libro de Excel; los índices externos (euríbor, IRPH, IPC) se consultan en las fuentes oficiales (Banco de España, Banco Central Europeo, INE), y cada estimación indica sus supuestos y su fuente.</li>
 <li><b>Disponibilidad</b>: la aplicación se instala en el dispositivo y trabaja sin conexión; los cambios se envían a la nube en cuanto vuelve la conexión.</li>
 </ul>
@@ -18,7 +18,7 @@ export const SOBRE = `
 <li><b>Anotar</b>: cada movimiento (gasto, ingreso, traspaso, compra o venta de inversión, precio) se registra con su fecha, cuenta, concepto e importe, y puede llevar adjuntos (tiques, facturas, fotos).</li>
 <li><b>Clasificar</b>: cada concepto pertenece a una transacción (ingreso, gasto, traspaso…), una categoría, una naturaleza económica y un tipo de operación; de ahí salen todos los análisis.</li>
 <li><b>Calcular</b>: el motor de cálculo obtiene saldos, patrimonio, presupuesto, indicadores, tendencias e inversiones directamente de las anotaciones, sin hojas intermedias.</li>
-<li><b>Sincronizar</b>: cada dispositivo guarda una copia local y la sincroniza con OneDrive o Google Drive. Los datos de ejercicios pasados se agrupan en archivos de archivo para que la sincronización sea rápida.</li>
+<li><b>Sincronizar</b>: cada dispositivo guarda una copia local y la sincroniza con OneDrive. Los datos de ejercicios pasados se agrupan en archivos de archivo para que la sincronización sea rápida.</li>
 <li><b>Informar</b>: los informes se generan en PDF o se envían al correo del propio usuario.</li>
 </ol>
 <h2>Fuentes de datos externas</h2>
@@ -66,8 +66,8 @@ export const MANUAL = [
 <p>La primera vez se muestra la pantalla de bienvenida con estas opciones:</p>
 <ul>
 <li><b>Conectar con OneDrive</b>: inicia sesión con su cuenta personal de Microsoft y guarda los datos en OneDrive.</li>
-<li><b>Conectar con Google Drive</b>: inicia sesión con su cuenta de Google y guarda los datos en Google Drive. El acceso que concede Google a una web sin servidor dura una hora; después, la cabecera muestra «Renovar acceso» y basta pulsarlo (si ya dio permiso, vuelve en un instante sin preguntar). Mientras tanto puede seguir anotando: lo anotado se envía al renovar.</li>
-<li>Si ya usa la aplicación en otro dispositivo, conecte con la misma cuenta y se descargarán sus datos. Los datos de OneDrive y los de Google Drive son independientes: no se mezclan ni se traspasan solos.</li>
+<li>Si ya usa la aplicación en otro dispositivo, conecte con la misma cuenta y se descargarán sus datos.</li>
+<li><b>¿Solo tiene Gmail?</b> Cree gratis una cuenta de Microsoft con su misma dirección de Gmail (en <a href="https://signup.live.com/" target="_blank" rel="noopener">signup.live.com</a> o en «Crear una» de la pantalla de inicio de sesión). La cuenta incluye OneDrive gratuito, suficiente para los datos de la aplicación.</li>
 <li><b>Importar mi libro de Excel…</b>: carga cuentas, conceptos, clasificaciones, suscripciones, activos y (si se marca la casilla) el histórico de movimientos del libro «Centro de Control Financiero».</li>
 <li><b>Empezar desde cero</b>: crea unas bases de datos mínimas para empezar a anotar.</li>
 <li><b>Probar con datos de ejemplo</b>: modo demostración con datos ficticios que no se guardan en OneDrive.</li>
@@ -77,7 +77,7 @@ export const MANUAL = [
 <h3>Instalar como aplicación</h3>
 <p>Desde el navegador se puede instalar en el escritorio o en la pantalla de inicio del móvil (en Chrome o Edge: «Instalar aplicación»; en Safari para iPhone: Compartir › «Añadir a pantalla de inicio»). Instalada, se abre en su propia ventana y funciona sin conexión.</p>
 <h3>Varios dispositivos</h3>
-<p>Inicie sesión con la misma cuenta (de Microsoft o de Google) en cada dispositivo. Todos comparten los mismos datos a través de su nube. En Ajustes › General puede dar un nombre a cada dispositivo («Móvil», «Portátil»…) para saber desde dónde se hizo cada anotación.</p>
+<p>Inicie sesión con la misma cuenta de Microsoft en cada dispositivo. Todos comparten los mismos datos a través de OneDrive. En Ajustes › General puede dar un nombre a cada dispositivo («Móvil», «Portátil»…) para saber desde dónde se hizo cada anotación.</p>
 <h3>Actualizaciones</h3>
 <p>Cuando se publica una versión nueva, la aplicación la descarga sola. Si está trabajando en ese momento, aparece el aviso «Actualizar ahora»; si acaba de abrirla, se actualiza directamente. La versión instalada se ve en el pie de página y el detalle de cada versión en Ajustes › Historial de versiones.</p>` },
 
@@ -127,7 +127,7 @@ export const MANUAL = [
 <p>Resumen del año elegido: ingresos, gastos, ahorro neto y tasa de ahorro, patrimonio y su variación, índice de salud financiera, operaciones, mes y día de mayor gasto, cuentas y suscripciones activas y presupuesto del año siguiente; resumen del mes en curso y tabla mes a mes.</p>
 <p>Gráficos: ingresos, gastos y ahorro acumulado; evolución del patrimonio; gastos e ingresos por categoría; regla 50/30/20 sobre los ingresos; saldos por cuenta y los ocho conceptos con más gasto.</p>
 <h3>Informe PDF</h3>
-<p>«Informe PDF» genera el informe económico del año (opcionalmente con el registro de movimientos). Se abre en una ventana nueva; para guardarlo, elija «Guardar como PDF» en el destino de impresión. «✉ Enviar a mi correo» lo envía como archivo adjunto al correo de la cuenta de Microsoft con la que se ha iniciado sesión (la primera vez Microsoft pedirá permiso para enviar correo en su nombre). Con Google Drive esta opción no está disponible: descargue el PDF y envíelo usted.</p>
+<p>«Informe PDF» genera el informe económico del año (opcionalmente con el registro de movimientos). Se abre en una ventana nueva; para guardarlo, elija «Guardar como PDF» en el destino de impresión. «✉ Enviar a mi correo» lo envía como archivo adjunto al correo de la cuenta de Microsoft con la que se ha iniciado sesión (la primera vez Microsoft pedirá permiso para enviar correo en su nombre).</p>
 <h3>Cierre del ejercicio</h3>
 <p>A partir de enero aparece la opción «Cerrar el ejercicio» del año anterior: anota los saldos a 31 de diciembre y agrupa los datos del año en un archivo anual en OneDrive. No se borra nada: el año sigue visible y comparable.</p>` },
 
@@ -218,9 +218,9 @@ export const MANUAL = [
 
   { id: "sincro", t: "15. Sincronización y archivo", html: `
 <h3>Cómo se guardan los datos</h3>
-<p>Cada dispositivo guarda una copia local y la sincroniza con la carpeta de la aplicación en su OneDrive (OneDrive › Aplicaciones) o en su Google Drive (carpeta privada de la aplicación, que no aparece entre sus archivos; se ve en Drive › Configuración › Gestionar aplicaciones). Las anotaciones hechas sin conexión quedan «pendientes» y se envían al recuperarla. El estado se ve en la cabecera y en el pie de página.</p>
+<p>Cada dispositivo guarda una copia local y la sincroniza con la carpeta de la aplicación en su OneDrive (OneDrive › Aplicaciones). Las anotaciones hechas sin conexión quedan «pendientes» y se envían al recuperarla. El estado se ve en la cabecera y en el pie de página.</p>
 <h3>Archivo</h3>
-<p>Para que la sincronización sea rápida, los datos se agrupan automáticamente en archivos: cada dos meses ya cerrados, en un paquete bimestral, y al cerrar el ejercicio, en un único archivo anual. La tarjeta «Archivo en OneDrive» o «Archivo en Google Drive» (Ajustes › Sincronización) muestra el estado y permite «Compactar ahora».</p>
+<p>Para que la sincronización sea rápida, los datos se agrupan automáticamente en archivos: cada dos meses ya cerrados, en un paquete bimestral, y al cerrar el ejercicio, en un único archivo anual. La tarjeta «Archivo en OneDrive» (Ajustes › Sincronización) muestra el estado y permite «Compactar ahora».</p>
 <h3>Problemas de conexión</h3>
 <ul>
 <li>«Sincronizar ahora» fuerza una sincronización.</li>
@@ -240,8 +240,8 @@ export const MANUAL = [
 
   { id: "seguridad", t: "18. Seguridad y privacidad", html: `
 <ul>
-<li>Los datos financieros nunca salen de su dispositivo y de su nube. Con Microsoft, la aplicación solo pide permiso para su propia carpeta de OneDrive (no puede ver el resto de sus archivos), para leer su nombre y, si envía informes por correo, para enviar correo en su nombre. Con Google, solo pide la carpeta privada de la aplicación en Google Drive (permiso «drive.appdata»: no puede ver ninguno de sus archivos) y su nombre y correo.</li>
-<li>La aplicación no tiene contraseñas ni claves secretas: el acceso lo protege el inicio de sesión de Microsoft o de Google. Active la verificación en dos pasos en su cuenta.</li>
+<li>Los datos financieros nunca salen de su dispositivo y de su nube. Con Microsoft, la aplicación solo pide permiso para su propia carpeta de OneDrive (no puede ver el resto de sus archivos), para leer su nombre y, si envía informes por correo, para enviar correo en su nombre.</li>
+<li>La aplicación no tiene contraseñas ni claves secretas: el acceso lo protege el inicio de sesión de Microsoft. Active la verificación en dos pasos en su cuenta.</li>
 <li>Otra persona que abra la aplicación e inicie sesión trabaja con su propio OneDrive y nunca con el suyo.</li>
 <li>«Cerrar sesión en este dispositivo» borra los datos locales de ese dispositivo; en la nube siguen intactos.</li>
 </ul>` },
@@ -249,11 +249,11 @@ export const MANUAL = [
   { id: "problemas", t: "19. Solución de problemas", html: `
 <ul>
 <li><b>Se queda «Sincronizando…»</b>: compruebe la conexión y pulse el indicador de la cabecera. Si persiste, Ajustes › Sincronización › «Restablecer conexión».</li>
-<li><b>«Volver a entrar»</b> (Microsoft) o <b>«Renovar acceso»</b> (Google, cada hora): pulse el indicador de la cabecera para continuar. Lo anotado mientras tanto no se pierde.</li>
+<li><b>«Volver a entrar»</b>: la sesión de Microsoft ha caducado; pulse el indicador de la cabecera para continuar. Lo anotado mientras tanto no se pierde.</li>
 <li><b>No veo los cambios de una versión nueva</b>: cierre y vuelva a abrir la aplicación o pulse «Actualizar ahora» cuando aparezca el aviso.</li>
 <li><b>El saldo de una cuenta no coincide con el banco</b>: revise el capital inicial de la cuenta y que todos los traspasos tengan sus dos filas.</li>
 <li><b>El euríbor o el IPC no se actualizan en línea</b>: el servicio oficial puede no responder en ese momento; se mantiene el último valor y se puede indicar a mano.</li>
-<li><b>No llega el correo</b>: la cuenta de Microsoft debe tener buzón de Outlook.com; revise también la carpeta de correo no deseado. Con Google Drive, el envío por correo no está disponible.</li>
+<li><b>No llega el correo</b>: la cuenta de Microsoft debe tener buzón de Outlook.com; revise también la carpeta de correo no deseado.</li>
 </ul>` },
 
   { id: "glosario", t: "20. Glosario", html: `

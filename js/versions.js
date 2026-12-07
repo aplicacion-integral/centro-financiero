@@ -1,5 +1,9 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.20.0", f: "07/12/2026", t: "Se retira Google Drive", items: [
+    "La aplicación vuelve a funcionar solo con OneDrive (cuenta de Microsoft). Quien use Gmail puede crear gratis una cuenta de Microsoft con su misma dirección de Gmail; la pantalla de bienvenida y el manual lo explican con un enlace directo.",
+    "Política de privacidad, condiciones del servicio, manual y ajustes actualizados en consecuencia.",
+  ] },
   { v: "2.19.0", f: "07/12/2026", t: "Bienvenida animada", items: [
     "Al abrir la aplicación aparece una bienvenida sobre fondo gris: se construyen las tres barras (la última en naranja), aparece el logotipo, se desplaza a un lado mientras se escribe «Centro Financiero» letra a letra con un indicador de carga, y termina con un zoom sobre el logotipo que da paso al menú.",
     "Dura unos 3 segundos mientras la aplicación carga por detrás; se salta con un toque o una tecla; no se repite al recargar ni al volver del inicio de sesión, y sin animaciones si el sistema pide reducir el movimiento.",

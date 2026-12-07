@@ -8,15 +8,6 @@ Aplicación web instalable (PWA) para el móvil y el ordenador. Guarda las anota
 3. «Settings» › «Pages» › «Source: Deploy from a branch» › rama `main`, carpeta `/ (root)` › «Save».
 4. En uno o dos minutos estará en `https://SUUSUARIO.github.io/centro-financiero/`.
 
-## Conectar con Google Drive (opcional)
-1. En https://console.cloud.google.com cree un proyecto y active la **Google Drive API** (APIs y servicios › Biblioteca).
-2. En **Google Auth Platform**: *Branding* (nombre de la app y correos de contacto), *Audience* (tipo **External**; en *Testing* solo pueden entrar los usuarios de prueba que añada, hasta 100, y Google pide renovar el permiso cada 7 días; con *Publish app* puede entrar cualquier cuenta de Google) y *Data access* (permisos `.../auth/drive.appdata`, `openid`, `email`, `profile`; todos no sensibles).
-3. *Clients* › **Create client** › tipo **Web application**:
-   - Orígenes de JavaScript autorizados: `https://aplicacion-integral.github.io`
-   - URI de redirección autorizados: `https://aplicacion-integral.github.io/centro-financiero/`
-4. Copie el **ID de cliente** en `js/config.js` › `GOOGLE_CLIENT_ID`. Google mostrará también un «secreto de cliente»: **no lo copie en la aplicación ni lo comparta**; no se usa.
-5. Los datos se guardan en la carpeta privada de la aplicación en Google Drive (no aparece entre sus archivos). El acceso dura una hora; después basta pulsar «Renovar acceso» en la cabecera.
-
 ## Conectar con OneDrive
 1. Registre la aplicación en Microsoft Entra (cuentas personales, plataforma SPA, URI de redirección = la dirección anterior; permisos `Files.ReadWrite.AppFolder`, `User.Read`, `offline_access`).
 2. Copie el «Id. de aplicación (cliente)» en `js/config.js` → `CLIENT_ID` y vuelva a subir ese archivo.
