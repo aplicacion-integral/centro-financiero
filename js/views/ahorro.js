@@ -33,7 +33,7 @@ export function renderAhorro(view) {
   const R = repartos(E, c.principal, V, c), fG = R.find((r) => r.clase === "traspaso" && r.destino === c.gastos);
   const C = consumoCuenta(E, c.gastos, c.principal, V, c.dim);
   const objs = c.objetivos?.[c.dim] || {};
-  EST = { c, V, R, fG, C, objetivos: Object.fromEntries((C?.filas || []).map((f) => [f.nombre, objs[f.nombre] ?? f.media])),
+  EST = { c, V, R, fG, C, base: c.base || "media", objetivos: Object.fromEntries((C?.filas || []).map((f) => [f.nombre, objs[f.nombre] ?? valorBase(f, c.base || "media")])),
     transferencia: c.transferencia ?? fG?.programado ?? fG?.real ?? C?.recibidoMes ?? 0 };
 
   const cabecera = `<form id="pa-f" class="grid2">
@@ -64,8 +64,10 @@ export function renderAhorro(view) {
     : fG ? `<div class="reco"><div>Las transferencias a «${esc(c.gastos)}» se ajustan a lo programado (${e2(fG.programado)} al mes).</div></div>` : `<div class="reco warn"><div>No hay transferencias desde «${esc(c.principal)}» a «${esc(c.gastos)}» en el periodo.</div></div>`;
 
   // ---- 3 · gastos de la cuenta de gastos
+  const bc = (k) => (EST.base === k ? ' class="num pa-base"' : ' class="num"');
   const filaG = (f) => `<tr data-n="${esc(f.nombre)}"><td>${f.otros ? `<i>${esc(f.nombre)}</i><br><small>Traspasos a otras cuentas, retiradas, devoluciones, bizums recibidos…</small>` : esc(f.nombre)}</td>
-      <td class="num">${f.meses == null ? "—" : `${f.meses} de ${V.length}`}</td><td class="num">${e2(f.media)}</td><td class="num">${e2(f.total)}</td>
+      <td class="num">${f.meses == null ? "—" : `${f.meses} de ${V.length}`}</td><td${bc("media")}>${e2(f.media)}</td><td${bc("ultimo")}>${e2(f.ultimo)}</td><td class="num">${e2(f.total)}</td>
+      <td${bc("mediaTodas")}>${f.mediaTodas == null ? "—" : e2(f.mediaTodas)}</td><td${bc("ultimoTodas")}>${f.ultimoTodas == null ? "—" : e2(f.ultimoTodas)}</td>
       <td class="num"><input class="pa-obj" data-n="${esc(f.nombre)}" inputmode="decimal" value="${vIn(EST.objetivos[f.nombre])}" style="width:7.5em;text-align:right"></td>
       <td class="num pa-ah"></td></tr>`;
 
@@ -77,10 +79,12 @@ export function renderAhorro(view) {
     ${alerta}
     <form id="pa-man" class="filters pa-bar" style="margin-top:10px"><label class="sel">Añadir reparto a mano <input name="destino" placeholder="Destino o concepto" style="width:13em"></label><label class="sel">Importe al mes (€) <input name="importe" inputmode="decimal" style="width:7em"></label><button class="mini">Añadir</button></form>
     <p class="hint">Se detectan solos los traspasos desde «${esc(c.principal)}» a cada cuenta y los gastos que se repiten cada mes desde ella. «Programado» es el importe que se repite (±2 %) en al menos la mitad de los meses; puede corregirlo escribiendo otro. Lo transferido de más en un mes cuenta como apoyo. «Real medio» = todo lo transferido ÷ ${V.length} meses.</p>`)}
-  ${card(`3 · Gastos de «${esc(c.gastos)}»`, C ? `<div class="filters pa-bar"><label class="sel">Recortar todo un (%) <input id="pa-pct" inputmode="decimal" value="10" style="width:5em"></label><button type="button" class="mini" id="pa-apl">Aplicar</button><button type="button" class="mini" id="pa-rst">Restablecer</button></div>
-    <div class="tbl"><table id="pa-gt"><thead><tr><th>${c.dim === "concepto" ? "Concepto" : "Categoría"}</th><th class="num">Meses con gasto</th><th class="num">Media mensual</th><th class="num">Total del periodo</th><th class="num">Objetivo mensual</th><th class="num">Ahorro al mes</th></tr></thead>
-      <tbody>${C.filas.map(filaG).join("")}</tbody><tfoot><tr><td><b>Consumo de la cuenta</b></td><td></td><td class="num"><b>${e2(C.consumoMes)}</b></td><td class="num"><b>${e2(C.consumoTotal)}</b></td><td class="num"><b id="pa-tobj"></b></td><td class="num"><b id="pa-tah"></b></td></tr></tfoot></table></div>
-    <p class="hint">Escriba en «Objetivo mensual» lo que quiere gastar en cada partida: la simulación se recalcula al instante. Consumo = todo lo que sale de la cuenta menos lo que entra en ella que no venga de «${esc(c.principal)}». De media ha recibido ${e2(C.recibidoMes)} al mes desde la cuenta principal.</p>` : "")}
+  ${card(`3 · Gastos de «${esc(c.gastos)}»`, C ? `<div class="filters pa-bar"><label class="sel">Base del objetivo <select id="pa-base">${opt([["media", "Media mensual de esta cuenta"], ["ultimo", `Último mes de esta cuenta (${C.ultimoEt})`], ["mediaTodas", "Media mensual de todas las cuentas"], ["ultimoTodas", `Último mes de todas las cuentas (${C.ultimoEt})`]], EST.base)}</select></label>
+      <label class="sel">Recortar sobre la base (%) <input id="pa-pct" inputmode="decimal" value="10" style="width:5em"></label><button type="button" class="mini" id="pa-apl">Aplicar</button><button type="button" class="mini" id="pa-rst">Igualar a la base</button></div>
+    <div class="tbl"><table id="pa-gt"><thead><tr><th rowspan="2">${c.dim === "concepto" ? "Concepto" : "Categoría"}</th><th colspan="4" class="num pa-th">«${esc(c.gastos)}»</th><th colspan="2" class="num pa-th">Todas las cuentas</th><th rowspan="2" class="num">Objetivo mensual</th><th rowspan="2" class="num">Ahorro al mes<br><small>frente a la media</small></th></tr>
+      <tr><th class="num">Meses con gasto</th><th class="num">Media mensual</th><th class="num">Último mes<br><small>${C.ultimoEt}</small></th><th class="num">Total del periodo</th><th class="num">Media mensual</th><th class="num">Último mes<br><small>${C.ultimoEt}</small></th></tr></thead>
+      <tbody>${C.filas.map(filaG).join("")}</tbody><tfoot><tr><td><b>Total</b><br><small>de las partidas de la tabla</small></td><td></td><td class="num"><b>${e2(C.consumoMes)}</b></td><td class="num"><b>${e2(C.consumoUltimo)}</b></td><td class="num"><b>${e2(C.consumoTotal)}</b></td><td class="num"><b>${e2(C.filas.reduce((a, f) => a + (f.mediaTodas || 0), 0))}</b><br><small>de ${e2(C.gastosTodasMes)} de gasto total</small></td><td class="num"><b>${e2(C.filas.reduce((a, f) => a + (f.ultimoTodas || 0), 0))}</b><br><small>de ${e2(C.gastosTodasUltimo)}</small></td><td class="num"><b id="pa-tobj"></b></td><td class="num"><b id="pa-tah"></b></td></tr></tfoot></table></div>
+    <p class="hint">Escriba en «Objetivo mensual» lo que quiere gastar en cada partida, o elija una base (media o último mes, de esta cuenta o de todas) y aplíquele un recorte: la simulación se recalcula al instante. «Último mes» es el último mes completo (${C.ultimoEt}). Las columnas de todas las cuentas suman los gastos de esa partida pagados desde cualquier cuenta; si las usa como base, el objetivo incluirá también lo que hoy paga desde otras cuentas. Consumo = todo lo que sale de la cuenta menos lo que entra en ella que no venga de «${esc(c.principal)}». De media ha recibido ${e2(C.recibidoMes)} al mes desde la cuenta principal.</p>` : "")}
   ${card("4 · Simulación", `<div class="filters pa-bar"><label class="sel">Transferir cada mes a «${esc(c.gastos)}» (€) <input id="pa-tr" inputmode="decimal" value="${vIn(EST.transferencia)}" style="width:8em"></label>
       <button type="button" class="mini" id="pa-ajt">Ajustar a los gastos objetivo</button><button type="button" class="pri" id="pa-save">Guardar escenario</button></div><div id="pa-sim"></div>`)}`;
   bindCab(view, c); bindResto(view, c); refrescar(view);
@@ -125,22 +129,26 @@ function refrescar(view) {
 function bindCab(view, c) {
   $("#pa-f", view)?.addEventListener("change", (ev) => { const f = ev.currentTarget, n = { ...c, principal: f.elements.principal.value, gastos: f.elements.gastos.value, dim: f.elements.dim.value, horizonte: +f.elements.horizonte.value };
     if (n.gastos !== c.gastos || n.principal !== c.principal) n.transferencia = null;
-    if (ev.target.name === "horizonte" && EST?.C) { EST.c.horizonte = n.horizonte; refrescar(view); guardar({ ...n, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); return; }
+    if (ev.target.name === "horizonte" && EST?.C) { EST.c.horizonte = n.horizonte; refrescar(view); guardar({ ...n, base: EST.base, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); return; }
     guardar(n); });
 }
 const objetivosGuardar = (c) => ({ ...(c.objetivos || {}), [c.dim]: { ...EST.objetivos } });
+const valorBase = (f, base) => f[base] ?? f.media;   // «Otros movimientos netos» no tiene columnas de todas las cuentas
 function bindResto(view, c) {
   view.querySelectorAll(".pa-obj").forEach((i) => i.addEventListener("input", () => { const v = num(i.value); EST.objetivos[i.dataset.n] = v == null ? 0 : v; refrescar(view); }));
   $("#pa-tr", view)?.addEventListener("input", (e) => { EST.transferencia = num(e.target.value) ?? 0; refrescar(view); });
   $("#pa-ajt", view)?.addEventListener("click", () => { const t = Object.values(EST.objetivos).reduce((s, v) => s + v, 0); EST.transferencia = Math.ceil(t / 5) * 5; $("#pa-tr", view).value = vIn(EST.transferencia); refrescar(view); });
-  $("#pa-apl", view)?.addEventListener("click", () => { const p = (num($("#pa-pct", view).value) || 0) / 100;
-    for (const f of EST.C.filas) { EST.objetivos[f.nombre] = r2(f.media * (1 - p)); const i = view.querySelector(`.pa-obj[data-n="${CSS.escape(f.nombre)}"]`); if (i) i.value = vIn(EST.objetivos[f.nombre]); } refrescar(view); });
-  $("#pa-rst", view)?.addEventListener("click", () => { for (const f of EST.C.filas) { EST.objetivos[f.nombre] = f.media; const i = view.querySelector(`.pa-obj[data-n="${CSS.escape(f.nombre)}"]`); if (i) i.value = vIn(f.media); } refrescar(view); });
-  $("#pa-save", view)?.addEventListener("click", async () => { await guardar({ ...c, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); toast("Escenario guardado"); });
+  const aplicarBase = (p) => { for (const f of EST.C.filas) { EST.objetivos[f.nombre] = r2(valorBase(f, EST.base) * (1 - p)); const i = view.querySelector(`.pa-obj[data-n="${CSS.escape(f.nombre)}"]`); if (i) i.value = vIn(EST.objetivos[f.nombre]); } refrescar(view); };
+  $("#pa-base", view)?.addEventListener("change", (e) => { EST.base = e.target.value;
+    view.querySelectorAll("#pa-gt td.pa-base").forEach((td) => td.classList.remove("pa-base"));
+    const col = { media: 2, ultimo: 3, mediaTodas: 5, ultimoTodas: 6 }[EST.base]; view.querySelectorAll("#pa-gt tbody tr").forEach((tr) => tr.children[col]?.classList.add("pa-base")); aplicarBase(0); });
+  $("#pa-apl", view)?.addEventListener("click", () => aplicarBase((num($("#pa-pct", view).value) || 0) / 100));
+  $("#pa-rst", view)?.addEventListener("click", () => aplicarBase(0));
+  $("#pa-save", view)?.addEventListener("click", async () => { await guardar({ ...c, base: EST.base, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); toast("Escenario guardado"); });
   view.querySelectorAll(".pa-ov").forEach((i) => i.addEventListener("change", () => { const v = num(i.value), ov = { ...(c.overrides || {}) }; if (v == null) delete ov[i.dataset.k]; else ov[i.dataset.k] = v;
-    guardar({ ...c, overrides: ov, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); }));
+    guardar({ ...c, overrides: ov, base: EST.base, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); }));
   $("#pa-man", view)?.addEventListener("submit", (e) => { e.preventDefault(); const f = e.currentTarget, d = f.elements.destino.value.trim(), v = num(f.elements.importe.value);
     if (!d || v == null) return toast("Indique el destino y el importe");
-    guardar({ ...c, manuales: [...(c.manuales || []).filter((m) => m.destino !== d), { destino: d, importe: v }], objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); });
-  view.querySelectorAll(".pa-delm").forEach((b) => b.addEventListener("click", () => guardar({ ...c, manuales: (c.manuales || []).filter((m) => m.destino !== b.dataset.d), objetivos: objetivosGuardar(c), transferencia: EST.transferencia })));
+    guardar({ ...c, manuales: [...(c.manuales || []).filter((m) => m.destino !== d), { destino: d, importe: v }], base: EST.base, objetivos: objetivosGuardar(c), transferencia: EST.transferencia }); });
+  view.querySelectorAll(".pa-delm").forEach((b) => b.addEventListener("click", () => guardar({ ...c, manuales: (c.manuales || []).filter((m) => m.destino !== b.dataset.d), base: EST.base, objetivos: objetivosGuardar(c), transferencia: EST.transferencia })));
 }

@@ -344,3 +344,4 @@ body.info-on main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .welcome .wl{margin:8px 0 12px;padding-left:20px}.welcome .wl li{margin:3px 0}.welcome .legales{font-size:13.5px;color:var(--muted);margin-top:10px}
 .filters.pa-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px}.filters.pa-bar>label{flex:0 0 auto;width:auto}
 .filters.pa-bar>button{flex:0 0 auto;width:auto;min-height:40px;padding:8px 16px}.filters.pa-bar input{min-height:40px}
+#pa-gt td.pa-base{background:var(--naranja-10);font-weight:700}#pa-gt th.pa-th{text-align:center;border-bottom:1px solid var(--line)}

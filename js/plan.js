@@ -19,7 +19,7 @@ const MES3 = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oc
 const r2 = (x) => Math.round(x * 100) / 100;
 const mediana = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
 export const ARRASTRE = 5;
-export const PLAN_DEF = { principal: "", gastos: "", horizonte: 6, dim: "concepto", transferencia: null, overrides: {}, manuales: [], objetivos: {} };
+export const PLAN_DEF = { principal: "", gastos: "", horizonte: 6, dim: "concepto", base: "media", transferencia: null, overrides: {}, manuales: [], objetivos: {} };
 
 // Cuentas sugeridas: principal = la que más ingresos recibe; gastos = la cuenta ordinaria que más transferencias recibe de ella
 export function sugerirCuentas(E) {
@@ -93,21 +93,31 @@ export function repartos(E, principal, V, cfg = {}) {
   return out.sort((a, b) => orden[a.clase] - orden[b.clase] || (b.programado ?? b.real ?? 0) - (a.programado ?? a.real ?? 0));
 }
 
-// Consumo de la cuenta de gastos desglosado por concepto o categoría (media mensual y total del periodo)
+// Consumo de la cuenta de gastos desglosado por concepto o categoría: media mensual, último mes completo y total del
+// periodo; y, como referencia, lo mismo para esas partidas sumando todas las cuentas (gastos netos).
 export function consumoCuenta(E, cuenta, principal, V, dim = "concepto") {
   const nV = V.length; if (!cuenta || !nV) return null;
-  const desde = V[0].desde, hasta = V[nV - 1].hasta;
-  const xs = E.L.filter((x) => x.cuenta === cuenta && x.fecha >= desde && x.fecha <= hasta);
+  const desde = V[0].desde, hasta = V[nV - 1].hasta, U = V[nV - 1];
+  const kDe = (x) => x[dim] || "(sin " + (dim === "concepto" ? "concepto" : "categoría") + ")";
+  const enPeriodo = E.L.filter((x) => x.fecha >= desde && x.fecha <= hasta);
+  const xs = enPeriodo.filter((x) => x.cuenta === cuenta), enU = (x) => x.fecha >= U.desde && x.fecha <= U.hasta;
   const deP = new Set(transferencias(E, principal, cuenta).map((t) => t.id));
-  const g = new Map(); let gastos = 0;
-  for (const x of xs) { if (!E.isGas(x)) continue; const k = x[dim] || "(sin " + (dim === "concepto" ? "concepto" : "categoría") + ")"; if (!g.has(k)) g.set(k, { nombre: k, total: 0, meses: new Set() }); const o = g.get(k); o.total += x.imp; o.meses.add(enVentana(V, x.fecha)); gastos += x.imp; }
+  const g = new Map(); let gastos = 0, gastosU = 0;
+  for (const x of xs) { if (!E.isGas(x)) continue; const k = kDe(x); if (!g.has(k)) g.set(k, { nombre: k, total: 0, ultimo: 0, meses: new Set() }); const o = g.get(k);
+    o.total += x.imp; o.meses.add(enVentana(V, x.fecha)); gastos += x.imp; if (enU(x)) { o.ultimo += x.imp; gastosU += x.imp; } }
+  // todas las cuentas (gastos netos), para las mismas partidas
+  const T = new Map(); for (const x of enPeriodo) { if (!E.isGas(x)) continue; const k = kDe(x); if (!T.has(k)) T.set(k, { total: 0, ultimo: 0 }); const o = T.get(k); o.total += x.imp; if (enU(x)) o.ultimo += x.imp; }
+  const consumoEn = (a, b) => { const rec = xs.filter((x) => deP.has(x.id) && x.fecha >= a && x.fecha <= b).reduce((s, x) => s + x.imp, 0);
+    return rec - (E.balanceDay(cuenta, b) - E.balanceDay(cuenta, iso(new Date(new Date(a).getTime() - 864e5)))); };
   const recibido = xs.filter((x) => deP.has(x.id)).reduce((s, x) => s + x.imp, 0);
-  const saldoIni = E.balanceDay(cuenta, iso(new Date(new Date(desde).getTime() - 864e5))), saldoFin = E.balanceDay(cuenta, hasta);
-  const consumo = recibido - (saldoFin - saldoIni);                       // todo lo que se ha ido, neto de otras entradas
-  const filas = [...g.values()].map((o) => ({ nombre: o.nombre, media: r2(o.total / nV), total: r2(o.total), meses: o.meses.size })).sort((a, b) => b.media - a.media);
-  const otros = r2((consumo - gastos) / nV);
-  if (Math.abs(otros) >= 0.01) filas.push({ nombre: "Otros movimientos netos", otros: true, media: otros, total: r2(consumo - gastos), meses: null });
-  return { filas, consumoMes: r2(consumo / nV), consumoTotal: r2(consumo), recibidoMes: r2(recibido / nV), nV, saldo: r2(E.balanceDay(cuenta, iso(new Date()))) };
+  const consumo = consumoEn(desde, hasta), consumoU = consumoEn(U.desde, U.hasta);   // todo lo que se ha ido, neto de otras entradas
+  const filas = [...g.values()].map((o) => ({ nombre: o.nombre, media: r2(o.total / nV), ultimo: r2(o.ultimo), total: r2(o.total), meses: o.meses.size,
+    mediaTodas: r2((T.get(o.nombre)?.total || 0) / nV), ultimoTodas: r2(T.get(o.nombre)?.ultimo || 0) })).sort((a, b) => b.media - a.media);
+  const otros = r2((consumo - gastos) / nV), otrosU = r2(consumoU - gastosU);
+  if (Math.abs(otros) >= 0.01 || Math.abs(otrosU) >= 0.01) filas.push({ nombre: "Otros movimientos netos", otros: true, media: otros, ultimo: otrosU, total: r2(consumo - gastos), meses: null, mediaTodas: null, ultimoTodas: null });
+  const totTodas = [...T.values()];
+  return { filas, consumoMes: r2(consumo / nV), consumoUltimo: r2(consumoU), consumoTotal: r2(consumo), recibidoMes: r2(recibido / nV), nV, ultimoEt: U.et,
+    gastosTodasMes: r2(totTodas.reduce((s, o) => s + o.total, 0) / nV), gastosTodasUltimo: r2(totTodas.reduce((s, o) => s + o.ultimo, 0)), saldo: r2(E.balanceDay(cuenta, iso(new Date()))) };
 }
 
 // Simulación del patrimonio a «h» meses: como ahora y con la transferencia y los gastos objetivo

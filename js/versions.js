@@ -1,5 +1,9 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.18.0", f: "07/12/2026", t: "Plan de ahorro: último mes y referencia de todas las cuentas", items: [
+    "En «3 · Gastos» cada partida muestra la media mensual y el último mes completo de la cuenta de gastos, y también la media mensual y el último mes sumando todas las cuentas.",
+    "«Base del objetivo» permite rellenar los objetivos con cualquiera de esas cuatro referencias y aplicarles un recorte en porcentaje; la columna usada como base se resalta.",
+  ] },
   { v: "2.17.0", f: "06/12/2026", t: "Bancos: actividad de cada cuenta por categoría o concepto", items: [
     "«Actividad por cuenta» permite elegir una cuenta concreta o todas, ver gastos, ingresos o toda la actividad (entradas en positivo y salidas en negativo), en importes netos o brutos, y desglosar por cuenta, por categoría o por concepto agrupado en su categoría con subtotales.",
     "Tabla mes a mes con total, media mensual y peso; los movimientos internos se marcan; gráfico mensual de las partidas principales y detalle de movimientos al pulsar una fila.",
