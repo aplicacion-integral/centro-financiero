@@ -345,3 +345,46 @@ body.info-on main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .filters.pa-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px}.filters.pa-bar>label{flex:0 0 auto;width:auto}
 .filters.pa-bar>button{flex:0 0 auto;width:auto;min-height:40px;padding:8px 16px}.filters.pa-bar input{min-height:40px}
 #pa-gt td.pa-base{background:var(--naranja-10);font-weight:700}#pa-gt th.pa-th{text-align:center;border-bottom:1px solid var(--line)}
+
+/* =====================================================================================================
+   2.19.0 · Pantalla de bienvenida animada (js/splash.js)
+   0,2–1,0 s barras que se construyen (la tercera, naranja) · 1,0–1,4 s aparece el logotipo y crece ·
+   1,5 s se desplaza a un lado y el nombre se escribe letra a letra · 2,1 s indicador de carga ·
+   al terminar, zoom sobre el logotipo, se desvanece y aparece la aplicación.
+   ===================================================================================================== */
+#splash{display:none}
+html.splash body{overflow:hidden}
+html.splash #splash{display:flex;position:fixed;inset:0;z-index:1000;align-items:center;justify-content:center;background:#D9DDE1;cursor:pointer}
+#splash .sp-row{display:flex;align-items:center}
+#splash .sp-logo{width:clamp(84px,22vw,170px);height:auto;overflow:visible;transform-origin:50% 50%;animation:spCrece .45s cubic-bezier(.2,.9,.3,1.25) 1s both}
+#splash .sp-sq{opacity:0;transform-origin:16px 16px;animation:spCuadro .4s ease-out 1s both}
+#splash .sp-base{opacity:0;animation:spAparece .3s ease-out 1.05s both}
+#splash .sp-b{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0)}
+#splash .sp-b1,#splash .sp-b2{stroke:#003C32;animation:spBarra .38s cubic-bezier(.2,.9,.3,1.3) both,spBlanca .35s ease-out 1s both}
+#splash .sp-b1{animation-delay:.2s,1s}#splash .sp-b2{animation-delay:.45s,1s}
+#splash .sp-b3{animation:spBarra .42s cubic-bezier(.2,.9,.3,1.3) .7s both}
+#splash .sp-txt{max-width:0;overflow:hidden;white-space:nowrap;animation:spAbre .55s cubic-bezier(.4,0,.2,1) 1.5s both}
+#splash .sp-name{padding-left:clamp(14px,3vw,28px);font:800 clamp(26px,7vw,56px)/1.05 "CF Sans",Arial,sans-serif;color:#003C32}
+#splash .sp-name span{display:inline-block;opacity:0;transform:translateY(.25em);animation:spLetra .18s ease-out both;animation-delay:calc(1.6s + var(--i) * 55ms)}
+#splash .sp-load{display:flex;align-items:center;gap:10px;padding-left:clamp(16px,3vw,30px);margin-top:10px;font:italic 400 14px "CF Sans",Arial,sans-serif;color:#3A3F44;opacity:0;animation:spAparece .4s ease-out 2.1s both}
+#splash .sp-spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(0,60,50,.2);border-top-color:#FF6A13;animation:spGira .8s linear infinite}
+#splash.sp-out{animation:spSale .7s ease-in forwards}
+#splash.sp-out .sp-logo{animation:spZoom .7s cubic-bezier(.6,0,.8,.4) forwards}
+#splash.sp-out .sp-txt{animation:spAparece .25s reverse both}
+@keyframes spFondo{from{opacity:0}to{opacity:1}}
+@keyframes spBarra{from{transform:scaleY(0);opacity:0}15%{opacity:1}to{transform:scaleY(1);opacity:1}}
+@keyframes spBlanca{to{stroke:#fff}}
+@keyframes spCuadro{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+@keyframes spCrece{from{transform:scale(.75)}to{transform:scale(1)}}
+@keyframes spAbre{to{max-width:min(78vw,620px)}}
+@keyframes spLetra{to{opacity:1;transform:none}}
+@keyframes spAparece{from{opacity:0}to{opacity:1}}
+@keyframes spGira{to{transform:rotate(360deg)}}
+@keyframes spZoom{to{transform:scale(9);opacity:0}}
+@keyframes spSale{0%,55%{opacity:1}100%{opacity:0}}
+/* Sin animaciones si el sistema pide reducir el movimiento: se muestra el logotipo completo y se desvanece */
+html.splash-quieto #splash,html.splash-quieto #splash *{animation:none!important}
+html.splash-quieto #splash .sp-b{transform:none}html.splash-quieto #splash .sp-b1,html.splash-quieto #splash .sp-b2{stroke:#fff}
+html.splash-quieto #splash .sp-sq,html.splash-quieto #splash .sp-base,html.splash-quieto #splash .sp-load,html.splash-quieto #splash .sp-name span{opacity:1;transform:none}
+html.splash-quieto #splash .sp-txt{max-width:min(78vw,620px)}
+html.splash-quieto #splash.sp-out{opacity:0;transition:opacity .2s}

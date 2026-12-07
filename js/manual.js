@@ -72,6 +72,8 @@ export const MANUAL = [
 <li><b>Empezar desde cero</b>: crea unas bases de datos mínimas para empezar a anotar.</li>
 <li><b>Probar con datos de ejemplo</b>: modo demostración con datos ficticios que no se guardan en OneDrive.</li>
 </ul>
+<h3>Bienvenida</h3>
+<p>Al abrir la aplicación aparece durante unos segundos una bienvenida animada con el logotipo mientras se cargan los datos. Se puede saltar con un toque o pulsando cualquier tecla, y no se repite al recargar la página.</p>
 <h3>Instalar como aplicación</h3>
 <p>Desde el navegador se puede instalar en el escritorio o en la pantalla de inicio del móvil (en Chrome o Edge: «Instalar aplicación»; en Safari para iPhone: Compartir › «Añadir a pantalla de inicio»). Instalada, se abre en su propia ventana y funciona sin conexión.</p>
 <h3>Varios dispositivos</h3>

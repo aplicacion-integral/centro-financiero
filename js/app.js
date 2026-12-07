@@ -254,7 +254,7 @@ async function importExcel(file, historico) {
   await store.delMeta("catalog"); await store.delMeta("excel");
   // Al abrir la aplicación (o al volver de iniciar sesión) sin una sección concreta, se entra por el menú
   if ((!location.hash || location.hash === "#" || location.hash === "#/") && (await store.getMeta("abrirMenu")) !== false) history.replaceState(null, "", "#/menu");
-  await reload(); render();
+  await reload(); render(); window.cfSplash?.fin();   // la bienvenida animada se cierra cuando ya hay algo que mostrar
   await initLog(persistLog); if (loggedIn != null) logEvent("login", { cuenta: loggedIn });
   if (!S.demo && auth.configured() && auth.signedIn() && !auth.account()?.name)   // nombre de la cuenta para el pie y Ajustes
     nube.me().then((me) => auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user })).then(paintSync).catch(() => {});

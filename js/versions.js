@@ -1,5 +1,9 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.19.0", f: "07/12/2026", t: "Bienvenida animada", items: [
+    "Al abrir la aplicación aparece una bienvenida sobre fondo gris: se construyen las tres barras (la última en naranja), aparece el logotipo, se desplaza a un lado mientras se escribe «Centro Financiero» letra a letra con un indicador de carga, y termina con un zoom sobre el logotipo que da paso al menú.",
+    "Dura unos 3 segundos mientras la aplicación carga por detrás; se salta con un toque o una tecla; no se repite al recargar ni al volver del inicio de sesión, y sin animaciones si el sistema pide reducir el movimiento.",
+  ] },
   { v: "2.18.0", f: "07/12/2026", t: "Plan de ahorro: último mes y referencia de todas las cuentas", items: [
     "En «3 · Gastos» cada partida muestra la media mensual y el último mes completo de la cuenta de gastos, y también la media mensual y el último mes sumando todas las cuentas.",
     "«Base del objetivo» permite rellenar los objetivos con cualquiera de esas cuatro referencias y aplicarles un recorte en porcentaje; la columna usada como base se resalta.",
