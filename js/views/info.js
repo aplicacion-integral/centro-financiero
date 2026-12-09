@@ -3,7 +3,7 @@
 import { $, esc, fetchT } from "../util.js";
 import { CONFIG } from "../config.js";
 import { APP_VERSIONS } from "../versions.js";
-import { SOBRE, autoria, MANUAL, AUTOR } from "../manual.js";
+import { SOBRE, autoria, MANUAL, AUTOR, DERECHOS } from "../manual.js";
 import { openPrint } from "../report.js";
 
 const vigente = () => { const v = APP_VERSIONS.find((x) => x.v === CONFIG.VERSION) || APP_VERSIONS[0]; return v && { v: esc(v.v), t: esc(v.t), f: esc(v.f), items: v.items.map(esc) }; };
@@ -42,12 +42,13 @@ async function pintarLegal(view, s) {
 }
 
 export function renderInfo(view, sub) {
-  const s = ["manual", "privacidad", "condiciones"].includes(sub) ? sub : "sobre";
+  const s = ["manual", "privacidad", "condiciones", "derechos"].includes(sub) ? sub : "sobre";
   const barra = `<nav class="infobar" aria-label="Más información">
       <a href="#/info/sobre" class="${s === "sobre" ? "on" : ""}"><span class="lg-txt2">Sobre la herramienta</span><span class="sm-txt">Sobre</span></a>
       <a href="#/info/manual" class="${s === "manual" ? "on" : ""}">Manual</a>
       <a href="#/info/privacidad" class="${s === "privacidad" ? "on" : ""}"><span class="lg-txt2">Política de privacidad</span><span class="sm-txt">Privacidad</span></a>
       <a href="#/info/condiciones" class="${s === "condiciones" ? "on" : ""}"><span class="lg-txt2">Condiciones del servicio</span><span class="sm-txt">Condiciones</span></a>
+      <a href="#/info/derechos" class="${s === "derechos" ? "on" : ""}"><span class="lg-txt2">Derechos y licencias</span><span class="sm-txt">Derechos</span></a>
       <a href="#/menu" class="volver">← Volver<span class="lg-txt">&nbsp;a la aplicación</span></a></nav>`;
   if (LEGAL[s]) {
     const [url, titulo] = LEGAL[s];
@@ -55,6 +56,11 @@ export function renderInfo(view, sub) {
       <header class="info-head"><p class="kick">Más información</p><h1>${titulo}</h1><p class="lead">Versión pública: <a href="${url}" target="_blank" rel="noopener">${location.origin}${location.pathname.replace(/index\.html$/, "")}${url}</a></p></header>
       <div class="card legal" id="legal"><p class="hint">Cargando…</p></div></article>`;
     pintarLegal(view, s); return;
+  }
+  if (s === "derechos") {
+    view.innerHTML = `${barra}<article class="info doc">
+      <header class="info-head"><p class="kick">Más información</p><h1>Derechos y licencias</h1><p class="lead">Qué se puede hacer con la aplicación, su código y su contenido · © ${new Date().getFullYear()} ${esc(AUTOR.nombre)}. Todos los derechos reservados.</p></header>
+      <div class="card legal">${DERECHOS}</div></article>`; return;
   }
   if (s === "sobre") {
     view.innerHTML = `${barra}<article class="info doc">

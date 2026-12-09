@@ -10,6 +10,9 @@ const dateIn = (n, v) => `<input type="date" name="${n}" value="${v || today()}"
 const timeIn = (n, v) => `<input type="time" name="${n}" value="${v ?? nowHM()}">`;
 const money = (n, v, req = true) => `<input name="${n}" inputmode="decimal" placeholder="0,00" value="${v != null && v !== "" ? String(v).replace(".", ",") : ""}" ${req ? "required" : ""} autocomplete="off">`;
 let lastTab = "movimiento";
+const BKEY = "cf-borrador", BMAX = 12 * 3600e3;
+export function leerBorrador() { try { const b = JSON.parse(localStorage.getItem(BKEY) || "null"); return b && Date.now() - b.at < BMAX ? b : null; } catch { return null; } }
+export function borrarBorrador() { try { localStorage.removeItem(BKEY); } catch {} }
 // En ventana emergente (opciones.modal) se dibuja dentro del contenedor recibido y al terminar se cierra la ventana
 export async function renderForm(view, editId, tabArg, opciones = {}) {
   const enModal = !!opciones.modal;
@@ -30,6 +33,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
     ${field("Concepto", `<input name="concepto" list="dl-conc" value="${esc(rec?.concepto || "")}" placeholder="Escriba para buscar…" required autocomplete="off"><datalist id="dl-conc">${concAct.map((c) => `<option value="${esc(c.nombre)}">${esc(c.transaccion)} · ${esc(c.categoria)}</option>`).join("")}</datalist>`, `<span id="conc-info"></span>`)}
     <div class="row2">${field("Importe (€)", money("importe", rec?.importe))}${field("Cuenta", `<select name="cuenta" required>${opt(cuentasAct, rec?.cuenta || last)}</select>`)}</div>
     <div class="row2">${field("Fecha", dateIn("fecha", rec?.fecha))}${field("Hora", timeIn("hora", rec?.hora))}</div>
+    ${fieldDiv("Gasto fijo o variable", `<div class="seg" id="fv-seg"><label><input type="radio" name="fv" value="" ${rec?.fv !== "F" && rec?.fv !== "V" ? "checked" : ""}><span id="fv-auto">Según concepto</span></label><label><input type="radio" name="fv" value="F" ${rec?.fv === "F" ? "checked" : ""}><span>Fijo</span></label><label><input type="radio" name="fv" value="V" ${rec?.fv === "V" ? "checked" : ""}><span>Variable</span></label></div>`, "Por defecto se toma de la periodicidad del concepto: «Recurrente fijo» cuenta como fijo y el resto como variable.")}
     ${field("Título (opcional)", `<input name="titulo" value="${esc(rec?.titulo || "")}" placeholder="Por defecto, el concepto">`)}
     ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`;
   else if (tab === "traspaso") { const out = pair?.find((r) => sen(r.concepto) === "Salida"), inn = pair?.find((r) => sen(r.concepto) === "Entrada");
@@ -73,6 +77,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
   const ADJ = $("#adj-list") ? bindAdj(pair ? pair.flatMap((r) => r.adjuntos || []) : rec?.adjuntos || []) : null;
   const live = (ev) => {
     if (tab === "movimiento" && $("#conc-info")) { const c = cat.concepto.get(val("concepto")); const sub = c ? E.subFor(c.nombre) : null;
+      if ($("#fv-auto")) $("#fv-auto").textContent = c ? `Según concepto (${c.periodicidad === "Recurrente fijo" ? "fijo" : "variable"})` : "Según concepto";
       $("#conc-info").innerHTML = c ? `${chip(c.transaccion, c.transaccion === "Gasto" ? "g" : c.transaccion === "Ingreso" ? "i" : "n")} ${esc(c.categoria)}${c.estado !== "Activo" ? " · " + chip(c.estado, "w") : ""}${sub ? ` · Suscripción <b>${esc(sub.nombre)}</b>: ${eur(sub.cuantia)} ${sub.pago.toLowerCase()}` : ""}` : val("concepto") ? chip("No existe en la base de datos", "w") : "";
       if (sub && ev?.target?.name === "concepto" && !rec) { const imp = F.elements.importe; if (!imp.value || imp.value === autoImp) { imp.value = String(sub.cuantia).replace(".", ","); autoImp = imp.value; } if (sub.cuenta && cuentasAct.includes(sub.cuenta)) F.elements.cuenta.value = sub.cuenta; } }
     if (tab === "operacion" && $("#act-info")) {
@@ -104,9 +109,22 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
         else $("#val-res").innerHTML = ""; } }
   };
   if (!F) return;
-  F.addEventListener("input", live); F.addEventListener("change", live); live();
-  $("#cancel", view)?.addEventListener("click", fin);
-  $("#del", view)?.addEventListener("click", async () => { if (!confirm(`¿Eliminar esta anotación${pair ? " (y la otra fila del traspaso)" : ""}? Dejará de contar en los saldos.`)) return; await ctx.save((pair || [rec]).map((r) => ({ ...r, anulado: true }))); toast("Anotación eliminada"); if (enModal) closeModal(); else location.hash = "#/movimientos"; });
+  F.addEventListener("input", live); F.addEventListener("change", live);
+  // Borrador: lo escrito se guarda en el dispositivo mientras se rellena, para recuperarlo si el sistema cierra la
+  // aplicación en segundo plano antes de guardar. Se descarta al guardar, eliminar, cancelar o cerrar la ventana.
+  const B = leerBorrador();
+  if (B && B.tab === tab && (B.id || null) === (editId || null)) {
+    for (const [k, v] of Object.entries(B.vals || {})) { const el = F.elements[k]; if (!el) continue; if (el.type === "checkbox") el.checked = !!v; else el.value = v; }
+    F.insertAdjacentHTML("afterbegin", `<p class="banner" id="borr">Se ha recuperado lo que estaba escribiendo (${new Date(B.at).toLocaleString("es-ES", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}). <button type="button" class="mini" id="borr-x">Descartar</button></p>`);
+    $("#borr-x").onclick = () => { borrarBorrador(); renderForm(view, editId, tab, opciones); };
+  }
+  let bT; const guardaB = () => { clearTimeout(bT); bT = setTimeout(() => { const vals = {}; for (const el of F.elements) { if (!el.name || el.type === "file" || el.type === "hidden") continue; if (el.type === "radio") { if (el.checked) vals[el.name] = el.value; } else vals[el.name] = el.type === "checkbox" ? el.checked : el.value; }
+    try { localStorage.setItem(BKEY, JSON.stringify({ tab, id: editId || null, at: Date.now(), modal: enModal, vals })); } catch {} }, 400); };
+  F.addEventListener("input", guardaB); F.addEventListener("change", guardaB);
+  if (enModal) window.addEventListener("modalcerrado", borrarBorrador, { once: true });
+  live();
+  $("#cancel", view)?.addEventListener("click", () => { borrarBorrador(); fin(); });
+  $("#del", view)?.addEventListener("click", async () => { if (!confirm(`¿Eliminar esta anotación${pair ? " (y la otra fila del traspaso)" : ""}? Dejará de contar en los saldos.`)) return; borrarBorrador(); await ctx.save((pair || [rec]).map((r) => ({ ...r, anulado: true }))); toast("Anotación eliminada"); if (enModal) closeModal(); else location.hash = "#/movimientos"; });
   F.addEventListener("submit", async (e) => {
     e.preventDefault(); const err = (m) => { $("#err").textContent = m; return false; };
     const fecha = val("fecha"), hora = val("hora"), notas = val("notas"); if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !fechaCompleta(fecha)) return err("Indique una fecha válida (año entre 1900 y 2100).");
@@ -114,7 +132,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
     if (tab === "movimiento") { const c = val("concepto"), imp = num(val("importe"));
       if (!cat.concepto.has(c)) return err("Elija un concepto de la lista (debe existir en la base de datos).");
       if (!(imp > 0)) return err("El importe debe ser mayor que cero (el signo lo da el concepto).");
-      out = [{ ...(rec || { id: uid("m") }), tipo: "registro", titulo: val("titulo"), fecha, hora, cuenta: val("cuenta"), concepto: c, importe: round2(imp), notas, anulado: false }];
+      out = [{ ...(rec || { id: uid("m") }), tipo: "registro", titulo: val("titulo"), fecha, hora, cuenta: val("cuenta"), concepto: c, importe: round2(imp), notas, fv: F.elements.fv?.value || "", anulado: false }];
       await store.setMeta("ultimaCuenta", val("cuenta")); }
     if (tab === "traspaso") { const d = val("desde"), h = val("hacia"), imp = num(val("importe")); const tc = cat.ajustes.traspaso;
       if (!h || d === h) return err("Elija dos cuentas distintas."); if (!(imp > 0)) return err("El importe debe ser mayor que cero.");
@@ -146,7 +164,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
         out = [{ ...(rec || { id: uid("v") }), tipo: "valoracion", fecha, hora, cuenta: cta, activo: "", valor: round2(v), notas, anulado: false }]; } }
     if (!out.length) return;
     if (ADJ) { const dest = out.find((r) => r.id === rec?.id) || out[0]; for (const r of out) if (r !== dest && r.adjuntos) r.adjuntos = []; dest.adjuntos = ADJ.finales(); await confirmar(ADJ.nuevos, ADJ.quitados); }
-    await ctx.save(out); toast(rec ? "Cambios guardados" : "Anotación guardada");
+    borrarBorrador(); await ctx.save(out); toast(rec ? "Cambios guardados" : "Anotación guardada");
     if (enModal) closeModal(); else if (rec) history.back(); else renderForm(view, null, tab);
   });
 }

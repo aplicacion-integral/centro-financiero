@@ -1,5 +1,17 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.21.1", f: "08/12/2026", t: "Registro contable: patrimonio total", items: [
+    "La columna de saldo del registro contable pasa a mostrar el patrimonio total tras cada anotación (todas las cuentas, con el valor de las inversiones), en lugar del saldo de la cuenta. El saldo de la cuenta se sigue viendo al pasar el cursor.",
+  ] },
+  { v: "2.21.0", f: "08/12/2026", t: "Vista mensual, fijos y variables, modo discreto y modo oscuro", items: [
+    "Nueva Vista mensual: resumen del mes (gastos, ingresos, ahorro y comparación con el mes anterior), composición fija / variable, ingresos y tabla de gastos con búsqueda y filtros.",
+    "Fijo o variable en cada movimiento: por defecto según la periodicidad del concepto, con posibilidad de marcarlo a mano. Nuevo filtro en el registro y nueva dimensión «Fijo / variable» en el Análisis general.",
+    "Suma de las partidas visibles (total y media mensual) en los gráficos de evolución del Análisis general y de Bancos.",
+    "Modo discreto: el ojo de la cabecera difumina importes, gráficos y los dibujos del menú.",
+    "Modo oscuro: automático según el sistema o fijado en Ajustes › General › Apariencia.",
+    "Continuidad en segundo plano: si el sistema cierra la aplicación, al volver en menos de 30 minutos se recupera la pantalla, la posición y la anotación que se estaba escribiendo.",
+    "Tipografía: se deja de distribuir EHU Sans; se usa Gill Sans Std si está instalada y, si no, Arial. Nuevo apartado «Derechos y licencias» en Más información.",
+  ] },
   { v: "2.20.0", f: "07/12/2026", t: "Se retira Google Drive", items: [
     "La aplicación vuelve a funcionar solo con OneDrive (cuenta de Microsoft). Quien use Gmail puede crear gratis una cuenta de Microsoft con su misma dirección de Gmail; la pantalla de bienvenida y el manual lo explican con un enlace directo.",
     "Política de privacidad, condiciones del servicio, manual y ajustes actualizados en consecuencia.",

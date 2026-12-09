@@ -11,8 +11,9 @@ import { buildCatalog, recordsFromExcel, defaultRecords, cascadeRename, IMPORT_T
 import { engine } from "./engine.js";
 import { card, toast, modal } from "./ui.js";
 import { renderHome } from "./views/home.js";
-import { renderForm } from "./views/anotar.js";
+import { renderForm, leerBorrador } from "./views/anotar.js";
 import { renderMovs } from "./views/movimientos.js";
+import { renderMes } from "./views/mes.js";
 import { renderAnalisis } from "./views/analisis.js";
 import { renderInv } from "./views/inversion.js";
 import { renderPresupuesto } from "./views/presupuesto.js";
@@ -38,7 +39,7 @@ async function reload() {
 const NOMBRE = { registro: "Movimiento", operacion: "Operación de inversión", valoracion: "Valoración", cuenta: "Cuenta", concepto: "Concepto", clasif: "Clasificación", suscripcion: "Suscripción", activo: "Activo", ajuste: "Ajustes", cierre: "Cierre de ejercicio" };
 const CAMPOS = { titulo: "título", fecha: "fecha", hora: "hora", cuenta: "cuenta", concepto: "concepto", importe: "importe", notas: "notas", activo: "activo", operacion: "operación", comisiones: "comisiones", valor: "valor", nombre: "nombre",
   estado: "estado", capital: "capital inicial", tipoCuenta: "tipo", entidad: "entidad", transaccion: "transacción", categoria: "categoría", naturaleza: "naturaleza", tipoOp: "tipo de operación", grupo: "grupo contable", periodicidad: "periodicidad",
-  bloque: "bloque 50/30/20", presupuesto: "presupuesto", cuantia: "cuantía", pago: "tipo de pago", alta: "alta", baja: "baja", ajuste: "ajuste %", objetivo: "objetivo €", margen: "margen", descripcion: "descripción", justificacion: "justificación", adjuntos: "adjuntos" };
+  bloque: "bloque 50/30/20", presupuesto: "presupuesto", cuantia: "cuantía", pago: "tipo de pago", alta: "alta", baja: "baja", ajuste: "ajuste %", objetivo: "objetivo €", margen: "margen", descripcion: "descripción", justificacion: "justificación", adjuntos: "adjuntos", fv: "fijo / variable" };
 function describe(r) {
   if (r.tipo === "registro") return `${r.titulo || r.concepto} · ${r.concepto} · ${eur(r.importe)} · ${r.cuenta} · ${r.fecha} ${r.hora || ""}`;
   if (r.tipo === "operacion") return `${r.operacion} de ${r.activo} · ${eur(r.importe)} (comisión ${eur(r.comisiones || 0)}) · ${r.fecha} ${r.hora || ""}`;
@@ -132,10 +133,10 @@ async function logout() {
   await auth.logout(); await store.clearAll(); location.hash = "#/inicio"; location.reload();
 }
 // ------------------------------------------------------------------ navegación
-const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
+const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", mes: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
   inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11", ahorro: "M4 6h4v4h4v4h4v4h4M17 4h4v4", hipotecas: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", menu: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3", datos: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 12a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", mas: "M5 12h.01M12 12h.01M19 12h.01", diario: "M6 3h12v18H6zM9 7h6M9 11h6M9 15h4" };
-const NAV = [["menu", "Menú"], ["inicio", "Inicio"], ["movimientos", "Registro contable"], ["analisis", "Análisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]]],
+const NAV = [["menu", "Menú"], ["inicio", "Inicio"], ["movimientos", "Registro contable"], ["mes", "Vista mensual"], ["analisis", "Análisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]]],
   ["inversion", "Inversión"], ["presupuesto", "Presupuesto"], ["ahorro", "Plan de ahorro"], ["indicadores", "Indicadores"], ["hipotecas", "Gestiones Hipotecarias"], ["datos", "Base de datos", [["cuentas", "Cuentas"], ["conceptos", "Conceptos"], ["clasificaciones", "Clasificaciones"], ["suscripciones", "Suscripciones"], ["activos", "Activos"]]],
   ["diario", "Diario"], ["ajustes", "Ajustes", [["general", "General"], ["sincronizacion", "Sincronización"], ["versiones", "Historial de versiones"]]]];
 const icon = (d) => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
@@ -148,6 +149,11 @@ function shell() {
   $("#scrim").onclick = () => document.body.classList.remove("navopen");
   window.addEventListener("hashchange", () => { document.body.classList.remove("navopen"); render(); });
   window.addEventListener("online", () => scheduleSync(200)); window.addEventListener("offline", paintSync);
+  // Ojo: modo discreto (difumina importes, gráficos y los dibujos del menú). Se recuerda en este dispositivo.
+  const ojo = () => { const on = !!window.cfPrefs?.discreto(), e = $("#eyebtn"); e.setAttribute("aria-pressed", on); e.title = on ? "Mostrar importes" : "Ocultar importes";
+    e.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${on ? '<path d="M3 3l18 18"/>' : ""}</svg>`; };
+  ojo(); $("#eyebtn").onclick = () => { window.cfPrefs?.setDiscreto(!window.cfPrefs.discreto()); ojo(); toast(window.cfPrefs.discreto() ? "Importes ocultos. Pulse el ojo para mostrarlos." : "Importes visibles"); };
+  window.addEventListener("cf-prefs", ojo);
   $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout" || (auth.caducado() && !window.__TEST_TOKEN__)) auth.login(auth.account()?.user); else syncNow().then(afterSync); });
   // Solo se vuelve a dibujar el registro si cambia entre vista de tabla y de lista (no con cada cambio de tamaño)
   let rt, ancho = window.innerWidth >= 760; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const w = window.innerWidth >= 760; if (w !== ancho) { ancho = w; if (route().r === "movimientos") render(); } }, 300); });
@@ -191,7 +197,7 @@ function render() {
   if (R === "info") { renderInfo(v, a); scrollTo(0, 0); return; }
   if (!S.cat || S.cat.vacio) { if (r === "ajustes") return renderAjustes(v, a || "general"); return renderWelcome(v); }
   try {
-    ({ menu: () => renderMenu(v), inicio: () => renderHome(v), anotar: () => renderForm(v, null, a), editar: () => renderForm(v, a), movimientos: () => renderMovs(v), analisis: () => renderAnalisis(v, a || "general"),
+    ({ menu: () => renderMenu(v), inicio: () => renderHome(v), anotar: () => renderForm(v, null, a), editar: () => renderForm(v, a), movimientos: () => renderMovs(v), mes: () => renderMes(v), analisis: () => renderAnalisis(v, a || "general"),
        inversion: () => renderInv(v), presupuesto: () => renderPresupuesto(v), ahorro: () => renderAhorro(v), indicadores: () => renderIndicadores(v), hipotecas: () => renderHipotecas(v), datos: () => renderDatos(v, a || "cuentas", b), ajustes: () => renderAjustes(v, a || "general"), diario: () => renderDiario(v) }[r] || (() => renderHome(v)))();
   } catch (e) { console.error(e); v.innerHTML = card("Se ha producido un error", `<p>${esc(e.message)}</p><pre class="hint">${esc(e.stack || "")}</pre>`); }
 }
@@ -239,6 +245,15 @@ async function importExcel(file, historico) {
   } catch (e) { toast("Error al importar: " + e.message); console.error(e); logEvent("excel-error", { archivo: file?.name || "", error: e.message }); }
 }
 
+// ------------------------------------------------------------------ continuidad en segundo plano
+// Una aplicación web no puede impedir que el sistema la cierre cuando está en segundo plano (lo decide el móvil o el
+// navegador para ahorrar memoria y batería). Lo que sí hace es no perder nada: al pasar a segundo plano guarda la
+// pantalla y la posición, y si al volver la página se ha recargado, las restaura sin la animación de bienvenida.
+const continuidad = { MAX: 30 * 60000,
+  leer() { try { const at = +localStorage.getItem("cf-activo") || 0; return { reciente: Date.now() - at < this.MAX, ruta: localStorage.getItem("cf-ruta") || "", scroll: +localStorage.getItem("cf-scroll") || 0 }; } catch { return {}; } },
+  marcar() { try { localStorage.setItem("cf-activo", String(Date.now())); localStorage.setItem("cf-ruta", location.hash || ""); localStorage.setItem("cf-scroll", String(Math.round(window.scrollY))); } catch {} },
+  vigilar() { const m = () => this.marcar(); document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && m()); window.addEventListener("pagehide", m);
+    window.addEventListener("hashchange", m); setInterval(() => document.visibilityState === "visible" && m(), 15000); m(); } };
 // ------------------------------------------------------------------ arranque
 (async function boot() {
   shell();
@@ -251,8 +266,16 @@ async function importExcel(file, historico) {
   catch (e) { toast("Inicio de sesión: " + e.message); }
   await store.delMeta("catalog"); await store.delMeta("excel");
   // Al abrir la aplicación (o al volver de iniciar sesión) sin una sección concreta, se entra por el menú
-  if ((!location.hash || location.hash === "#" || location.hash === "#/") && (await store.getMeta("abrirMenu")) !== false) history.replaceState(null, "", "#/menu");
+  // Continuidad: si el sistema cerró la aplicación en segundo plano hace poco (menos de 30 minutos), se vuelve a la
+  // misma pantalla y posición en lugar de empezar de cero; si no, se entra por el menú (o por Inicio, según Ajustes).
+  const C = continuidad.leer(), sinRuta = !location.hash || location.hash === "#" || location.hash === "#/";
+  if (sinRuta && C.reciente && C.ruta && !/^#\/(editar|anotar)/.test(C.ruta)) history.replaceState(null, "", C.ruta);
+  else if (sinRuta && (await store.getMeta("abrirMenu")) !== false) history.replaceState(null, "", "#/menu");
   await reload(); render(); window.cfSplash?.fin();   // la bienvenida animada se cierra cuando ya hay algo que mostrar
+  if (sinRuta && C.reciente && C.scroll) requestAnimationFrame(() => window.scrollTo(0, C.scroll));
+  // Una anotación que se estaba escribiendo cuando se cerró la aplicación se vuelve a abrir con lo escrito
+  const Bo = leerBorrador(); if (Bo?.modal && Date.now() - Bo.at < continuidad.MAX && S.cat && !S.cat.vacio) (Bo.id ? editar(Bo.id) : anotar(Bo.tab));
+  continuidad.vigilar();
   await initLog(persistLog); if (loggedIn != null) logEvent("login", { cuenta: loggedIn });
   if (!S.demo && auth.configured() && auth.signedIn() && !auth.account()?.name)   // nombre de la cuenta para el pie y Ajustes
     nube.me().then((me) => auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user })).then(paintSync).catch(() => {});

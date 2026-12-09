@@ -4,7 +4,7 @@ import { card, kpi, mountTable, opt, sgn, OK, RED, MES3, yearOpts, subtabs, moda
 import { combo, donut, PIE } from "../charts.js";
 import { LISTAS } from "../db.js";
 
-const DIMS = [["categoria", "Categoría"], ["naturaleza", "Naturaleza económica"], ["tipoOp", "Tipo de operación"], ["grupo", "Grupo contable"], ["periodicidad", "Periodicidad"], ["concepto", "Concepto"], ["cuenta", "Cuenta"], ["transaccion", "Transacción"]];
+const DIMS = [["categoria", "Categoría"], ["naturaleza", "Naturaleza económica"], ["tipoOp", "Tipo de operación"], ["grupo", "Grupo contable"], ["periodicidad", "Periodicidad"], ["fv", "Fijo / variable"], ["concepto", "Concepto"], ["cuenta", "Cuenta"], ["transaccion", "Transacción"]];
 const A = { dim: "categoria", trans: "Gasto", y: new Date().getFullYear(), cuenta: "", mes: -1 }, BK = { y: new Date().getFullYear(), cuenta: "", grp: "tipoCuenta", ocultarBaja: false, tipo: "gas", modo: "neto", dim: "cuenta", ioCuenta: "" }, P = { y: new Date().getFullYear(), m0: 0, m1: 11 };
 const years = () => [...new Set(S.E.L.map((x) => x.y))];
 export function renderAnalisis(view, sub = "general") {
@@ -26,7 +26,7 @@ function general(view, head) {
     ${signed ? `<div class="banner">Con «${esc(A.trans)}» los importes llevan signo según su efecto en la cuenta (entradas + / salidas −). Incluye las operaciones no procesables (traspasos y ajustes).</div>` : ""}
     <div class="grid kpis k4">${kpi(`Total ${A.trans.toLowerCase()} ${A.y}`, fm(R.tot))}${kpi("Operaciones", R.xs.length)}${kpi("Media mensual", fm(R.tot / R.mesesT), `${R.mesesT} meses`)}${kpi(`Elementos de «${dimT}»`, R.list.length)}</div>
     <div class="grid two">${card(`Reparto por ${dimT.toLowerCase()} · ${A.mes < 0 ? A.y : MESES[A.mes] + " " + A.y}`, donut(donutItems, { center: A.trans, key: "reparto-" + A.trans }))}
-    ${card("Evolución mensual", combo({ key: "evolucion", labels: MES3, bars: R.list.slice(0, 5).map((r, i) => ({ name: r.k, color: PIE[i], values: r.m })) , lines: [{ name: "Total", color: "#D92D20", values: R.col }] }))}</div>
+    ${card("Evolución mensual", combo({ key: "evolucion", labels: MES3, suma: { n: R.mesesT || 12 }, bars: R.list.slice(0, 8).map((r, i) => ({ name: r.k, color: PIE[i], values: r.m })) , lines: [{ name: "Total", color: "#D92D20", values: R.col }] }))}</div>
     ${card(`Detalle por ${dimT.toLowerCase()} y mes`, `<div id="a-t"></div><p class="hint">Pulse una fila para ver sus movimientos.</p>`)}`;
   mountTable($("#a-t"), { rows: R.list, search: true, sort: { k: "total", d: -1 }, onRow: (r) => detalle(r, R),
     cols: [{ k: "k", t: dimT, f: (v) => `<b>${esc(v)}</b>` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", s: (r) => r.m[i], f: (v, r) => (r.m[i] ? fm(r.m[i]).replace(" €", "") : "·") })),
@@ -117,7 +117,7 @@ function ioCard(shown) {
     const F = filasIO(ctas, y, io.tipo, io.modo, io.dim).sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), top = F.slice(0, 6), resto = F.slice(6);
     const series = top.map((r, i) => ({ name: r.nombre, color: PIE[i], values: r.meses }));
     if (resto.length) series.push({ name: "Resto", color: "#D9DDE1", values: MES3.map((_, i) => r2c(resto.reduce((a, r) => a + r.meses[i], 0))) });
-    if (series.length) ch = combo({ key: `io-${io.dim}-${io.tipo}`, labels: MES3, bars: series });
+    if (series.length) ch = combo({ key: `io-${io.dim}-${io.tipo}`, labels: MES3, suma: { n: nm }, bars: series });
   }
   return `<div class="filters f3"><label class="sel">Cuenta <select id="io-c">${opt([["", "Todas las cuentas"], ...shown.map((c) => [c.nombre, c.nombre])], io.ioCuenta || "")}</select></label>
       <label class="sel">Ver <select id="io-t">${opt([["gas", "Gastos (salidas)"], ["ing", "Ingresos (entradas)"], ["todo", "Toda la actividad (entradas y salidas)"]], io.tipo)}</select></label>

@@ -4,11 +4,10 @@ import { S } from "./ctx.js";
 import { staticCombo, staticDonut } from "./charts.js";
 import { computeKpis, SRC } from "./kpis.js";
 const MES3 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-const FU = (f) => new URL(`../fonts/${f}`, import.meta.url).href;
-const FONTS = `@font-face{font-family:"CF Sans";font-weight:300 400;font-style:normal;src:local("Gill Sans Std"),local("GillSansStd"),url(${FU("ehu-sans.woff")}) format("woff")}
-@font-face{font-family:"CF Sans";font-weight:400;font-style:italic;src:local("Gill Sans Std Italic"),local("GillSansStd-Italic"),url(${FU("ehu-sans-italic.woff")}) format("woff")}
-@font-face{font-family:"CF Sans";font-weight:500 700;font-style:normal;src:local("Gill Sans Std Bold"),local("GillSansStd-Bold"),url(${FU("ehu-sans-bold.woff")}) format("woff")}
-@font-face{font-family:"CF Sans";font-weight:800 900;font-style:normal;src:local("Gill Sans Std ExtraBold"),local("GillSansStd-ExtraBold"),url(${FU("ehu-sans-bold.woff")}) format("woff")}`;
+const FONTS = `@font-face{font-family:"CF Sans";font-weight:300 400;font-style:normal;src:local("Gill Sans Std"),local("GillSansStd")}
+@font-face{font-family:"CF Sans";font-weight:400;font-style:italic;src:local("Gill Sans Std Italic"),local("GillSansStd-Italic")}
+@font-face{font-family:"CF Sans";font-weight:500 700;font-style:normal;src:local("Gill Sans Std Bold"),local("GillSansStd-Bold")}
+@font-face{font-family:"CF Sans";font-weight:800 900;font-style:normal;src:local("Gill Sans Std ExtraBold"),local("GillSansStd-ExtraBold")}`;
 const CSS = `
 @page{size:A4;margin:16mm 14mm 16mm 14mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font:8pt "CF Sans",Arial,sans-serif;color:#55595E}@bottom-left{content:"Centro Financiero";font:8pt "CF Sans",Arial,sans-serif;color:#55595E}}
 @page ancha{size:A4 landscape;margin:14mm}

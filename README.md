@@ -27,3 +27,7 @@ Aplicación web instalable (PWA) para el móvil y el ordenador. Guarda las anota
 2. En el repositorio, «Add file» › «Upload files», arrastre TODO el contenido (no la carpeta) y pulse «Commit changes». Los archivos con el mismo nombre se sustituyen solos; no hace falta borrar nada antes.
 3. Solo si una versión elimina archivos, bórrelos a mano (se indica en el historial de versiones).
 4. Cuando aparezca la marca verde ✓, recargue la aplicación dos veces (Ctrl + F5).
+
+## Derechos
+
+© 2026 X.C.I. Todos los derechos reservados. Este repositorio es público para poder servir la aplicación con GitHub Pages, pero no se publica con ninguna licencia de uso: no se autoriza a reproducir, distribuir, modificar ni crear obras derivadas del código, los textos o el diseño sin permiso expreso del autor. La aplicación no incluye librerías ni fuentes tipográficas de terceros. Detalle en la propia aplicación: «Más información › Derechos y licencias».

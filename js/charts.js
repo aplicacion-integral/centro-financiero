@@ -30,7 +30,16 @@ function comboLegend(spec, key) {
     ? `<button type="button" class="lg tg${h.has(s.name) ? " off" : ""}" data-s="${esc(s.name)}" aria-pressed="${!h.has(s.name)}" title="${h.has(s.name) ? "Pulse para volver a mostrar" : "Pulse para ocultar"}"><i style="background:${colorOf(s)}"></i>${esc(s.name)}</button>`
     : `<span class="lg"><i style="background:${colorOf(s)}"></i>${esc(s.name)}</span>`).join("");
   const n = tog ? nOcultos(key, series.map((s) => s.name)) : 0;
-  return items + (n ? `<button type="button" class="lg-all">Mostrar todo (${n} oculta${n > 1 ? "s" : ""})</button>` : "");
+  return items + (n ? `<button type="button" class="lg-all">Mostrar todo (${n} oculta${n > 1 ? "s" : ""})</button>` : "") + sumaVisible(spec, h);
+}
+// Suma de las partidas visibles (spec.suma = { n: periodos para la media, ud: "mes" }): total del periodo y media por periodo.
+// Solo suma las series marcadas como sumables (las barras por defecto; las líneas de «Total» no entran).
+function sumaVisible(spec, h) {
+  if (!spec.suma) return "";
+  const ss = [...(spec.bars || []), ...(spec.lines || [])].filter((s) => (s.sumar ?? (spec.bars || []).includes(s)) && !h.has(s.name));
+  const tot = ss.reduce((a, s) => a + s.values.reduce((b, v) => b + (v != null && isFinite(v) ? v : 0), 0), 0);
+  const n = spec.suma.n || spec.labels.length, ud = spec.suma.ud || "mes";
+  return `<span class="lg-sum" title="Suma de las partidas visibles: oculte o muestre partidas en la leyenda para cambiarla">${ss.length ? `Suma de ${ss.length} partida${ss.length === 1 ? "" : "s"}: <b>${fmtMoney(tot)}</b> · media <b>${fmtMoney(tot / n)}/${ud}</b> <small>(${n} ${ud === "mes" ? (n === 1 ? "mes" : "meses") : ud})</small>` : "Ninguna partida visible"}</span>`;
 }
 // Agrupa en «Resto» a partir de la octava partida; los colores se asignan sobre la lista completa para que
 // no cambien al ocultar o mostrar partidas.

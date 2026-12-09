@@ -22,7 +22,7 @@ export function engine(recs, cat, nowD = new Date()) {
     else if (c.estado && c.estado !== "Activo") control = `Concepto ${c.estado.toLowerCase()}`;
     return { r, id: r.id, fecha: r.fecha, hora: r.hora || "", st: stamp(r.fecha, r.hora), y: +r.fecha.slice(0, 4), m: +r.fecha.slice(5, 7) - 1, cuenta: r.cuenta, concepto: r.concepto, imp, c,
       tr: c?.transaccion || "", categoria: c?.categoria || "", naturaleza: c?.naturaleza || "", tipoOp: c?.tipoOp || "", grupo: c?.grupo || "", periodicidad: c?.periodicidad || "",
-      bloque: c?.bloque || "", sen: control === "Concepto no registrado" ? null : ef.sen, pat: ef.pat, control,
+      bloque: c?.bloque || "", fv: r.fv === "F" ? "Fijo" : r.fv === "V" ? "Variable" : c?.periodicidad === "Recurrente fijo" ? "Fijo" : "Variable", fvAuto: r.fv !== "F" && r.fv !== "V", sen: control === "Concepto no registrado" ? null : ef.sen, pat: ef.pat, control,
       flow: ef.sen === "Entrada" ? imp : ef.sen === "Salida" ? -imp : 0 };
   }).sort((a, b) => a.st - b.st);
   E.L = L;
@@ -89,6 +89,17 @@ export function engine(recs, cat, nowD = new Date()) {
   E.balanceAt = (c, T) => (isBroker(c) ? valueAt(c, T) : aport(c, T));
   E.balanceDay = (c, d) => E.balanceAt(c, dayStamp(d));
   E.patrimonioDay = (d) => round2(sum(cat.cuentas, (c) => E.balanceDay(c.nombre, d)));
+  // Patrimonio total justo después de cada anotación (registro, operación o valoración): suma de todas las cuentas en
+  // ese instante, con el mismo criterio que E.patrimonioDay. Las anotaciones con el mismo instante (p. ej. las dos filas
+  // de un traspaso) comparten valor, el de después de todas ellas, para no mostrar saltos intermedios ficticios.
+  E.patrimonioMovs = () => {
+    const nb = new Set(cat.cuentas.filter((c) => !isBroker(c.nombre)).map((c) => c.nombre)), bro = cat.cuentas.filter((c) => isBroker(c.nombre)).map((c) => c.nombre);
+    const evs = [...L.map((x) => ({ id: x.id, st: x.st, f: nb.has(x.cuenta) ? x.flow : 0 })), ...E.ops.map((o) => ({ id: o.id, st: o.st, f: 0 })), ...E.vals.map((v) => ({ id: v.id, st: v.st, f: 0 }))].sort((a, b) => a.st - b.st);
+    let run = sum([...nb], capital); const out = new Map();
+    for (let i = 0; i < evs.length;) { let j = i; while (j < evs.length && evs[j].st === evs[i].st) run += evs[j++].f;
+      const p = round2(run + sum(bro, (c) => valueAt(c, evs[i].st))); for (let k = i; k < j; k++) out.set(evs[k].id, p); i = j; }
+    return out;
+  };
   // ---------------------------------------------------------------- cuentas
   E.cuentas = cat.cuentas.map((c) => {
     const xs = flowsBy.get(c.nombre) || [];

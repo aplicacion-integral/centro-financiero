@@ -2,7 +2,7 @@ import { fechaCompleta, $, $$, esc, eur, seur, fdate, stamp, MESES, today } from
 import { S, ctx } from "../ctx.js";
 import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi, toast } from "../ui.js";
 
-const F = { tipo: "todos", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false, vista: "mes", show: 300, sel: false };
+const F = { tipo: "todos", fv: "", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false, vista: "mes", show: 300, sel: false };
 // Estado de la tabla (grupos plegados, búsqueda, orden): se conserva aunque la vista se vuelva a dibujar
 let T = { vista: null, st: {} }; const SEL = new Set();
 const VISTAS = [["lista", "Lista completa"], ["dia", "Por días"], ["mes", "Por meses"], ["cuenta", "Por cuenta"], ["concepto", "Por concepto"], ["categoria", "Por categoría"], ["tr", "Por transacción"]];
@@ -14,18 +14,20 @@ export function recLine(r) {
   if (r.tipo === "operacion") return `<li class="item" data-id="${r.id}"><div><b>${esc(r.operacion)} · ${esc(r.activo)}</b><small>Inversión · ${fdate(r.fecha)} ${r.hora || ""}${r.comisiones ? " · comisión " + eur(r.comisiones) : ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt">${eur(r.importe)}</span>${p}</li>`;
   return `<li class="item" data-id="${r.id}"><div><b>Valoración · ${esc(r.activo || "Total de la cuenta")}</b><small>${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora || ""}${r.adjuntos?.length ? ` · 📎 ${r.adjuntos.length}` : ""}</small></div><span class="amt">${eur(r.valor)}</span>${p}</li>`;
 }
+// Distintivo F / V (fijo o variable); en cursiva cuando se deduce de la periodicidad del concepto
+export const fvChip = (r) => (r.fv ? `<span class="fvb ${r.fv === "Fijo" ? "f" : "v"}${r.fvAuto ? " auto" : ""}" title="${r.fv}${r.fvAuto ? " (según la periodicidad del concepto)" : " (marcado en el movimiento)"}">${r.fv[0]}</span>` : "");
 export const listHtml = (rs) => (rs.length ? `<ul class="rows items">${rs.map(recLine).join("")}</ul>` : `<p class="hint">No hay anotaciones.</p>`);
 export function bindItems(el = document) { el.querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = (e) => { if (e.target.closest("input")) return; ctx.editar(li.dataset.id); })); }
 
 function allRows() {
-  const E = S.E, cat = S.cat, saldo = new Map();
+  const E = S.E, cat = S.cat, saldo = new Map(), pat = E.patrimonioMovs();
   for (const c of cat.cuentas) for (const h of E.history(c.nombre)) saldo.set(h.id, h.saldo);
   const out = E.L.map((x) => ({ id: x.id, tipo: "registro", fecha: x.fecha, hora: x.hora, st: x.st, titulo: x.r.titulo || x.concepto, cuenta: x.cuenta, concepto: x.concepto, tr: x.tr || "(sin concepto)", categoria: x.categoria,
-    v: x.flow, neutral: x.pat === "Sin efecto", ing: E.isIng(x) ? x.imp : 0, gas: E.isGas(x) ? x.imp : 0, saldo: saldo.get(x.id), control: x.control, notas: x.r.notas || "" }));
+    v: x.flow, neutral: x.pat === "Sin efecto", ing: E.isIng(x) ? x.imp : 0, gas: E.isGas(x) ? x.imp : 0, saldo: saldo.get(x.id), pat: pat.get(x.id), control: x.control, notas: x.r.notas || "", fv: x.pat === "Sin efecto" ? "" : x.fv, fvAuto: x.fvAuto }));
   for (const o of E.ops) out.push({ id: o.id, tipo: "operacion", fecha: o.fecha, hora: o.hora || "", st: o.st, titulo: `${o.operacion} · ${o.activo}`, cuenta: o.cuenta, concepto: o.activo, tr: "Inversión", categoria: cat.activo.get(o.activo)?.tipoActivo || "",
-    v: o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0), neutral: true, ing: 0, gas: 0, control: "OK", notas: o.notas || "" });
+    v: o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0), pat: pat.get(o.id), neutral: true, ing: 0, gas: 0, control: "OK", notas: o.notas || "" });
   for (const v of E.vals) out.push({ id: v.id, tipo: "valoracion", fecha: v.fecha, hora: v.hora || "", st: v.st, titulo: `Valoración · ${v.activo || "Total de la cuenta"}`, cuenta: v.cuenta, concepto: v.activo || "Total de la cuenta", tr: "Valoración", categoria: "",
-    v: null, valor: v.valor, neutral: true, ing: 0, gas: 0, control: "OK", notas: v.notas || "" });
+    v: null, valor: v.valor, pat: pat.get(v.id), neutral: true, ing: 0, gas: 0, control: "OK", notas: v.notas || "" });
   return out;
 }
 export function renderMovs(view) {
@@ -34,6 +36,7 @@ export function renderMovs(view) {
   let rs = all;
   if (F.tipo !== "todos") rs = rs.filter((r) => r.tipo === F.tipo);
   if (F.trans) rs = rs.filter((r) => r.tr === F.trans);
+  if (F.fv) rs = rs.filter((r) => r.fv === F.fv);
   if (F.cuenta) rs = rs.filter((r) => r.cuenta === F.cuenta);
   if (F.concepto) rs = rs.filter((r) => r.concepto === F.concepto);
   if (F.categoria) rs = rs.filter((r) => r.categoria === F.categoria);
@@ -44,13 +47,14 @@ export function renderMovs(view) {
   const sum = (k) => rs.reduce((s, r) => s + (r[k] || 0), 0); const ent = rs.reduce((s, r) => s + (r.v > 0 && r.tipo === "registro" ? r.v : 0), 0), sal = rs.reduce((s, r) => s + (r.v < 0 && r.tipo === "registro" ? -r.v : 0), 0);
   const trs = [...new Set(all.map((r) => r.tr))].sort();
   const nInc = all.filter((r) => r.control !== "OK").length;
-  const activos = Object.values(F).some((v, i) => false) || F.trans || F.cuenta || F.concepto || F.categoria || F.mes || F.desde || F.hasta || F.incid || F.tipo !== "todos";
+  const activos = Object.values(F).some((v, i) => false) || F.trans || F.cuenta || F.concepto || F.categoria || F.mes || F.desde || F.hasta || F.incid || F.fv || F.tipo !== "todos";
   view.innerHTML = `<div class="pagehead"><h1>Registro contable</h1><div class="btns" style="margin:0"><button id="m-sel" class="${F.sel ? "pri" : ""}">${F.sel ? "Terminar selección" : "☐ Seleccionar"}</button><button class="pri" id="m-new">+ Anotar</button></div></div>
   ${F.sel ? `<div class="selbar"><b id="sel-n">${SEL.size} seleccionado${SEL.size === 1 ? "" : "s"}</b><button id="sel-all">Seleccionar los ${rs.length} que se ven</button><button id="sel-none">Quitar selección</button><button class="danger" id="sel-del">Eliminar seleccionados</button></div>` : ""}
   <div class="card filtros">
     <div class="filters f6">
       <label class="sel">Tipo <select id="f-tipo">${opt([["todos", "Todo"], ["registro", "Movimientos"], ["operacion", "Operaciones de inversión"], ["valoracion", "Valoraciones"]], F.tipo)}</select></label>
       <label class="sel">Transacción <select id="f-tr">${opt(trs, F.trans, "Todas")}</select></label>
+      <label class="sel">Fijo / variable <select id="f-fv">${opt([["Fijo", "Solo fijos"], ["Variable", "Solo variables"]], F.fv, "Todos")}</select></label>
       <label class="sel">Cuenta <select id="f-cta">${opt(cat.cuentas.map((c) => c.nombre), F.cuenta, "Todas")}</select></label>
       <label class="sel">Concepto <input id="f-con" list="f-dl" value="${esc(F.concepto)}" placeholder="Todos"><datalist id="f-dl">${[...cat.conceptos.map((c) => c.nombre), ...cat.activos.map((a) => a.nombre)].map((n) => `<option value="${esc(n)}">`).join("")}</datalist></label>
       <label class="sel">Categoría <select id="f-cat">${opt([...new Set(all.map((r) => r.categoria).filter(Boolean))].sort(), F.categoria, "Todas")}</select></label>
@@ -80,20 +84,20 @@ export function renderMovs(view) {
     mountTable($("#mvt"), { rows: rs, search: true, pageSize: keyF ? 0 : 100, state: T.st, onRow: (r) => (F.sel ? toggle(r.id) : ctx.editar(r.id)), empty: "No hay registros con estos filtros.",
       group: keyF ? { key: keyF, label: (k, g) => gchk(k) + labF(k, g), order: ordF, sums: { v: sumV } } : null,
       cols: [...(F.sel ? [{ k: "_s", t: "", nos: true, f: (v, r) => rchk(r.id) }] : []), { k: "fecha", t: "Fecha", f: (v, r) => `${fdate(v)} <small>${r.hora}</small>`, s: (r) => r.st }, { k: "titulo", t: "Título", f: (v, r) => `<b>${esc(v)}</b>${clip(r.id)}${S.pending.has(r.id) ? ' <em class="pend" title="Pendiente de sincronizar">●</em>' : ""}${r.notas ? `<small>${esc(r.notas)}</small>` : ""}` },
-        { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto" }, { k: "tr", t: "Transacción", f: (v) => chip(v, v === "Gasto" ? "g" : v === "Ingreso" ? "i" : v === "Inversión" || v === "Valoración" ? "s" : "n") }, { k: "categoria", t: "Categoría" },
+        { k: "cuenta", t: "Cuenta" }, { k: "concepto", t: "Concepto" }, { k: "tr", t: "Transacción", f: (v) => chip(v, v === "Gasto" ? "g" : v === "Ingreso" ? "i" : v === "Inversión" || v === "Valoración" ? "s" : "n") }, { k: "categoria", t: "Categoría" }, { k: "fv", t: "F/V", f: (v, r) => fvChip(r) },
         { k: "v", t: "Importe", a: "r", s: (r) => r.v ?? r.valor, f: (v, r) => (r.tipo === "valoracion" ? `<span class="muted">${eur(r.valor)}</span>` : `<b style="color:${r.neutral ? "#55595E" : sgn(v)}">${seur(v)}</b>`) },
-        { k: "saldo", t: "Saldo cuenta", a: "r", f: (v) => (v == null ? "" : eur(v)) }, { k: "control", t: "Control", f: (v) => (v === "OK" ? "" : avisoChip(v)) }] });
+        { k: "pat", t: "Patrimonio", a: "r", f: (v, r) => (v == null ? "" : `<span title="Patrimonio total tras esta anotación${r.saldo != null ? ` · saldo de ${esc(r.cuenta)}: ${eur(r.saldo)}` : ""}">${eur(v)}</span>`) }, { k: "control", t: "Control", f: (v) => (v === "OK" ? "" : avisoChip(v)) }] });
   } else {
     const groups = new Map(); const lim = rs.slice(0, F.show);
     lim.forEach((r) => { const k = keyF ? keyF(r) : "Todos"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const ks = [...groups.keys()].sort(keyF ? ordF : () => 0);
-    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? gchk(k) + labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}">${rchk(r.id)}<div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}${clip(r.id)}</small></div><span class="amt" style="color:${r.neutral ? "#55595E" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
+    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? gchk(k) + labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${r.id}">${rchk(r.id)}<div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${r.hora}${clip(r.id)}</small></div>${fvChip(r)}<span class="amt" style="color:${r.neutral ? "#55595E" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
       + (rs.length > F.show ? `<div class="btns center"><button id="more-r">Mostrar más (${rs.length - F.show} restantes)</button></div>` : "");
     if (F.sel) $("#mv").querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = (e) => { if (!e.target.closest("input")) toggle(li.dataset.id); })); else bindItems($("#mv")); $("#more-r") && ($("#more-r").onclick = () => { F.show += 300; renderMovs(view); });
   }
   const ch = (id, k, fn = (e) => e.target.value) => ($(id).onchange = (e) => { if (e.target.type === "date" && (!fechaCompleta(e.target.value) || e.target.value === (F[k] || ""))) return; F[k] = fn(e); F.show = 300; renderMovs(view); });
-  ch("#f-tipo", "tipo"); ch("#f-tr", "trans"); ch("#f-cta", "cuenta"); ch("#f-con", "concepto"); ch("#f-cat", "categoria"); ch("#f-mes", "mes"); ch("#f-d", "desde"); ch("#f-h", "hasta"); ch("#f-v", "vista"); ch("#f-inc", "incid", (e) => e.target.checked);
-  $("#f-clr") && ($("#f-clr").onclick = () => { Object.assign(F, { tipo: "todos", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false }); renderMovs(view); });
+  ch("#f-tipo", "tipo"); ch("#f-tr", "trans"); ch("#f-fv", "fv"); ch("#f-cta", "cuenta"); ch("#f-con", "concepto"); ch("#f-cat", "categoria"); ch("#f-mes", "mes"); ch("#f-d", "desde"); ch("#f-h", "hasta"); ch("#f-v", "vista"); ch("#f-inc", "incid", (e) => e.target.checked);
+  $("#f-clr") && ($("#f-clr").onclick = () => { Object.assign(F, { tipo: "todos", fv: "", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false }); renderMovs(view); });
   // ---- selección múltiple y borrado
   const sync = () => { $$("#mv input.rsel").forEach((c) => (c.checked = SEL.has(c.dataset.id))); $$("#mv input.gsel").forEach((c) => (c.checked = (grupos.get(c.dataset.g) || []).every((id) => SEL.has(id))));
     const n = $("#sel-n"); if (n) n.textContent = `${SEL.size} seleccionado${SEL.size === 1 ? "" : "s"}`; };

@@ -1,4 +1,4 @@
-:root{--ocean:#003C32;--offw:#F0F1F3;--lime:#73948E;--sky:#FF6A13;--offb:#000000;--pine:#003C32;--muted:#55595E;--line:#DFE2E6;--card:#fff;--red:#D92D20;--ok:#003C32;--warn:#B24A0D;--naranja:#FF6A13;--naranja-hover:#FF914D;--naranja-activo:#E65A0B;--naranja-txt:#B24A0D;--naranja-10:#FFF0E7;--verde:#003C32;--verde-10:#E6ECEA;--verde-25:#BFCECC;--rojo:#D92D20;--rojo-10:#FBEAE9;--rojo-txt:#B3261B;--gris:#D9DDE1;--font:"CF Sans",Arial,sans-serif;--t:220ms ease-in-out;color-scheme:light}
+:root{--ocean:#003C32;--offw:#F0F1F3;--lime:#73948E;--sky:#FF6A13;--offb:#000000;--pine:#003C32;--muted:#55595E;--line:#DFE2E6;--card:#fff;--red:#D92D20;--ok:#003C32;--warn:#B24A0D;--naranja:#FF6A13;--naranja-hover:#FF914D;--naranja-activo:#E65A0B;--naranja-txt:#B24A0D;--naranja-10:#FFF0E7;--verde:#003C32;--verde-10:#E6ECEA;--verde-25:#BFCECC;--rojo:#D92D20;--rojo-10:#FBEAE9;--rojo-txt:#B3261B;--gris:#D9DDE1;--font:"CF Sans",Arial,"Helvetica Neue",Helvetica,sans-serif;--t:220ms ease-in-out;color-scheme:light}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{font:15px/1.45 var(--font);background:var(--offw);color:var(--offb);-webkit-tap-highlight-color:transparent}
 .top{position:fixed;inset:0 0 auto 0;height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;display:flex;align-items:center;justify-content:space-between;background:var(--ocean);color:#fff;z-index:20}
@@ -227,16 +227,16 @@ details.adv{grid-column:1/-1;border-top:1px solid #DFE2E6;margin-top:4px;padding
 
 /* =====================================================================================================
    2.11.0 · IDENTIDAD VISUAL
-   Tipografía: Gill Sans Std si está instalada en el equipo; si no, EHU Sans (incluida); si falla, Arial.
+   Tipografía: Gill Sans Std si está instalada en el equipo; si no, Arial (o la sans serif del sistema). La aplicación no distribuye ninguna fuente.
    Colores: verde pino = identidad, títulos y navegación · naranja = acciones y destacados (siempre con texto negro)
    · rojo = avisos, errores y acciones críticas · gris humo = fondos y superficies · negro = contenido informativo.
    ===================================================================================================== */
-@font-face{font-family:"CF Sans";font-weight:300;font-style:normal;font-display:swap;src:local("Gill Sans Std Light"),local("GillSansStd-Light"),url(fonts/ehu-sans.woff) format("woff")}
-@font-face{font-family:"CF Sans";font-weight:400;font-style:normal;font-display:swap;src:local("Gill Sans Std"),local("GillSansStd"),url(fonts/ehu-sans.woff) format("woff")}
-@font-face{font-family:"CF Sans";font-weight:400;font-style:italic;font-display:swap;src:local("Gill Sans Std Italic"),local("GillSansStd-Italic"),url(fonts/ehu-sans-italic.woff) format("woff")}
-@font-face{font-family:"CF Sans";font-weight:500 700;font-style:normal;font-display:swap;src:local("Gill Sans Std Bold"),local("GillSansStd-Bold"),url(fonts/ehu-sans-bold.woff) format("woff")}
-@font-face{font-family:"CF Sans";font-weight:800 900;font-style:normal;font-display:swap;src:local("Gill Sans Std ExtraBold"),local("Gill Sans Std Extra Bold"),local("GillSansStd-ExtraBold"),url(fonts/ehu-sans-bold.woff) format("woff")}
-@font-face{font-family:"CF Sans";font-weight:500 900;font-style:italic;font-display:swap;src:local("Gill Sans Std Bold Italic"),local("GillSansStd-BoldItalic"),url(fonts/ehu-sans-italic.woff) format("woff")}
+@font-face{font-family:"CF Sans";font-weight:300;font-style:normal;font-display:swap;src:local("Gill Sans Std Light"),local("GillSansStd-Light")}
+@font-face{font-family:"CF Sans";font-weight:400;font-style:normal;font-display:swap;src:local("Gill Sans Std"),local("GillSansStd")}
+@font-face{font-family:"CF Sans";font-weight:400;font-style:italic;font-display:swap;src:local("Gill Sans Std Italic"),local("GillSansStd-Italic")}
+@font-face{font-family:"CF Sans";font-weight:500 700;font-style:normal;font-display:swap;src:local("Gill Sans Std Bold"),local("GillSansStd-Bold")}
+@font-face{font-family:"CF Sans";font-weight:800 900;font-style:normal;font-display:swap;src:local("Gill Sans Std ExtraBold"),local("Gill Sans Std Extra Bold"),local("GillSansStd-ExtraBold")}
+@font-face{font-family:"CF Sans";font-weight:500 900;font-style:italic;font-display:swap;src:local("Gill Sans Std Bold Italic"),local("GillSansStd-BoldItalic")}
 html,body,button,input,select,textarea{font-family:var(--font)}
 body{font-size:16px;color:#000}
 /* Jerarquía (guía): H1 Extra Bold 40–48 · H2 Bold 28–32 · H3 Bold 22–24 · H4 Bold 18–20 · texto Regular 16 ·
@@ -388,3 +388,88 @@ html.splash-quieto #splash .sp-b{transform:none}html.splash-quieto #splash .sp-b
 html.splash-quieto #splash .sp-sq,html.splash-quieto #splash .sp-base,html.splash-quieto #splash .sp-load,html.splash-quieto #splash .sp-name span{opacity:1;transform:none}
 html.splash-quieto #splash .sp-txt{max-width:min(78vw,620px)}
 html.splash-quieto #splash.sp-out{opacity:0;transition:opacity .2s}
+
+/* =====================================================================================================
+   2.21.0 · Fijo/variable, suma de partidas visibles, vista mensual, modo discreto y modo oscuro
+   ===================================================================================================== */
+.top-r{display:flex;align-items:center;gap:8px}
+button.eye{min-height:0;width:38px;height:38px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;justify-content:center}
+button.eye:hover{background:rgba(255,255,255,.22)}button.eye[aria-pressed="true"]{background:var(--naranja);color:#000}
+/* Distintivo F / V */
+.fvb{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:12px;font-weight:800;flex:0 0 auto}
+.fvb.f{background:var(--verde-10);color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde-25)}
+.fvb.v{background:var(--naranja-10);color:var(--naranja-txt);box-shadow:inset 0 0 0 1px #FFDAC4}
+.fvb.auto{font-style:italic;opacity:.85}
+.rows li .fvb{margin-left:auto}
+/* Suma de lo visible en la leyenda */
+.chart .legend .lg-sum{flex-basis:100%;order:-1;display:block;font-size:13px;color:var(--offb);background:var(--verde-10);border-radius:8px;padding:6px 10px;margin-bottom:2px}
+.chart .legend .lg-sum b{font-variant-numeric:tabular-nums}.chart .legend .lg-sum small{color:var(--muted)}
+/* Vista mensual */
+.ms-head{align-items:center}.ms-nav{display:flex;align-items:center;gap:8px}.ms-nav select{width:auto;font-weight:800;font-size:clamp(18px,2vw,24px);border:0;background:none;color:var(--verde);padding:4px 6px}
+.ms-nav .mn-round{width:40px;height:40px;font-size:22px;line-height:1}
+.ms-k{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.ms-top .donut{justify-content:center}.ms-top .donut .dleg{min-width:140px}
+.ms-f{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}.ms-f .seg{flex:0 0 auto}.ms-f .seg label{flex:0 0 auto}.ms-f .sel{min-width:200px}
+.ms-top .rows{max-height:330px;overflow:auto}
+
+/* ---- Modo discreto: se difuminan los importes, los gráficos y los dibujos del menú ---- */
+html.discreto :is(.kpi b,.kpi small,.amt,td.r,.total,.result,.donut li b,.donut li small,.donut svg text,.chart svg text,.chart .tip,.lg-sum,.gsub,.mn-card small,.mn-card b,.mn-prev,.cf-imp,#pa-gt td,.reco b,.banner b){filter:blur(7px);user-select:none;transition:filter .2s}
+html.discreto :is(.chart svg rect.bar,.chart svg polyline,.chart svg circle,.donut svg path,.donut svg circle){filter:blur(4px)}
+html.discreto .mn-prev{filter:blur(9px)}
+html.discreto td.r .fvb{filter:none}
+@media print{html.discreto *{filter:none!important}}
+
+/* ---- Modo oscuro (Ajustes › General › Apariencia, o automático según el sistema) ---- */
+html.dark{--offw:#0E1413;--card:#172120;--offb:#E7ECEA;--muted:#A2ADAA;--line:#2B3734;--gris:#3A4542;
+  --verde:#8CD1BD;--ocean:#8CD1BD;--pine:#8CD1BD;--ok:#8CD1BD;--verde-10:#1B2E2A;--verde-25:#2A4A43;
+  --naranja-10:#3A2516;--naranja-txt:#FF9F66;--warn:#FF9F66;--rojo-10:#3B1D1B;--rojo-txt:#FF8F85;--red:#FF6B5E;--rojo:#F0574B;--lime:#6FA89C}
+html.dark body{background:var(--offw);color:var(--offb)}
+html.dark .top{background:#0B2A24}
+html.dark .card,html.dark .kpi,html.dark .mn-tile,html.dark .mn-card,html.dark .mn-search,html.dark .man-toc details,html.dark .adj li{background:var(--card);border-color:var(--line)}
+html.dark .card .kpi,html.dark .result{background:#101917}
+html.dark .kpi b,html.dark body,html.dark .mn{color:var(--offb)}
+html.dark input,html.dark select,html.dark textarea{background:#101917;color:var(--offb);border-color:#3A4744}
+html.dark button,html.dark .btn{background:transparent;color:var(--verde);border-color:var(--verde)}
+html.dark button:hover,html.dark .btn:hover{background:var(--verde-10)}
+html.dark button.pri,html.dark a.btn,html.dark .btn.pri{background:var(--naranja);border-color:var(--naranja);color:#000}
+html.dark button.danger{background:transparent;color:var(--rojo-txt);border-color:var(--rojo)}html.dark button.danger:hover{background:var(--rojo);color:#fff}
+html.dark button:disabled{background:#1C2523;border-color:#2B3734;color:#6C7774}
+html.dark button.sync,html.dark button.eye{background:rgba(255,255,255,.1);color:#fff}html.dark button.eye[aria-pressed="true"]{background:var(--naranja);color:#000}
+html.dark .tabs a,html.dark #modal .fm .tabs a,html.dark #modal .fm .tabs button{background:var(--card);border-color:var(--line);color:var(--verde)}
+html.dark :is(.tabs a.on,.seg input:checked+span,#modal .fm .tabs .on,.selbar,table.kpit tr.kh td,.ver){background:#2E7D6B;border-color:#2E7D6B;color:#fff}
+html.dark .seg span{border-color:#3A4744}
+html.dark .mn-ico{background:#2E7D6B;color:#fff}html.dark .mn-tile:hover .mn-ico{background:var(--naranja);color:#000}
+html.dark .mn-prev{background:linear-gradient(180deg,#1B2523,#151E1C)}
+html.dark .mn-prev .deco{filter:invert(1) hue-rotate(180deg) brightness(1.15)}
+html.dark .mn-new{border-color:#3A4744}html.dark .mn-round{background:var(--card);border-color:#3A4744;color:var(--verde)}
+html.dark #bottom,html.dark #nav,html.dark .infobar{background:#121A19;border-color:var(--line)}
+html.dark body.navopen #nav{background:#121A19}
+html.dark #nav>a{color:var(--offb)}html.dark #nav>a:hover{background:#1B2523}html.dark #nav>a.on{background:var(--verde-10);color:var(--verde)}
+html.dark dialog#modal{background:var(--card);color:var(--offb)}html.dark .mh{background:var(--card);border-color:var(--line)}html.dark .mh .x{color:var(--offb)}
+html.dark dialog::backdrop{background:rgba(0,0,0,.55)}
+html.dark :is(tr.grp td,tr.hlrow td,tfoot td){background:#1B2523}html.dark tr.grp:hover td,html.dark tbody tr.item:hover td{background:#1F2B29}
+html.dark .chip.n{background:#2B3734;color:#D5DCDA}html.dark .legal code{background:#22302D}
+html.dark .mbar{background:#24302E}html.dark .donut li{border-color:#24302E}html.dark .donut li.hl{background:var(--naranja-10)}
+html.dark tr.fut td{color:#56625F}
+html.dark .chart .tip{background:#E7ECEA;color:#0E1413}
+html.dark .banner{background:var(--verde-10);color:var(--verde)}html.dark .banner.warn{background:var(--naranja-10);color:var(--naranja-txt)}
+html.dark .reco{background:var(--verde-10)}html.dark .reco b{color:var(--verde)}
+html.dark .fvb.v{box-shadow:inset 0 0 0 1px #6B3A1C}
+html.dark .welcome .legales,html.dark .hint{color:var(--muted)}
+html.dark a{color:var(--verde)}html.dark a.lnk,html.dark .lg-all,html.dark details summary,html.dark details.mt>summary{color:var(--naranja-txt)}
+/* colores puestos por el programa (importes, series de gráficos): equivalentes legibles sobre fondo oscuro */
+html.dark [style*="color:#003C32"]{color:#8CD1BD!important}html.dark [style*="color:#55595E"]{color:#A2ADAA!important}
+html.dark [style*="color:#B24A0D"]{color:#FF9F66!important}html.dark [style*="color:#D92D20"]{color:#FF6B5E!important}
+html.dark [style*="border-top-color:#003C32"]{border-top-color:#8CD1BD!important}
+html.dark [style*="background:#003C32"]{background:#4FA38E!important}html.dark [style*="background:#55595E"]{background:#8E9A97!important}
+html.dark [style*="background:#D9DDE1"],html.dark [style*="background:#B9BEC4"]{background:#56625F!important}
+html.dark .chart [fill="#003C32"],html.dark .donut [fill="#003C32"]{fill:#4FA38E}html.dark .chart [stroke="#003C32"],html.dark .donut [stroke="#003C32"]{stroke:#6CC0A9}
+html.dark .chart [fill="#55595E"],html.dark .donut [fill="#55595E"]{fill:#A2ADAA}html.dark .chart [stroke="#DFE2E6"]{stroke:#2B3734}html.dark .chart [stroke="#9A9FA5"]{stroke:#56625F}
+html.dark .chart [fill="#D9DDE1"],html.dark .chart [fill="#B9BEC4"]{fill:#56625F}
+html.dark .chart circle.pt[fill="#fff"]{fill:var(--card)}html.dark .donut path[stroke="#fff"]{stroke:var(--card)}html.dark .donut text[fill="#003C32"]{fill:#E7ECEA}
+html.dark .chart .lg.off i,html.dark .donut li.off i{box-shadow:inset 0 0 0 1.5px #6C7774}
+html.dark :is(.lg-all,.adj-x,.mh .x,.chart .legend .lg.tg){border-color:transparent;background:none}html.dark .chart .legend .lg.tg{color:var(--muted)}html.dark .chart .legend .lg.tg:hover{background:var(--naranja-10)}
+html.dark .adj-th{background:#101917;border:0;color:var(--verde)}
+html.dark .subnav a.on,html.dark .subnav a:hover{background:var(--verde-10);color:var(--verde)}
+html.dark #toast{background:#E7ECEA;color:#0E1413}
+html.dark .ms-nav select{background:none}

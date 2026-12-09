@@ -5,7 +5,9 @@
 // de la animación; con un toque o una tecla se salta. Si el sistema pide reducir el movimiento, se muestra sin animar.
 (function () {
   var d = document.documentElement, forzar = /[?&]splash=1/.test(location.search), visto = false;
-  try { visto = !!sessionStorage.getItem("cf-splash"); sessionStorage.setItem("cf-splash", "1"); } catch (e) {}
+  try { visto = !!sessionStorage.getItem("cf-splash"); sessionStorage.setItem("cf-splash", "1");
+    // Si la aplicación estaba abierta hace menos de 30 minutos (el sistema la cerró en segundo plano), se vuelve sin animación
+    if (Date.now() - (+localStorage.getItem("cf-activo") || 0) < 30 * 60000) visto = true; } catch (e) {}
   var omitir = !forzar && (visto || navigator.webdriver || /access_token=|[?&]code=|[?&]error=/.test(location.href));
   if (omitir) { window.cfSplash = { fin: function () {}, cerrar: function () {} }; return; }
   var reducir = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;

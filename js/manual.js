@@ -33,6 +33,38 @@ export const SOBRE = `
 <p><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="condiciones.html" target="_blank" rel="noopener">Condiciones del servicio</a></p>`;
 
 // Autoría, última actualización del repositorio y versión en vigor (la del historial que coincide con la instalada)
+// «Derechos y licencias»: qué se puede y qué no se puede hacer con la aplicación, su código y su contenido.
+export const DERECHOS = `
+<h2>Derechos de autor de la aplicación</h2>
+<p>El código, el diseño, los textos y el manual del Centro Financiero son obra de su autor (${AUTOR.nombre}). Los derechos de autor nacen por el solo hecho de la creación, sin registro ni aviso, y los programas de ordenador se protegen como obras literarias (texto refundido de la Ley de Propiedad Intelectual, artículos 1, 10 y 95 a 104).</p>
+<p>El repositorio del código es público en GitHub, pero <b>no se publica con ninguna licencia de uso</b>. Sin licencia se aplica la regla general: el autor conserva todos los derechos y nadie puede reproducir, distribuir, modificar ni crear obras derivadas del código sin su permiso expreso.</p>
+<h3>Qué está permitido</h3>
+<ul>
+<li>Usar la aplicación publicada, en las condiciones descritas en las <a href="#/info/condiciones">Condiciones del servicio</a>.</li>
+<li>Consultar el código en GitHub y, dentro de GitHub, verlo y bifurcarlo («fork»), que es lo que las condiciones de uso de GitHub permiten a sus usuarios en los repositorios públicos.</li>
+<li>Inspirarse en sus ideas y funciones: las ideas y principios en los que se basa un programa no están protegidos por los derechos de autor (artículo 96.4 de la Ley de Propiedad Intelectual); lo protegido es la forma concreta en que están escritos.</li>
+</ul>
+<h3>Qué no está permitido sin autorización</h3>
+<ul>
+<li>Copiar el código, en todo o en parte, a otro programa o publicación.</li>
+<li>Publicar o distribuir una versión propia o modificada de la aplicación.</li>
+<li>Reproducir sus textos, su manual o su diseño visual concreto.</li>
+</ul>
+<p>Para pedir un permiso, abra una consulta en el <a href="https://github.com/aplicacion-integral/centro-financiero/issues" target="_blank" rel="noopener">repositorio de GitHub</a>.</p>
+<h2>Contenido de terceros</h2>
+<ul>
+<li><b>Librerías</b>: la aplicación no incluye código de terceros; todo su código, incluido el lector de libros de Excel y los gráficos, es propio.</li>
+<li><b>Tipografía</b>: la aplicación no distribuye ninguna fuente. Usa Gill Sans Std solo si ya está instalada en el dispositivo (con la licencia de quien la instaló); si no, Arial o la letra sin remates del sistema.</li>
+<li><b>Marcas</b>: Microsoft, OneDrive y GitHub son marcas de sus titulares; se nombran solo para describir los servicios con los que funciona la aplicación, sin relación de patrocinio.</li>
+<li><b>Datos públicos</b>: euríbor, IRPH e IPC proceden del Banco de España, el Banco Central Europeo y el Instituto Nacional de Estadística, que se citan como fuente. Su reutilización se rige por las condiciones de cada institución.</li>
+</ul>
+<h2>Sus datos</h2>
+<p>Los datos que usted anota (movimientos, cuentas, adjuntos, ajustes) son suyos. Se guardan en su dispositivo y en su propio OneDrive; el autor no tiene acceso a ellos ni adquiere ningún derecho sobre ellos. Puede exportarlos o borrarlos cuando quiera (véase la <a href="#/info/privacidad">Política de privacidad</a>).</p>
+<h2>Elaboración</h2>
+<p>Parte del código se ha escrito con ayuda de herramientas de inteligencia artificial, siguiendo las especificaciones, decisiones de diseño y revisión del autor.</p>
+<p class="nota">Este apartado resume las reglas generales aplicables y no es asesoramiento jurídico.</p>
+`;
+
 export const autoria = (v, actualizado) => `
 <h2>Autoría</h2>
 <ul class="aut">
@@ -86,15 +118,19 @@ export const MANUAL = [
 <li><b>Menú principal</b>: mosaico con todas las secciones, cada una con un dibujo que resume su contenido. Incluye una búsqueda, la opción de ordenar las secciones y accesos rápidos («Nueva anotación», la última anotación y el patrimonio). En Ajustes › General › Pantalla de inicio se elige si la aplicación se abre en el menú o en el resumen (Inicio).</li>
 <li><b>Menú lateral</b> (ordenador): acceso directo a cada sección y sus subsecciones. El logotipo de la cabecera lleva al menú principal.</li>
 <li><b>Barra inferior</b> (móvil): Inicio, Anotar, Registro, Análisis y «Más» (resto de secciones).</li>
-<li><b>Cabecera</b>: a la derecha, el estado de la sincronización. Pulsándolo se sincroniza manualmente.</li>
+<li><b>Cabecera</b>: a la derecha, el <b>ojo</b> (modo discreto) y el estado de la sincronización. Pulsando el estado se sincroniza manualmente.</li>
+<li><b>Modo discreto</b>: el ojo de la cabecera difumina los importes, los gráficos y los dibujos del menú principal, para poder usar la aplicación en público o enseñarla sin mostrar cifras. Se vuelve a pulsar para verlos. Se recuerda en cada dispositivo.</li>
+<li><b>Tema claro u oscuro</b>: por defecto sigue el modo del móvil o del ordenador; se puede fijar en Ajustes › General › Apariencia.</li>
+<li><b>Segundo plano</b>: si cambia a otra aplicación, Centro Financiero sigue abierto mientras el sistema lo mantenga en memoria. Si el móvil o el navegador lo cierran para ahorrar memoria o batería (algo que ninguna aplicación web puede impedir), al volver en menos de 30 minutos se abre en la misma pantalla y posición, sin la animación de bienvenida, y una anotación que se estaba escribiendo reaparece con lo escrito.</li>
 <li><b>Pie de página</b>: usuario conectado y estado de la sesión, fecha y hora y versión.</li>
-<li><b>«ⓘ Más información»</b> (bajo el nombre de la aplicación, en la cabecera): sobre la herramienta, este manual, la política de privacidad y las condiciones del servicio.</li>
+<li><b>«ⓘ Más información»</b> (bajo el nombre de la aplicación, en la cabecera): sobre la herramienta, este manual, la política de privacidad, las condiciones del servicio y los derechos y licencias.</li>
 </ul>` },
 
   { id: "anotar", t: "4. Anotar movimientos", html: `
 <p>Las anotaciones se crean y editan en una ventana emergente, sin salir de la pantalla en la que se está. Se abre con «+ Anotar» (Registro contable), «Nueva anotación» (Menú principal), el botón «Anotar» de la barra inferior del móvil o los botones de la sección Inversión. La ventana tiene cuatro pestañas:</p>
 <h3>Movimiento</h3>
 <p>Gasto, ingreso u otra transacción en una cuenta: fecha, hora, cuenta, concepto, importe (siempre positivo; el signo lo decide el concepto) y notas.</p>
+<p><b>Fijo o variable</b>: cada movimiento cuenta como fijo o variable. Por defecto («Según concepto») se deduce de la periodicidad del concepto: «Recurrente fijo» es fijo y el resto (recurrente variable, ocasional, extraordinario) es variable. Se puede marcar «Fijo» o «Variable» en un movimiento concreto para corregirlo. En las listas aparece como <b>F</b> o <b>V</b> (en cursiva cuando se ha deducido del concepto).</p>
 <h3>Traspaso</h3>
 <p>Dinero que pasa de una cuenta propia a otra: cuenta de origen, cuenta de destino e importe. Se anotan dos filas enlazadas con los conceptos de traspaso definidos en Ajustes › General › Traspasos entre cuentas. Al editar o eliminar una de ellas se actualiza también la otra.</p>
 <h3>Compra / venta</h3>
@@ -111,10 +147,11 @@ export const MANUAL = [
 <h3>Filtros y vistas</h3>
 <ul>
 <li><b>Tipo</b>: todo, solo movimientos, operaciones de inversión o valoraciones.</li>
-<li><b>Transacción, cuenta, concepto, categoría, mes</b> y rango de fechas (<b>Desde</b> / <b>Hasta</b>). «Quitar filtros» los borra todos.</li>
+<li><b>Fijo / variable, transacción, cuenta, concepto, categoría, mes</b> y rango de fechas (<b>Desde</b> / <b>Hasta</b>). «Quitar filtros» los borra todos.</li>
 <li><b>Ver</b>: lista completa, por días, por meses, por cuenta, por concepto, por categoría o por transacción. En las vistas agrupadas, cada grupo muestra sus totales y se puede plegar o desplegar; «Plegar todo» se mantiene aunque la pantalla se actualice.</li>
 </ul>
 <h3>Editar</h3>
+<p>La columna <b>Patrimonio</b> muestra el patrimonio total (todas las cuentas, incluido el valor de las inversiones) justo después de cada anotación; las anotaciones del mismo instante, como las dos filas de un traspaso, muestran el valor tras ambas. Al pasar el cursor por el importe se ve además el saldo de la cuenta de esa anotación.</p>
 <p>Pulsando una fila se abre la anotación en la ventana emergente. «Guardar cambios» la actualiza; «Eliminar» la anula (deja de contar en los saldos). El clip 📎 indica cuántos adjuntos tiene.</p>
 <h3>Eliminar varias a la vez</h3>
 <ol>
@@ -123,7 +160,17 @@ export const MANUAL = [
 <li>Pulse «Eliminar seleccionados» y confirme. Si se marca una fila de un traspaso, se elimina también su pareja.</li>
 </ol>` },
 
-  { id: "resumen", t: "6. Inicio (resumen)", html: `
+  { id: "mes", t: "6. Vista mensual", html: `
+<p>Todo un mes en una pantalla. Se cambia de mes con las flechas ‹ › o con el desplegable; «Mes actual» vuelve al mes en curso.</p>
+<ul>
+<li><b>Resumen</b>: gastos, ingresos y ahorro del mes (con su porcentaje sobre los ingresos) y la variación frente al mes anterior. El anillo reparte los ingresos entre gasto y ahorro.</li>
+<li><b>Composición del gasto</b>: cuánto es fijo y cuánto variable, en euros y en porcentaje.</li>
+<li><b>Ingresos</b>: lista de los ingresos del mes; pulsando uno se edita.</li>
+<li><b>Gastos</b>: tabla con día, F/V, categoría, concepto, descripción, cuenta e importe. Se puede buscar, ordenar por cualquier columna y filtrar por fijos o variables y por categoría; con un filtro activo se muestra el total de la selección y su peso en el gasto del mes.</li>
+</ul>
+<p class="nota">Solo cuentan los gastos e ingresos reales: los traspasos entre cuentas propias y los ajustes no aparecen.</p>` },
+
+  { id: "resumen", t: "7. Inicio (resumen)", html: `
 <p>Resumen del año elegido: ingresos, gastos, ahorro neto y tasa de ahorro, patrimonio y su variación, índice de salud financiera, operaciones, mes y día de mayor gasto, cuentas y suscripciones activas y presupuesto del año siguiente; resumen del mes en curso y tabla mes a mes.</p>
 <p>Gráficos: ingresos, gastos y ahorro acumulado; evolución del patrimonio; gastos e ingresos por categoría; regla 50/30/20 sobre los ingresos; saldos por cuenta y los ocho conceptos con más gasto.</p>
 <h3>Informe PDF</h3>
@@ -131,16 +178,16 @@ export const MANUAL = [
 <h3>Cierre del ejercicio</h3>
 <p>A partir de enero aparece la opción «Cerrar el ejercicio» del año anterior: anota los saldos a 31 de diciembre y agrupa los datos del año en un archivo anual en OneDrive. No se borra nada: el año sigue visible y comparable.</p>` },
 
-  { id: "analisis", t: "7. Análisis", html: `
+  { id: "analisis", t: "8. Análisis", html: `
 <h3>Análisis general</h3>
-<p>Reparto y evolución mensual de los importes según la transacción elegida (gastos, ingresos, todas…), agrupados por categoría, concepto, naturaleza u otra clasificación, para un año o un mes. Incluye quesito, gráfico mensual y tabla detallada.</p>
+<p>Reparto y evolución mensual de los importes según la transacción elegida (gastos, ingresos, todas…), agrupados por categoría, concepto, naturaleza, fijo / variable u otra clasificación, para un año o un mes. Incluye quesito, gráfico mensual y tabla detallada.</p>
 <h3>Bancos</h3>
 <p>Resumen por cuenta (entradas y salidas brutas, incluidos los traspasos), evolución de los saldos y saldo a fin de cada mes. Pulsando una cuenta se ve su detalle mensual.</p>
 <p><b>Actividad por cuenta</b>: toda la actividad financiera mes a mes, de una cuenta concreta o de todas. Se elige ver <b>gastos</b>, <b>ingresos</b> o <b>toda la actividad</b> (entradas en positivo y salidas en negativo); importes <b>netos</b> (solo lo que es gasto o ingreso para el patrimonio, sin traspasos entre cuentas ni compras y ventas de inversión) o <b>brutos</b> (todo lo que entra o sale, marcando los movimientos internos); y desglosar por <b>cuenta</b>, <b>categoría</b> o <b>concepto</b> (agrupado en su categoría con subtotales). La tabla muestra cada mes, el total, la media mensual y el peso; pulsando una fila se ven sus movimientos.</p>
 <h3>Patrimonio</h3>
 <p>Evolución del patrimonio por meses y por años, composición por tipo de cuenta y explicación de la variación (ahorro del periodo frente a cambios de valor).</p>` },
 
-  { id: "inversion", t: "8. Inversión", html: `
+  { id: "inversion", t: "9. Inversión", html: `
 <p>Seguimiento de las cuentas de corretaje, por bróker o en conjunto, con filtros de <b>Bróker</b>, <b>Año</b> y <b>Reparto por</b> (activo, tipo de activo o bróker).</p>
 <ul>
 <li><b>Indicadores</b>: lo que vale ahora, lo aportado por usted, el efectivo disponible, la ganancia latente, la ganancia realizada más dividendos y la ganancia o pérdida total.</li>
@@ -150,11 +197,11 @@ export const MANUAL = [
 </ul>
 <p class="nota">Si el «efectivo sin invertir» sale negativo, normalmente falta el capital inicial de la cuenta de corretaje o algún traspaso hacia ella.</p>` },
 
-  { id: "presupuesto", t: "9. Presupuesto", html: `
+  { id: "presupuesto", t: "10. Presupuesto", html: `
 <p>Calcula el presupuesto del año siguiente a partir del gasto real de un <b>año base</b>: el gasto de cada concepto se anualiza según su periodicidad, se le aplica un <b>margen «por si acaso»</b> y, si se desea, un ajuste en porcentaje o un objetivo en euros por categoría, naturaleza, tipo de operación, grupo o periodicidad. Cada concepto puede llevar además un presupuesto fijado a mano.</p>
 <p>Se puede ver por cualquiera de esas clasificaciones, ordenar los conceptos e indicar los ingresos previstos para comparar. La tabla explica de dónde sale cada importe.</p>` },
 
-  { id: "plan", t: "10. Plan de ahorro", html: `
+  { id: "plan", t: "11. Plan de ahorro", html: `
 <p>Ayuda a reducir poco a poco lo que se pasa cada mes desde la cuenta donde se cobra la nómina a la cuenta ordinaria de los gastos generales, recortando esos gastos, y muestra al instante qué pasaría con el patrimonio.</p>
 <h3>1 · Cuentas</h3>
 <p>Se elige la <b>cuenta principal</b> (la aplicación propone la que más ingresos recibe) y la <b>cuenta de gastos</b> (propone la cuenta ordinaria que más transferencias recibe de ella), cómo desglosar los gastos (por concepto o por categoría) y el plazo de la simulación (2, 6 o 12 meses). Se analizan los últimos 12 meses completos; cada «mes» va del día 6 al día 5 del siguiente, para que una transferencia de fin de mes hecha los primeros días cuente en el mes que cierra.</p>
@@ -170,7 +217,7 @@ export const MANUAL = [
 <li>Todo se recalcula al instante mientras se escribe; «Guardar escenario» conserva los objetivos y la transferencia.</li>
 </ul>` },
 
-  { id: "indicadores", t: "11. Indicadores", html: `
+  { id: "indicadores", t: "12. Indicadores", html: `
 <h3>Cuadro de mando</h3>
 <p>Batería de indicadores (ahorro, liquidez, endeudamiento, gasto en vivienda, rentabilidad frente a la inflación, etc.), cada uno con su descripción, su equivalente profesional, su valor, su referencia y su estado: <b>Óptimo</b>, <b>Vigilar</b> o <b>Crítico</b>. El <b>índice de salud financiera</b> resume todos ellos (óptimo = 1, vigilar = 0,5, crítico = 0).</p>
 <p>Los valores de referencia se ajustan arriba: edad, provincia e IPC, tipos de depósitos y cuentas a la vista y el tipo de operación que corresponde a la vivienda. «Actualizar IPC en línea (INE)» descarga la variación anual del IPC de la provincia elegida; se actualiza solo si el dato tiene más de 15 días.</p>
@@ -183,7 +230,7 @@ export const MANUAL = [
 </ul>
 <p>La fiabilidad se considera baja con menos de 6 meses de datos o un R² inferior a 0,5.</p>` },
 
-  { id: "hipotecas", t: "12. Gestiones Hipotecarias", html: `
+  { id: "hipotecas", t: "13. Gestiones Hipotecarias", html: `
 <ol>
 <li><b>Euríbor a 12 meses</b>: valor oficial del Banco de España («Actualizar en línea»; si no responde, Banco Central Europeo) o indicado a mano; escenarios de ±1 punto e IRPH.</li>
 <li><b>Su situación</b>: ingresos y gastos netos medios de los últimos 12 meses (sin traspasos ni operaciones de inversión), ahorro disponible (saldo de las cuentas elegidas menos una reserva de seguridad, o indicado a mano), otras deudas, edad y endeudamiento máximo (30, 35 o 40 %).</li>
@@ -199,7 +246,7 @@ export const MANUAL = [
 </ul>
 <p>«Ofertas» permite corregir las ofertas de referencia con las condiciones que le dé su banco, ocultarlas o añadir las suyas.</p>` },
 
-  { id: "basedatos", t: "13. Base de datos", html: `
+  { id: "basedatos", t: "14. Base de datos", html: `
 <ul>
 <li><b>Cuentas</b>: alta, edición, suspensión y baja; detalle con la evolución del saldo y el histórico.</li>
 <li><b>Conceptos</b>: nombre, transacción, clasificaciones, bloque 50/30/20, periodicidad, presupuesto manual y estado.</li>
@@ -208,15 +255,16 @@ export const MANUAL = [
 <li><b>Activos</b>: valores de inversión (acciones, fondos, ETF, bonos…) con su identificador y la cuenta de corretaje en la que están.</li>
 </ul>` },
 
-  { id: "graficos", t: "14. Gráficos", html: `
+  { id: "graficos", t: "15. Gráficos", html: `
 <ul>
 <li>Al pasar el ratón (o tocar) sobre un gráfico se muestran los valores de ese punto.</li>
 <li><b>Ocultar partidas</b>: pulsando una partida o una serie en la leyenda se oculta y el gráfico se recalcula sin ella (los porcentajes del quesito pasan a calcularse sobre lo visible). Pulsándola otra vez vuelve a mostrarse; «Mostrar todo» recupera el gráfico completo. Lo ocultado se mantiene durante la sesión y se restablece al cerrar la aplicación.</li>
+<li><b>Suma de lo visible</b>: en la evolución mensual del Análisis general y en la actividad por cuenta de Bancos, una franja encima del gráfico suma las partidas que se ven (total y media mensual). Ocultando o mostrando partidas en la leyenda se obtiene, por ejemplo, cuánto suman al mes «Ropa» y «Calzado» juntas. La media se calcula sobre los meses transcurridos del año (los doce si es un año pasado). Las líneas de «Total» no entran en la suma.</li>
 <li>En los quesitos, a partir de la octava partida las menores se agrupan en «Resto».</li>
 <li>Los informes PDF muestran siempre todas las partidas.</li>
 </ul>` },
 
-  { id: "sincro", t: "15. Sincronización y archivo", html: `
+  { id: "sincro", t: "16. Sincronización y archivo", html: `
 <h3>Cómo se guardan los datos</h3>
 <p>Cada dispositivo guarda una copia local y la sincroniza con la carpeta de la aplicación en su OneDrive (OneDrive › Aplicaciones). Las anotaciones hechas sin conexión quedan «pendientes» y se envían al recuperarla. El estado se ve en la cabecera y en el pie de página.</p>
 <h3>Archivo</h3>
@@ -228,17 +276,17 @@ export const MANUAL = [
 <li>«Descargar copia de seguridad (JSON)» (Ajustes › General) guarda una copia completa en el dispositivo.</li>
 </ul>` },
 
-  { id: "diario", t: "16. Diario del sistema", html: `
+  { id: "diario", t: "17. Diario del sistema", html: `
 <p>Registro de todo lo que ocurre: inicios de sesión, sincronizaciones, importaciones, altas, cambios y bajas, con fecha, hora y dispositivo. Se puede filtrar por tipo de evento, fechas y dispositivo, ver solo los errores, descargar en PDF o enviar al correo.</p>` },
 
-  { id: "ajustes", t: "17. Ajustes", html: `
+  { id: "ajustes", t: "18. Ajustes", html: `
 <ul>
-<li><b>General</b>: conceptos de traspaso entre cuentas, pantalla de inicio, nombre del dispositivo, importación desde el libro de Excel y copia de seguridad.</li>
+<li><b>General</b>: apariencia (tema claro, oscuro o automático e importes visibles u ocultos), conceptos de traspaso entre cuentas, pantalla de inicio, nombre del dispositivo, importación desde el libro de Excel y copia de seguridad.</li>
 <li><b>Sincronización</b>: cuenta vinculada, estado de la sincronización, archivo en OneDrive, dispositivos que usan la aplicación y cierre de sesión.</li>
 <li><b>Historial de versiones</b>: cambios de cada versión de la aplicación y del libro de Excel.</li>
 </ul>` },
 
-  { id: "seguridad", t: "18. Seguridad y privacidad", html: `
+  { id: "seguridad", t: "19. Seguridad y privacidad", html: `
 <ul>
 <li>Los datos financieros nunca salen de su dispositivo y de su nube. Con Microsoft, la aplicación solo pide permiso para su propia carpeta de OneDrive (no puede ver el resto de sus archivos), para leer su nombre y, si envía informes por correo, para enviar correo en su nombre.</li>
 <li>La aplicación no tiene contraseñas ni claves secretas: el acceso lo protege el inicio de sesión de Microsoft. Active la verificación en dos pasos en su cuenta.</li>
@@ -246,7 +294,7 @@ export const MANUAL = [
 <li>«Cerrar sesión en este dispositivo» borra los datos locales de ese dispositivo; en la nube siguen intactos.</li>
 </ul>` },
 
-  { id: "problemas", t: "19. Solución de problemas", html: `
+  { id: "problemas", t: "20. Solución de problemas", html: `
 <ul>
 <li><b>Se queda «Sincronizando…»</b>: compruebe la conexión y pulse el indicador de la cabecera. Si persiste, Ajustes › Sincronización › «Restablecer conexión».</li>
 <li><b>«Volver a entrar»</b>: la sesión de Microsoft ha caducado; pulse el indicador de la cabecera para continuar. Lo anotado mientras tanto no se pierde.</li>
@@ -256,7 +304,7 @@ export const MANUAL = [
 <li><b>No llega el correo</b>: la cuenta de Microsoft debe tener buzón de Outlook.com; revise también la carpeta de correo no deseado.</li>
 </ul>` },
 
-  { id: "glosario", t: "20. Glosario", html: `
+  { id: "glosario", t: "21. Glosario", html: `
 <ul>
 <li><b>Aporte necesario</b>: dinero propio para comprar una vivienda (entrada + impuestos + gastos).</li>
 <li><b>Endeudamiento</b>: cuota de préstamos ÷ ingresos netos mensuales.</li>

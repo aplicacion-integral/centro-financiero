@@ -20,12 +20,13 @@ const I = {   // iconos (trazo 24×24)
   conceptos: "M20 12l-8 8-9-9V3h8zM7.5 7.5h.01",
   suscripciones: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
   diario: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8",
+  mes: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3",
   sincro: "M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3M8 17l4-4 4 4M12 13v9",
 };
 const ico = (k, s = 30) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${I[k]}"/></svg>`;
 
 const TILES = [
-  ["inicio", "Inicio", "Resumen", "#/inicio"], ["anotar", "Anotar", "Movimientos", "#anotar"], ["registro", "Registro contable", "", "#/movimientos"],
+  ["inicio", "Inicio", "Resumen", "#/inicio"], ["anotar", "Anotar", "Movimientos", "#anotar"], ["registro", "Registro contable", "", "#/movimientos"], ["mes", "Vista mensual", "", "#/mes"],
   ["general", "Análisis", "General", "#/analisis/general"], ["bancos", "Análisis", "Bancos", "#/analisis/bancos"], ["patrimonio", "Análisis", "Patrimonio", "#/analisis/patrimonio"],
   ["inversion", "Inversión", "", "#/inversion"], ["presupuesto", "Presupuesto", "", "#/presupuesto"], ["ahorro", "Plan de ahorro", "", "#/ahorro"], ["indicadores", "Indicadores", "", "#/indicadores"],
   ["hipotecas", "Gestiones Hipotecarias", "", "#/hipotecas"], ["cuentas", "Base de datos", "Cuentas", "#/datos/cuentas"], ["conceptos", "Base de datos", "Conceptos", "#/datos/conceptos"],
@@ -67,6 +68,7 @@ function deco(k, D) {
       + `<path class="a-draw" ${ix(3)} ${PL} d="M20 30 L250 112" ${st} stroke-dasharray="1"/><g class="a-pop" ${ix(6)}><circle cx="236" cy="52" r="20" ${st}/><text x="236" y="58" text-anchor="middle" ${tx} font-size="16">€</text></g>`);
     case "indicadores": { const ax = 140 + 90 * Math.cos(Math.PI * (1 - D.salud)), ay = 140 - 90 * Math.sin(Math.PI * (1 - D.salud));
       return svg(`<path class="a-draw" ${PL} d="M50 140 A 90 90 0 0 1 230 140" ${st} stroke-width="14"/><path class="a-draw" ${ix(3)} ${PL} d="M50 140 A 90 90 0 0 1 ${ax} ${ay}" stroke="rgba(255,106,19,.8)" stroke-width="14" fill="none"/>`); }
+    case "mes": { const c = [0, 1, 2, 3, 4, 5, 6]; return svg(c.map((i) => c.slice(0, 4).map((j) => `<rect class="a-pop" ${ix(i + j)} x="${22 + i * 34}" y="${30 + j * 30}" width="26" height="22" rx="5" fill="rgba(0,60,50,${0.1 + ((i * 7 + j * 3) % 5) * 0.06})"/>`).join("")).join("") + `<text class="a-fade" ${ix(8)} x="140" y="160" text-anchor="middle" ${tx} font-size="13">${esc(D.mesTxt)}</text>`); }
     case "hipotecas": return svg([0, 1, 2, 3, 4].map((i) => `<path class="a-rise" ${ix(i)} d="M${10 + i * 58} 120l26-22 26 22v34h-52z" ${st}/>`).join("") + `<text class="a-fade" ${ix(5)} x="140" y="44" text-anchor="middle" ${tx} font-size="14">EURÍBOR ${esc(D.eur)}</text>`);
     case "cuentas": if (!D.ctas.length) return svg([0, 1].map((i) => `<g class="a-slide" ${ix(i)}><rect x="${24 + i * 130}" y="${40 + i * 14}" width="110" height="70" rx="10" ${st}/><path d="M${24 + i * 130} ${62 + i * 14}h110" ${st}/></g>`).join(""));
       return svg(D.ctas.slice(0, 4).map((c, i) => `<g class="a-slide" ${ix(i)}><text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(c[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(c[1])}</text></g>`).join(""));
@@ -89,6 +91,7 @@ function datos() {
   const maxG = Math.max(1, ...mt.map((m) => m.gas));
   const ev = (S.recs.filter((r) => r.tipo === "diario").sort((a, b) => (a.id < b.id ? 1 : -1))[0]?.items || []).slice(-5).reverse();
   return {
+    mesTxt: MESES[now.getMonth()].toUpperCase() + " · GASTOS " + eur(mt[mt.length - 1]?.gas || 0),
     pat: eur(E.patrimonioDay(E.today)), aho: eur(mt.reduce((s, m) => s + m.aho, 0)),
     cats: cats.length ? cats : [["", 1]], ent: [...new Set(S.cat.cuentas.map((c) => c.entidad || c.nombre))].filter(Boolean),
     serie: mt.map((m) => m.pfin).filter((v) => v != null), bars: mt.map((m) => m.gas / maxG),

@@ -28,6 +28,8 @@ export async function renderAjustes(view, sub = "general") {
   ${card("Importar desde el libro de Excel", `<p>Elija su archivo «Centro de Control Financiero.xlsx». Se importan las bases de datos (cuentas, conceptos, clasificaciones, suscripciones y activos) y, si lo marca, el histórico de movimientos, operaciones y valoraciones. Lo que ya exista con el mismo nombre no se sobrescribe y nada se duplica.</p>
      <label class="chk"><input type="checkbox" id="imp-h" checked> Importar también el histórico</label><div class="btns"><label class="btn" for="imp-f">Elegir archivo .xlsx…</label><input type="file" id="imp-f" accept=".xlsx" hidden></div>`)}
   ${card("Traspasos entre cuentas", `<div class="row2">${field("Concepto de salida", `<select id="tc-s">${opt(np, tc.salida)}</select>`)}${field("Concepto de entrada", `<select id="tc-e">${opt(np, tc.entrada)}</select>`)}</div><p class="hint">Conceptos con transacción sin efecto en el patrimonio (No procesable).</p>`)}
+  ${card("Apariencia", `<div class="row2">${field("Tema", `<select id="s-tema">${opt([["auto", "Automático (según el sistema)"], ["claro", "Claro"], ["oscuro", "Oscuro"]], window.cfPrefs?.tema() || "auto")}</select>`, "«Automático» sigue el modo claro u oscuro del móvil o del ordenador.")}
+    ${field("Importes", `<select id="s-disc">${opt([["0", "Visibles"], ["1", "Ocultos (modo discreto)"]], window.cfPrefs?.discreto() ? "1" : "0")}</select>`, "También con el ojo de la barra superior. Difumina importes, gráficos y los dibujos del menú.")}</div><p class="hint">Se aplica en este dispositivo.</p>`)}
   ${card("Pantalla de inicio", field("Al abrir la aplicación", `<select id="s-menu">${opt([["1", "Mostrar el menú de secciones"], ["0", "Ir directamente al resumen (Inicio)"]], (await store.getMeta("abrirMenu")) === false ? "0" : "1")}</select>`, "Se aplica en este dispositivo."))}
   ${card("Este dispositivo", `${field("Nombre", `<input id="s-dev" value="${esc(dev)}" placeholder="Por ejemplo: Móvil, Portátil">`, "Aparece en cada anotación para saber desde dónde se hizo.")}
      <div class="btns"><button id="s-export">Descargar copia de seguridad (JSON)</button></div>`)}
@@ -40,6 +42,8 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await nube.reiniciar(); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
+  $("#s-tema").onchange = (e) => { window.cfPrefs?.setTema(e.target.value); toast("Tema aplicado"); };
+  $("#s-disc").onchange = (e) => { window.cfPrefs?.setDiscreto(e.target.value === "1"); window.dispatchEvent(new Event("cf-prefs")); toast("Guardado"); };
   $("#s-menu").onchange = async (e) => { await store.setMeta("abrirMenu", e.target.value === "1"); toast("Guardado"); };
   $("#s-dev").onchange = async (e) => { await store.setMeta("device", e.target.value.trim()); setDeviceName(e.target.value.trim()); toast("Guardado"); };
   on("#s-export", () => { const blob = new Blob([JSON.stringify({ exportado: new Date().toISOString(), version: CONFIG.VERSION, registros: S.recs }, null, 1)], { type: "application/json" });

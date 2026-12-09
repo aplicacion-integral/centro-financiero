@@ -6,5 +6,5 @@ export const CONFIG = {
   SCOPES: ["openid", "offline_access", "User.Read", "Files.ReadWrite.AppFolder"],
   GRAPH: "https://graph.microsoft.com/v1.0",
   DATA_FOLDER: "datos",                       // subcarpeta de la carpeta de la aplicación en OneDrive
-  VERSION: "2.20.0",
+  VERSION: "2.21.1",
 };
