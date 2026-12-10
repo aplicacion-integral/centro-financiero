@@ -39,7 +39,7 @@ function sumaVisible(spec, h) {
   const ss = [...(spec.bars || []), ...(spec.lines || [])].filter((s) => (s.sumar ?? (spec.bars || []).includes(s)) && !h.has(s.name));
   const tot = ss.reduce((a, s) => a + s.values.reduce((b, v) => b + (v != null && isFinite(v) ? v : 0), 0), 0);
   const n = spec.suma.n || spec.labels.length, ud = spec.suma.ud || "mes";
-  return `<span class="lg-sum" title="Suma de las partidas visibles: oculte o muestre partidas en la leyenda para cambiarla">${ss.length ? `Suma de ${ss.length} partida${ss.length === 1 ? "" : "s"}: <b>${fmtMoney(tot)}</b> · media <b>${fmtMoney(tot / n)}/${ud}</b> <small>(${n} ${ud === "mes" ? (n === 1 ? "mes" : "meses") : ud})</small>` : "Ninguna partida visible"}</span>`;
+  return `<span class="lg-sum" title="Suma de las partidas visibles: oculte o muestre partidas en la leyenda para cambiarla">${ss.length ? `Suma de ${ss.length} partida${ss.length === 1 ? "" : "s"}: <b>${fmtMoney(tot)}</b> · media <b>${fmtMoney(tot / n)}/${ud}</b> <small>(${Math.abs(n - Math.round(n)) < 0.005 ? Math.round(n) : n.toFixed(1).replace(".", ",")} ${ud === "mes" ? (n === 1 ? "mes" : "meses") : ud})</small>` : "Ninguna partida visible"}</span>`;
 }
 // Agrupa en «Resto» a partir de la octava partida; los colores se asignan sobre la lista completa para que
 // no cambien al ocultar o mostrar partidas.
@@ -90,7 +90,8 @@ export function comboSvg(spec, W) {
     if (pts.length > 1) g += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 2.2}"${s.dash ? ` stroke-dasharray="${s.dash === true ? "6 4" : s.dash}"` : ""} stroke-linejoin="round" points="${pts.map((p) => p[0] + "," + p[1]).join(" ")}"/>`;
     if (s.puntos !== false) pts.forEach((p) => (g += `<circle class="pt" data-i="${p[2]}" cx="${p[0]}" cy="${p[1]}" r="${n > 24 ? 2.2 : 3.4}" fill="#fff" stroke="${s.color}" stroke-width="2"/>`)); });
   g += `<line class="guide" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#FF6A13" stroke-dasharray="3 3" opacity="0"/>`;
-  return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`, geo: { L, R, cw, n, x } };
+  const nombre = `Gráfico de ${labels.length} periodos (${labels[0] || ""} – ${labels[labels.length - 1] || ""}): ${[...bars, ...lines].map((s) => s.name).filter(Boolean).join(", ")}`;
+  return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(nombre)}">${g}</svg>`, geo: { L, R, cw, n, x } };
 }
 function drawCombo(el, full, key, force) {
   const body = el.querySelector(".cbody"), tip = el.querySelector(".tip"); const W = Math.max(260, Math.floor(body.clientWidth || 600));
@@ -129,7 +130,8 @@ function donutSvg(xs, tot, opts, hi) {
       : `<path data-i="${i}" d="M${p(a0, R)} A${R},${R} 0 ${big} 1 ${p(a1, R)} L${p(a1, r)} A${r},${r} 0 ${big} 0 ${p(a0, r)} Z" fill="${it.color}" stroke="#fff" stroke-width="1.5" opacity="${hi >= 0 && hi !== i ? 0.45 : 1}"/>`; a0 = a1; });
   const money = opts.money !== false, h = xs[hi];
   const l1 = h ? (h.k.length > 18 ? h.k.slice(0, 17) + "…" : h.k) : opts.center || "", l2 = h ? nf(h.p * 100, 1) + " %" : money ? fmtMoney(tot) : nf(tot, 0);
-  return `<svg viewBox="0 0 180 180" width="180" height="180">${g}<text x="90" y="85" text-anchor="middle" font-size="10.5" fill="#55595E">${esc(l1)}</text><text x="90" y="104" text-anchor="middle" font-size="${h ? 17 : 13}" font-weight="700" fill="#003C32">${esc(l2)}</text></svg>`;
+  const nombre = `Gráfico de anillo: ${xs.map((it) => `${it.k} ${nf(it.p * 100, 1)} %`).join("; ")}`;
+  return `<svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="${esc(nombre)}">${g}<text x="90" y="85" text-anchor="middle" font-size="10.5" fill="#55595E">${esc(l1)}</text><text x="90" y="104" text-anchor="middle" font-size="${h ? 17 : 13}" font-weight="700" fill="#003C32">${esc(l2)}</text></svg>`;
 }
 function drawDonut(el, d, force) {
   if (el._w && !force) return; el._w = 1;

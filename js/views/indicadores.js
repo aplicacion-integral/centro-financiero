@@ -17,7 +17,7 @@ export function renderIndicadores(view) {
   view.innerHTML = `<div class="pagehead"><h1>Indicadores (KPI)</h1></div>
   <div class="card"><div class="filters f6">
     <label class="sel">Año <select id="k-y">${yearOpts(years, Y)}</select></label>
-    <label class="sel">Su edad (opcional) <input data-p="edad" inputmode="numeric" value="${P.edad ?? ""}"></label>
+    <label class="sel">Su edad (opcional) <input data-p="edad" inputmode="numeric" value="${esc(P.edad ?? "")}"></label>
     <label class="sel">Provincia (IPC) <select id="k-prov">${opt([...new Set([...(P.ipcProvincias || PROVINCIAS)])], P.ipcProvincia || "Nacional")}</select></label>
     <label class="sel">IPC anual % <input data-p="ipc" data-pct="1" inputmode="decimal" value="${String(round2(P.ipc * 100)).replace(".", ",")}"></label>
     <label class="sel">Depósitos a plazo % <input data-p="plazo" data-pct="1" inputmode="decimal" value="${String(round2(P.plazo * 100)).replace(".", ",")}"></label>

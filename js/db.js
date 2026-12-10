@@ -36,6 +36,10 @@ export const AJUSTES_DEF = {
   hipotecas: {},
   planAhorro: {},
   indicadores: { edad: null, ipc: 0.049, plazo: 0.0218, vista: 0.0029, vivienda: "Cuota de vivienda" },
+  extractos: { reglas: [], mapeos: {} },          // importación de extractos: reglas texto → concepto y columnas recordadas por cuenta
+  metas: { lista: [] },                           // metas de ahorro
+  renta: { intereses: null, retenciones: [] },    // conceptos para el resumen de la Renta (null = detección automática)
+  ipc: { serie: [], consultado: "" },             // índice general del IPC (INE), para el patrimonio en euros constantes
 };
 const now = () => new Date().toISOString();
 const sid = async (tipo, key) => `xk-${tipo}-${await hash(tipo + "|" + key.toLowerCase())}`;

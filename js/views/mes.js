@@ -6,7 +6,7 @@ import { card, kpi, opt, sgn, OK, RED, mountTable, chip } from "../ui.js";
 import { donut } from "../charts.js";
 import { fvChip } from "./movimientos.js";
 
-const now = new Date();
+let now = new Date();
 const MS = { y: now.getFullYear(), m: now.getMonth(), fv: "", cat: "", st: {} };
 const r2 = (v) => Math.round(v * 100) / 100;
 const suma = (xs) => r2(xs.reduce((s, x) => s + x.imp, 0));
@@ -21,6 +21,8 @@ const mover = (d) => { const t = new Date(MS.y, MS.m + d, 1); MS.y = t.getFullYe
 const vs = (a, b, txt) => (b ? `${a >= b ? "+" : "−"}${pc(Math.abs(a - b) / b, 0)} ${txt}` : "");
 
 export function renderMes(view) {
+  // si la app sigue abierta al cambiar de día, «Mes actual» se actualiza (y el mes mostrado, si era el actual)
+  { const n2 = new Date(); if (n2.toDateString() !== now.toDateString()) { if (MS.y === now.getFullYear() && MS.m === now.getMonth()) { MS.y = n2.getFullYear(); MS.m = n2.getMonth(); MS.st = {}; } now = n2; } }
   const E = S.E, D = datosMes(MS.y, MS.m), ant = (() => { const t = new Date(MS.y, MS.m - 1, 1); return datosMes(t.getFullYear(), t.getMonth()); })();
   const aho = r2(D.I - D.G), tasa = D.I > 0 ? aho / D.I : null;
   // meses con movimientos, para el selector (más el actual)
@@ -43,7 +45,7 @@ export function renderMes(view) {
       ${card("Composición del gasto", `<div class="grid kpis ms-k">${kpi("Fijos", eur(D.fijos), D.G ? `${pc(D.fijos / D.G, 0)} del gasto` : "", "", "#003C32")}${kpi("Variables", eur(D.vars), D.G ? `${pc(D.vars / D.G, 0)} del gasto` : "", "", "#FF6A13")}</div>
         ${D.G ? donut([{ k: "Fijos", v: D.fijos, color: "#003C32" }, { k: "Variables", v: D.vars, color: "#FF6A13" }], { center: "Gastos", key: "mes-fv" }) : `<p class="hint">Sin gastos en el mes.</p>`}
         <p class="hint">Fijo o variable según la periodicidad del concepto («Recurrente fijo» = fijo), salvo que el movimiento lo indique.</p>`)}
-      ${card(`Ingresos (${D.ing.length})`, D.ing.length ? `<ul class="rows items">${[...D.ing].sort((a, b) => b.st - a.st).map((x) => `<li class="item" data-id="${x.id}"><div><b>${esc(x.r.titulo || x.concepto)}</b><small>${fdate(x.fecha)} · ${esc(x.cuenta)}</small></div>${fvChip(x)}<span class="amt" style="color:${OK}">+${eur(x.imp)}</span></li>`).join("")}</ul>` : `<p class="hint">Sin ingresos en el mes.</p>`)}
+      ${card(`Ingresos (${D.ing.length})`, D.ing.length ? `<ul class="rows items">${[...D.ing].sort((a, b) => b.st - a.st).map((x) => `<li class="item" data-id="${esc(x.id)}"><div><b>${esc(x.r.titulo || x.concepto)}</b><small>${fdate(x.fecha)} · ${esc(x.cuenta)}</small></div>${fvChip(x)}<span class="amt" style="color:${OK}">+${eur(x.imp)}</span></li>`).join("")}</ul>` : `<p class="hint">Sin ingresos en el mes.</p>`)}
     </div>
     ${card(`Gastos (${D.gas.length}) <span class="gsub">Total ${eur(D.G)}</span>`, `<div class="filters ms-f">
         <div class="seg" role="group" aria-label="Fijo o variable">${[["", "Todos"], ["Fijo", "Fijos"], ["Variable", "Variables"]].map(([v, t]) => `<label><input type="radio" name="ms-fv" value="${v}" ${MS.fv === v ? "checked" : ""}><span>${t}</span></label>`).join("")}</div>

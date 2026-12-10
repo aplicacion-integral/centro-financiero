@@ -1,4 +1,6 @@
 import { $, esc, today } from "../util.js";
+import { motivoInvalido } from "../validar.js";
+import { reglasHtml, bindReglas } from "./importar.js";
 import { S, ctx } from "../ctx.js";
 import { CONFIG } from "../config.js";
 import { store } from "../store.js";
@@ -10,7 +12,7 @@ import { APP_VERSIONS, EXCEL_VERSIONS } from "../versions.js";
 import { effects } from "../db.js";
 import { journalEvents } from "../report.js";
 import { claveDe, cerrados, elegible, etiqueta, fechaPaquete, cerrables } from "../archivo.js";
-import { currentDevice, setDeviceName } from "../log.js";
+import { currentDevice, setDeviceName, logEvent } from "../log.js";
 import { mountTable, kpi, chip } from "../ui.js";
 import { fdate } from "../util.js";
 
@@ -30,9 +32,11 @@ export async function renderAjustes(view, sub = "general") {
   ${card("Traspasos entre cuentas", `<div class="row2">${field("Concepto de salida", `<select id="tc-s">${opt(np, tc.salida)}</select>`)}${field("Concepto de entrada", `<select id="tc-e">${opt(np, tc.entrada)}</select>`)}</div><p class="hint">Conceptos con transacción sin efecto en el patrimonio (No procesable).</p>`)}
   ${card("Apariencia", `<div class="row2">${field("Tema", `<select id="s-tema">${opt([["auto", "Automático (según el sistema)"], ["claro", "Claro"], ["oscuro", "Oscuro"]], window.cfPrefs?.tema() || "auto")}</select>`, "«Automático» sigue el modo claro u oscuro del móvil o del ordenador.")}
     ${field("Importes", `<select id="s-disc">${opt([["0", "Visibles"], ["1", "Ocultos (modo discreto)"]], window.cfPrefs?.discreto() ? "1" : "0")}</select>`, "También con el ojo de la barra superior. Difumina importes, gráficos y los dibujos del menú.")}</div><p class="hint">Se aplica en este dispositivo.</p>`)}
+  ${card("Reglas de importación de extractos", `<div id="s-reglas">${reglasHtml()}</div>`)}
   ${card("Pantalla de inicio", field("Al abrir la aplicación", `<select id="s-menu">${opt([["1", "Mostrar el menú de secciones"], ["0", "Ir directamente al resumen (Inicio)"]], (await store.getMeta("abrirMenu")) === false ? "0" : "1")}</select>`, "Se aplica en este dispositivo."))}
   ${card("Este dispositivo", `${field("Nombre", `<input id="s-dev" value="${esc(dev)}" placeholder="Por ejemplo: Móvil, Portátil">`, "Aparece en cada anotación para saber desde dónde se hizo.")}
-     <div class="btns"><button id="s-export">Descargar copia de seguridad (JSON)</button></div>`)}
+     <div class="btns"><button id="s-export">Descargar copia de seguridad (JSON)</button><label class="btn ghost" for="s-restore">Restaurar una copia…</label><input type="file" id="s-restore" accept=".json,application/json" hidden></div>
+     <p class="hint">Restaurar añade los registros de la copia que no existen aquí y actualiza los que en la copia son más recientes; no borra nada. Antes de aplicar nada se muestra un resumen.</p>`)}
   <p class="hint center">Centro Financiero ${CONFIG.VERSION} · ${S.recs.length} registros en este dispositivo · ${S.pending.size} pendientes de enviar</p>`;
   const on = (id, fn) => $(id)?.addEventListener("click", fn);
   on("#s-demo", () => ctx.startDemo());
@@ -42,10 +46,24 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await nube.reiniciar(); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
+  bindReglas($("#s-reglas"));
   $("#s-tema").onchange = (e) => { window.cfPrefs?.setTema(e.target.value); toast("Tema aplicado"); };
   $("#s-disc").onchange = (e) => { window.cfPrefs?.setDiscreto(e.target.value === "1"); window.dispatchEvent(new Event("cf-prefs")); toast("Guardado"); };
   $("#s-menu").onchange = async (e) => { await store.setMeta("abrirMenu", e.target.value === "1"); toast("Guardado"); };
   $("#s-dev").onchange = async (e) => { await store.setMeta("device", e.target.value.trim()); setDeviceName(e.target.value.trim()); toast("Guardado"); };
+  $("#s-restore").onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    if (f.size > 100 * 1024 * 1024) return toast("El archivo pasa de 100 MB: no parece una copia de esta aplicación.");
+    let data; try { data = JSON.parse(await f.text()); } catch { return toast("El archivo no es un JSON válido."); }
+    const regs = Array.isArray(data?.registros) ? data.registros : null; if (!regs) return toast("El archivo no es una copia de seguridad del Centro Financiero.");
+    const loc = new Map(S.recs.map((r) => [r.id, r])), malos = [], nuevos = [], masRecientes = []; let iguales = 0;
+    for (const r of regs) { const m = motivoInvalido(r); if (m) { malos.push(m); continue; } const l = loc.get(r.id);
+      if (!l) nuevos.push(r); else if ((r.mod || "") > (l.mod || "")) masRecientes.push(r); else iguales++; }
+    if (!nuevos.length && !masRecientes.length) return toast(`Nada que restaurar: ${iguales} registros ya están igual o más actualizados aquí${malos.length ? `; ${malos.length} descartados por formato no válido` : ""}.`);
+    if (!confirm(`Copia del ${data.exportado ? new Date(data.exportado).toLocaleString("es-ES") : "(fecha desconocida)"}${data.version ? ` · versión ${data.version}` : ""}\n\n· ${nuevos.length} registros nuevos se añadirán\n· ${masRecientes.length} registros se actualizarán (en la copia son más recientes)\n· ${iguales} se dejan como están${malos.length ? `\n· ${malos.length} se descartan por formato no válido` : ""}\n\nNo se borra nada. ¿Restaurar?`)) return;
+    logEvent("actividad", { accion: "Restauración de copia", desc: `${nuevos.length} nuevos, ${masRecientes.length} actualizados${malos.length ? `, ${malos.length} descartados` : ""}` });
+    await ctx.save([...nuevos, ...masRecientes], { log: false }); toast(`Copia restaurada: ${nuevos.length + masRecientes.length} registros`);
+  };
   on("#s-export", () => { const blob = new Blob([JSON.stringify({ exportado: new Date().toISOString(), version: CONFIG.VERSION, registros: S.recs }, null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `centro-financiero-${today()}.json`; a.click(); });
 }

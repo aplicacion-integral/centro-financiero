@@ -11,6 +11,9 @@
   var omitir = !forzar && (visto || navigator.webdriver || /access_token=|[?&]code=|[?&]error=/.test(location.href));
   if (omitir) { window.cfSplash = { fin: function () {}, cerrar: function () {} }; return; }
   var reducir = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // La animación completa (unos 3 s) solo la primera vez de cada día en este dispositivo; las demás aperturas del día
+  // muestran el logotipo fijo menos de un segundo, para no hacer esperar cada vez
+  try { var hoy = new Date().toDateString(); if (!forzar && localStorage.getItem("cf-splash-dia") === hoy) reducir = true; localStorage.setItem("cf-splash-dia", hoy); } catch (e) {}
   var minimo = reducir ? 900 : 3300, t0 = Date.now(), cerrado = false;
   d.classList.add("splash"); if (reducir) d.classList.add("splash-quieto");
   function cerrar() {

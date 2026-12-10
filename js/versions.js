@@ -1,5 +1,30 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.23.0", f: "11/12/2026", t: "Correcciones de la auditoría de seguridad y funcionamiento", items: [
+    "Seguridad: todos los datos se muestran protegidos (hora, identificadores y ajustes incluidos); lo que llega de OneDrive se valida antes de usarlo; el informe por correo lleva su propia política de seguridad; cierre de sesión completo; adjuntos solo como imagen o PDF; límites frente a archivos de Excel manipulados; la app no se deja incrustar en otras páginas.",
+    "«Empezar desde cero» lleva a la base de datos para crear la primera cuenta.",
+    "Rendimiento: cálculos de inversión, patrimonio tras cada anotación y traspasos del Plan de ahorro sin crecimiento exponencial ni cuadrático; guardar ya no relee toda la base de datos.",
+    "Accesibilidad: filas y cabeceras de tablas con teclado, contraste AA en textos naranja y rojo, etiquetas en campos y gráficos, enlace para saltar al contenido.",
+    "Cálculos: patrimonio actual sin anotaciones futuras, aportaciones a metas con decimales, regla fiscal de los dos meses proporcional y sin desbordes de fecha, importes negativos excluidos, presupuesto prudente a principios de año, índice de salud con un mínimo de indicadores, fechas sin desfases de huso horario ni bisiestos.",
+    "Restaurar una copia de seguridad (Ajustes › Este dispositivo).",
+    "Otros: cuentas y suscripciones sin nombre bloqueadas, «Aportado acumulado» en brókeres, coste anual de suscripciones exacto, cargos atrasados como pendientes en la previsión, bienvenida animada solo una vez al día, páginas legales sin conexión, datos de ejemplo actualizados a la fecha de hoy.",
+  ] },
+  { v: "2.22.1", f: "10/12/2026", t: "Correcciones en el móvil", items: [
+    "Modo discreto: en iPhone y iPad los gráficos y quesitos ahora también se difuminan (Safari no aplicaba el filtro a las piezas internas del gráfico; ahora se difumina el gráfico entero).",
+    "Más información: la barra inferior con la sesión y la hora queda pegada al borde de la pantalla en el móvil, en lugar de flotar sobre el texto.",
+  ] },
+  { v: "2.22.0", f: "09/12/2026", t: "Extractos bancarios, previsión, avisos, metas y Renta", items: [
+    "Importar extractos bancarios: Norma 43, Excel (.xlsx), CSV y tablas web «.xls». Reconoce columnas, propone conceptos con reglas e historial, detecta lo ya anotado y comprueba que el saldo cuadra con el del banco.",
+    "Previsión de saldo por cuenta a 30, 60 y 90 días con suscripciones, pagos periódicos, lo anotado con fecha futura y el gasto variable estimado; aviso si una cuenta va a quedar en negativo.",
+    "Pagos periódicos: detección en el historial, alta como suscripción en un clic y subidas de precio.",
+    "Avisos en la aplicación (campana, sección propia y tarjeta en Inicio): saldo negativo previsto, pagos próximos, gastos inusuales, categorías por encima de lo habitual, presupuesto, metas.",
+    "Metas de ahorro con progreso, aportación necesaria, ritmo y llegada estimada.",
+    "Resumen para la Renta: intereses, dividendos y ganancias y pérdidas por ventas con FIFO y aviso de recompra en dos meses.",
+    "Patrimonio descontando la inflación (IPC del INE) en Análisis › Patrimonio.",
+    "Medias mensuales con un único criterio en toda la aplicación (meses transcurridos según los días del año): antes Análisis y Bancos contaban como entero el mes en curso.",
+    "Envío por correo: aviso previo y explicación si la cuenta de Microsoft no tiene buzón de Outlook.com.",
+    "Rendimiento: el registro contable con decenas de miles de movimientos se dibuja diez veces más rápido.",
+  ] },
   { v: "2.21.1", f: "08/12/2026", t: "Registro contable: patrimonio total", items: [
     "La columna de saldo del registro contable pasa a mostrar el patrimonio total tras cada anotación (todas las cuentas, con el valor de las inversiones), en lugar del saldo de la cuenta. El saldo de la cuenta se sigue viendo al pasar el cursor.",
   ] },

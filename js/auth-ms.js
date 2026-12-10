@@ -1,7 +1,7 @@
 // Inicio de sesión con cuenta personal de Microsoft (OneDrive): OAuth 2.0 + PKCE, sin bibliotecas externas.
 import { CONFIG } from "./config.js";
 import { store } from "./store.js";
-import { fetchT } from "./util.js";
+import { fetchT, testToken } from "./util.js";
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
 let tok = null;
@@ -46,7 +46,7 @@ export const authMs = {
   },
   // Token válido para Microsoft Graph; lanza error con code "login_required" si hay que volver a entrar
   async getToken() {
-    if (window.__TEST_TOKEN__) return window.__TEST_TOKEN__;
+    if (testToken()) return testToken();
     if (tok?.access_token && tok.exp > Date.now()) return tok.access_token;
     if (!tok?.refresh_token) { const e = new Error("Sesión no iniciada"); e.code = "login_required"; throw e; }
     try { await this._token({ grant_type: "refresh_token", refresh_token: tok.refresh_token }); }
@@ -56,7 +56,7 @@ export const authMs = {
   // Token para un permiso adicional (p. ej. Mail.Send) sin tocar el de la sincronización. Si el usuario aún no lo ha
   // concedido, lanza un error con code "consent_required": hay que volver a entrar pidiendo ese permiso.
   async getTokenFor(scopes) {
-    if (window.__TEST_TOKEN__) return window.__TEST_TOKEN__;
+    if (testToken()) return testToken();
     const k = scopes.join(" "); this._extra = this._extra || {};
     if (this._extra[k] && this._extra[k].exp > Date.now()) return this._extra[k].t;
     if (!tok?.refresh_token) { const e = new Error("Sesión no iniciada"); e.code = "login_required"; throw e; }

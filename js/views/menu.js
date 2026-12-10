@@ -21,15 +21,21 @@ const I = {   // iconos (trazo 24×24)
   suscripciones: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
   diario: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8",
   mes: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3",
+  importar: "M12 3v12M7 10l5 5 5-5M4 19h16",
+  prevision: "M3 17l5-5 4 3 8-8M15 7h5v5",
+  periodicos: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
+  metas: "M12 2a10 10 0 1 0 10 10M12 6a6 6 0 1 0 6 6M12 10a2 2 0 1 0 2 2M14 10l7-7",
+  renta: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h4",
+  avisos: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0",
   sincro: "M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3M8 17l4-4 4 4M12 13v9",
 };
 const ico = (k, s = 30) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${I[k]}"/></svg>`;
 
 const TILES = [
-  ["inicio", "Inicio", "Resumen", "#/inicio"], ["anotar", "Anotar", "Movimientos", "#anotar"], ["registro", "Registro contable", "", "#/movimientos"], ["mes", "Vista mensual", "", "#/mes"],
+  ["inicio", "Inicio", "Resumen", "#/inicio"], ["anotar", "Anotar", "Movimientos", "#anotar"], ["registro", "Registro contable", "", "#/movimientos"], ["mes", "Vista mensual", "", "#/mes"], ["importar", "Importar extracto", "", "#/importar"],
   ["general", "Análisis", "General", "#/analisis/general"], ["bancos", "Análisis", "Bancos", "#/analisis/bancos"], ["patrimonio", "Análisis", "Patrimonio", "#/analisis/patrimonio"],
-  ["inversion", "Inversión", "", "#/inversion"], ["presupuesto", "Presupuesto", "", "#/presupuesto"], ["ahorro", "Plan de ahorro", "", "#/ahorro"], ["indicadores", "Indicadores", "", "#/indicadores"],
-  ["hipotecas", "Gestiones Hipotecarias", "", "#/hipotecas"], ["cuentas", "Base de datos", "Cuentas", "#/datos/cuentas"], ["conceptos", "Base de datos", "Conceptos", "#/datos/conceptos"],
+  ["inversion", "Inversión", "", "#/inversion"], ["presupuesto", "Presupuesto", "", "#/presupuesto"], ["ahorro", "Plan de ahorro", "", "#/ahorro"], ["metas", "Metas de ahorro", "", "#/metas"], ["prevision", "Previsión de saldo", "", "#/prevision/saldo"], ["periodicos", "Pagos periódicos", "", "#/prevision/periodicos"], ["indicadores", "Indicadores", "", "#/indicadores"],
+  ["hipotecas", "Gestiones Hipotecarias", "", "#/hipotecas"], ["renta", "Resumen para la Renta", "", "#/renta"], ["avisos", "Avisos", "", "#/avisos"], ["cuentas", "Base de datos", "Cuentas", "#/datos/cuentas"], ["conceptos", "Base de datos", "Conceptos", "#/datos/conceptos"],
   ["suscripciones", "Base de datos", "Suscripciones", "#/datos/suscripciones"], ["diario", "Diario", "", "#/diario"], ["sincro", "Ajustes", "Sincronización", "#/ajustes/sincronizacion"],
 ];
 let orden = "seccion", filtro = "";
@@ -69,6 +75,12 @@ function deco(k, D) {
     case "indicadores": { const ax = 140 + 90 * Math.cos(Math.PI * (1 - D.salud)), ay = 140 - 90 * Math.sin(Math.PI * (1 - D.salud));
       return svg(`<path class="a-draw" ${PL} d="M50 140 A 90 90 0 0 1 230 140" ${st} stroke-width="14"/><path class="a-draw" ${ix(3)} ${PL} d="M50 140 A 90 90 0 0 1 ${ax} ${ay}" stroke="rgba(255,106,19,.8)" stroke-width="14" fill="none"/>`); }
     case "mes": { const c = [0, 1, 2, 3, 4, 5, 6]; return svg(c.map((i) => c.slice(0, 4).map((j) => `<rect class="a-pop" ${ix(i + j)} x="${22 + i * 34}" y="${30 + j * 30}" width="26" height="22" rx="5" fill="rgba(0,60,50,${0.1 + ((i * 7 + j * 3) % 5) * 0.06})"/>`).join("")).join("") + `<text class="a-fade" ${ix(8)} x="140" y="160" text-anchor="middle" ${tx} font-size="13">${esc(D.mesTxt)}</text>`); }
+    case "importar": return svg([0, 1, 2, 3, 4].map((i) => `<line class="a-draw" ${ix(i)} x1="40" y1="${40 + i * 22}" x2="${150 + (i % 3) * 30}" y2="${40 + i * 22}" ${st}/>`).join("") + `<path class="a-draw" ${ix(5)} d="M220 40v70M200 92l20 20 20-20" ${st}/>`);
+    case "prevision": return svg(`<path class="a-draw" ${ix(0)} d="M20 120 L80 100 L130 110 L180 80" ${st}/><path class="a-draw" ${ix(1)} d="M180 80 L260 50" ${st} stroke-dasharray="6 6"/><line x1="180" y1="30" x2="180" y2="150" stroke="rgba(178,74,13,0.5)" stroke-width="1.5" stroke-dasharray="3 5"/>`);
+    case "periodicos": return svg([0, 1, 2, 3, 4, 5].map((i) => `<rect class="a-grow" ${ix(i)} x="${30 + i * 38}" y="80" width="22" height="50" rx="4" fill="rgba(0,60,50,${i === 5 ? 0.42 : 0.18})"/>`).join(""));
+    case "metas": return svg(`<circle class="a-draw" ${ix(0)} cx="140" cy="85" r="60" ${st}/><circle class="a-draw" ${ix(1)} cx="140" cy="85" r="38" ${st}/><circle class="a-pop" ${ix(2)} cx="140" cy="85" r="14" fill="rgba(178,74,13,0.55)"/>`);
+    case "renta": return svg([0, 1, 2, 3].map((i) => `<line class="a-draw" ${ix(i)} x1="70" y1="${45 + i * 25}" x2="${210 - (i % 2) * 40}" y2="${45 + i * 25}" ${st}/>`).join("") + `<text class="a-fade" ${ix(5)} x="140" y="160" text-anchor="middle" ${tx} font-size="13">IRPF</text>`);
+    case "avisos": return svg(`<circle class="a-pop" ${ix(0)} cx="140" cy="80" r="46" fill="rgba(0,60,50,0.1)"/><circle class="a-pop" ${ix(1)} cx="140" cy="80" r="26" fill="rgba(178,74,13,0.25)"/>`);
     case "hipotecas": return svg([0, 1, 2, 3, 4].map((i) => `<path class="a-rise" ${ix(i)} d="M${10 + i * 58} 120l26-22 26 22v34h-52z" ${st}/>`).join("") + `<text class="a-fade" ${ix(5)} x="140" y="44" text-anchor="middle" ${tx} font-size="14">EURÍBOR ${esc(D.eur)}</text>`);
     case "cuentas": if (!D.ctas.length) return svg([0, 1].map((i) => `<g class="a-slide" ${ix(i)}><rect x="${24 + i * 130}" y="${40 + i * 14}" width="110" height="70" rx="10" ${st}/><path d="M${24 + i * 130} ${62 + i * 14}h110" ${st}/></g>`).join(""));
       return svg(D.ctas.slice(0, 4).map((c, i) => `<g class="a-slide" ${ix(i)}><text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(c[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(c[1])}</text></g>`).join(""));
@@ -105,7 +117,7 @@ function datos() {
 
 export function renderMenu(view) {
   const D = datos(), acc = auth.account(), nombre = (acc?.name || "").split(" ")[0];
-  const ult = S.recs.filter((r) => r.tipo === "registro" && !r.anulado).sort((a, b) => (`${b.fecha} ${b.hora || ""}` > `${a.fecha} ${a.hora || ""}` ? 1 : -1))[0];
+  const ult = S.recs.filter((r) => r.tipo === "registro" && !r.anulado).sort((a, b) => (`${b.fecha} ${esc(b.hora || "")}` > `${a.fecha} ${esc(a.hora || "")}` ? 1 : -1))[0];
   const h = new Date().getHours(), saludo = h < 7 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
   const fecha = (f) => { const [yy, mm, dd] = f.split("-"); return `${Number(dd)} ${MESES[Number(mm) - 1].slice(0, 3).toLowerCase()} '${yy.slice(2)}`; };
   view.innerHTML = `<div class="mn">

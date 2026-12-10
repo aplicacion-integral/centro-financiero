@@ -26,9 +26,13 @@ const div = (a, b) => (b ? a / b : null);
 export function computeKpis(E, y, P) {
   const cat = E.cat, now = new Date(), L = E.L;
   const ini = `${y}-01-01`, fin = E.cut(y) < ini ? ini : E.cut(y);
-  const dias = (new Date(fin) - new Date(ini)) / 86400000 + 1, meses = dias / 365 * 12;
+  // Fechas siempre como texto «AAAA-MM-DD» y cálculos en UTC: sin desfases de un día por el huso horario ni por los bisiestos
+  const U = (f) => Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)), isoU = (t) => new Date(t).toISOString().slice(0, 10);
+  const diasAno = (yy) => ((yy % 4 === 0 && yy % 100 !== 0) || yy % 400 === 0 ? 366 : 365);
+  const dias = (U(fin) - U(ini)) / 86400000 + 1, meses = E.mesesDe ? E.mesesDe(y) : dias / diasAno(y) * 12;
   const T = E.totals(ini, fin), ing = T.ing, gas = T.gas, aho = T.aho;
-  const shift = (d, k) => { const x = new Date(d); x.setFullYear(x.getFullYear() + k); return iso(x); };
+  // mismo día k años antes o después; el 29/02 pasa al 28/02 en años no bisiestos (antes saltaba al 1/03)
+  const shift = (d, k) => { const yy = +d.slice(0, 4) + k, mm = +d.slice(5, 7), dd = Math.min(+d.slice(8, 10), new Date(Date.UTC(yy, mm, 0)).getUTCDate()); return `${yy}-${d.slice(5, 7)}-${String(dd).padStart(2, "0")}`; };
   const Tp = E.totals(shift(ini, -1), shift(fin, -1));
   const firstDate = L.length ? L[0].fecha : null, cov = !!firstDate && firstDate <= shift(ini, -1);
   const g = (pred) => sum(T.xs.filter((x) => E.isGas(x) && pred(x)), (x) => x.imp);
@@ -38,21 +42,22 @@ export function computeKpis(E, y, P) {
   const bal = (types) => sum(E.cuentas.filter((c) => types.includes(c.tipoCuenta)), (c) => c.saldo);
   const fondos = E.patrimonio, vista = bal(["Ordinaria", "Efectivo", "Tarjeta / monedero"]), remu = bal(["Remunerada", "Ahorro"]), liq = fondos - bal(["Inversión", "Corretaje"]);
   const intr = sum(T.xs.filter((x) => E.isIng(x) && x.categoria === "Rendimientos financieros"), (x) => x.imp);
-  const d12 = (() => { const x = new Date(fin); x.setFullYear(x.getFullYear() - 1); x.setDate(x.getDate() + 1); const s = iso(x); return firstDate && firstDate > s ? (firstDate > fin ? fin : firstDate) : s; })();
-  const m12 = ((new Date(fin) - new Date(d12)) / 86400000 + 1) / 365 * 12, T12 = E.totals(d12, fin);
+  const d12 = (() => { const s = isoU(U(shift(fin, -1)) + 86400000); return firstDate && firstDate > s ? (firstDate > fin ? fin : firstDate) : s; })();
+  const m12 = Math.min(12, ((U(fin) - U(d12)) / 86400000 + 1) / ((U(fin) - U(shift(fin, -1))) / 86400000) * 12), T12 = E.totals(d12, fin);
   const nec12 = sum(T12.xs.filter((x) => E.isGas(x) && x.bloque === "Necesidad"), (x) => x.imp);
   const ing12a = m12 > 0 ? T12.ing / m12 * 12 : 0, gm12 = m12 > 0 ? T12.gas / m12 : 0, nm12 = m12 > 0 ? nec12 / m12 : 0;
-  const subs = E.subsMes * 12;
-  const ingCat = {}; T.xs.filter(E.isIng).forEach((x) => (ingCat[x.categoria] = (ingCat[x.categoria] || 0) + x.imp)); const ingtop = Math.max(0, ...Object.values(ingCat));
-  const gasCat = {}; T.xs.filter(E.isGas).forEach((x) => (gasCat[x.categoria] = (gasCat[x.categoria] || 0) + x.imp));
+  const subs = E.subsAno;
+  const ingCat = Object.create(null); T.xs.filter(E.isIng).forEach((x) => (ingCat[x.categoria] = (ingCat[x.categoria] || 0) + x.imp)); const ingtop = Math.max(0, ...Object.values(ingCat));
+  const gasCat = Object.create(null); T.xs.filter(E.isGas).forEach((x) => (gasCat[x.categoria] = (gasCat[x.categoria] || 0) + x.imp));
   const hhi = gas > 0 ? sum(Object.values(gasCat), (v) => (v / gas * 100) ** 2) : null;
   const nreg = L.length, nok = L.filter((x) => x.control === "OK").length;
-  const np = round2(sum(L.filter((x) => x.pat === "Sin efecto"), (x) => x.flow));
-  const subav = E.suscripciones.filter((s) => s.aviso !== "OK").length;
+  // Sin traspasos o sin suscripciones no hay nada que valorar: «Sin datos» en lugar de un «Óptimo» que inflaría el índice
+  const np = L.some((x) => x.pat === "Sin efecto") ? round2(sum(L.filter((x) => x.pat === "Sin efecto"), (x) => x.flow)) : null;
+  const subav = E.suscripciones.length ? E.suscripciones.filter((s) => s.aviso !== "OK").length : null;
   const ult = L.length ? L[L.length - 1].fecha : null;
   const bp = cat.ajustes.presupuesto; const presok = (bp.anoBase || now.getFullYear()) === y - 1; const pres = presok ? E.budget().subtotal : null;
   const edad = P.edad; const obj = !edad ? null : edad <= 30 ? 1 : edad <= 40 ? 1 + (edad - 30) * 0.2 : edad <= 50 ? 3 + (edad - 40) * 0.3 : edad <= 60 ? 6 + (edad - 50) * 0.2 : edad <= 67 ? 8 + (edad - 60) * 2 / 7 : 10;
-  const ipcp = P.ipc * dias / 365, imm = meses > 0 ? ing / meses : 0;
+  const ipcp = P.ipc * dias / diasAno(y), imm = meses > 0 ? ing / meses : 0;
   // inversión
   const brokers = cat.cuentas.filter((c) => c.tipoCuenta === "Corretaje").map((c) => c.nombre);
   const ivAt = (d) => sum(brokers, (b) => E.balanceDay(b, d));
@@ -97,7 +102,7 @@ export function computeKpis(E, y, P) {
     ["C7", "Peso del dinero a la vista", "Saldo a la vista (ordinarias, efectivo, tarjetas) ÷ fondos totales.", "Caja ociosa", div(vista, fondos), "pct", "Informativo: compárelo con el fondo de emergencia", null, null, 0, "ecb"],
     ["C8", "Dependencia de la fuente principal de ingreso", "Ingresos de la categoría de ingreso principal ÷ ingresos totales.", "Concentración de clientes", div(ingtop, ing), "pct", "Informativo: > 90 % = alta dependencia", null, null, 0, "int"],
     ["D", "CONTROL PRESUPUESTARIO Y CALIDAD DEL DATO", "Equivale al control de gestión y la auditoría interna"],
-    ["D1", "Desviación presupuestaria", "Gasto real ÷ (presupuesto × fracción del año) − 1. Requiere un presupuesto preparado con el año anterior como base.", "Budget variance", presok && pres > 0 ? gas / (pres * dias / 365) - 1 : null, "spct", "± 5 % aceptable · ± 10 % revisar", 0.05, 0.1, -2, "ped"],
+    ["D1", "Desviación presupuestaria", "Gasto real ÷ (presupuesto × fracción del año) − 1. Requiere un presupuesto preparado con el año anterior como base.", "Budget variance", presok && pres > 0 ? gas / (pres * dias / diasAno(y)) - 1 : null, "spct", "± 5 % aceptable · ± 10 % revisar", 0.05, 0.1, -2, "ped"],
     ["D2", "Calidad del registro", "Movimientos sin incidencias ÷ movimientos registrados.", "Data accuracy", div(nok, nreg), "pct", "100 % · ≥ 98 %", 1, 0.98, 1, "int"],
     ["D3", "Traspasos sin pareja", "Entradas − salidas no procesables. Un traspaso completo suma cero.", "Partidas pendientes de conciliación", np, "eur", "0,00 € · ≤ 50 €", 0, 50, -2, "int"],
     ["D4", "Suscripciones con avisos", "Suscripciones con datos incompletos, sin concepto o con cargos que no cuadran.", "Incidencias de contratos", subav, "int", "0 avisos · ≤ 1", 0, 1, -1, "int"],
@@ -126,5 +131,6 @@ export function computeKpis(E, y, P) {
     return { code, name, desc, eq, v, fmt, ref, green, amber, dir, src, st, pp: dir === 3 && v != null ? (v - green) * 100 : null };
   });
   const ks = rows.filter((r) => !r.head), ok = ks.filter((r) => r.st === "Óptimo").length, vig = ks.filter((r) => r.st === "Vigilar").length, cri = ks.filter((r) => r.st === "Crítico").length;
-  return { rows, ok, vig, cri, sd: ks.filter((r) => r.st === "Sin datos").length, salud: ok + vig + cri ? (ok + 0.5 * vig) / (ok + vig + cri) : null, base: B };
+  // El índice solo se calcula con un mínimo de 6 indicadores valorables (con menos, un par de «Óptimo» daría una cifra engañosa)
+  return { rows, ok, vig, cri, sd: ks.filter((r) => r.st === "Sin datos").length, salud: ok + vig + cri >= 6 ? (ok + 0.5 * vig) / (ok + vig + cri) : null, base: B };
 }

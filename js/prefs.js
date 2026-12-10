@@ -3,6 +3,8 @@
 // · Modo discreto: difumina importes, gráficos y los dibujos del menú (como el ojo de las apps bancarias).
 // Se guardan en localStorage: son de cada dispositivo y no se sincronizan.
 (function () {
+  // La aplicación no se deja incrustar en páginas ajenas (clickjacking): GitHub Pages no permite la cabecera X-Frame-Options
+  try { if (window.top !== window.self) { document.documentElement.style.display = "none"; window.top.location = window.self.location.href; return; } } catch (e) { document.documentElement.style.display = "none"; return; }
   var d = document.documentElement, mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
   function get(k, def) { try { return localStorage.getItem(k) || def; } catch (e) { return def; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }

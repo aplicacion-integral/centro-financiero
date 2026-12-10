@@ -3,11 +3,15 @@ import { S, ctx } from "../ctx.js";
 import { card, kpi, mountTable, opt, sgn, OK, RED, MES3, yearOpts, subtabs, modal, estadoChip, chip } from "../ui.js";
 import { combo, donut, PIE } from "../charts.js";
 import { LISTAS } from "../db.js";
+import { patrimonioReal, descargarIPC } from "../inflacion.js";
+import { toast } from "../ui.js";
 
 const DIMS = [["categoria", "Categoría"], ["naturaleza", "Naturaleza económica"], ["tipoOp", "Tipo de operación"], ["grupo", "Grupo contable"], ["periodicidad", "Periodicidad"], ["fv", "Fijo / variable"], ["concepto", "Concepto"], ["cuenta", "Cuenta"], ["transaccion", "Transacción"]];
+let A0 = new Date().getFullYear();   // año en curso al fijar los años por defecto (si cambia y no se tocaron, se siguen)
 const A = { dim: "categoria", trans: "Gasto", y: new Date().getFullYear(), cuenta: "", mes: -1 }, BK = { y: new Date().getFullYear(), cuenta: "", grp: "tipoCuenta", ocultarBaja: false, tipo: "gas", modo: "neto", dim: "cuenta", ioCuenta: "" }, P = { y: new Date().getFullYear(), m0: 0, m1: 11 };
 const years = () => [...new Set(S.E.L.map((x) => x.y))];
 export function renderAnalisis(view, sub = "general") {
+  { const a = new Date().getFullYear(); if (a !== A0) { if (A.y === A0) A.y = a; if (BK.y === A0) BK.y = a; A0 = a; } }
   const head = `<div class="pagehead"><h1>Análisis</h1></div>${subtabs("analisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]], sub)}`;
   if (sub === "bancos") return bancos(view, head); if (sub === "patrimonio") return patrimonio(view, head); return general(view, head);
 }
@@ -24,7 +28,7 @@ function general(view, head) {
     <label class="sel">Cuenta <select id="a-cta">${opt(S.cat.cuentas.map((c) => c.nombre), A.cuenta, "Todas las cuentas")}</select></label>
     <label class="sel">Quesito <select id="a-mes">${opt([[-1, "Año completo"], ...MESES.map((m, i) => [i, m])], A.mes)}</select></label></div>
     ${signed ? `<div class="banner">Con «${esc(A.trans)}» los importes llevan signo según su efecto en la cuenta (entradas + / salidas −). Incluye las operaciones no procesables (traspasos y ajustes).</div>` : ""}
-    <div class="grid kpis k4">${kpi(`Total ${A.trans.toLowerCase()} ${A.y}`, fm(R.tot))}${kpi("Operaciones", R.xs.length)}${kpi("Media mensual", fm(R.tot / R.mesesT), `${R.mesesT} meses`)}${kpi(`Elementos de «${dimT}»`, R.list.length)}</div>
+    <div class="grid kpis k4">${kpi(`Total ${A.trans.toLowerCase()} ${A.y}`, fm(R.tot))}${kpi("Operaciones", R.xs.length)}${kpi("Media mensual", fm(R.tot / R.mesesT), `${fmtMeses(R.mesesT)} meses`)}${kpi(`Elementos de «${dimT}»`, R.list.length)}</div>
     <div class="grid two">${card(`Reparto por ${dimT.toLowerCase()} · ${A.mes < 0 ? A.y : MESES[A.mes] + " " + A.y}`, donut(donutItems, { center: A.trans, key: "reparto-" + A.trans }))}
     ${card("Evolución mensual", combo({ key: "evolucion", labels: MES3, suma: { n: R.mesesT || 12 }, bars: R.list.slice(0, 8).map((r, i) => ({ name: r.k, color: PIE[i], values: r.m })) , lines: [{ name: "Total", color: "#D92D20", values: R.col }] }))}</div>
     ${card(`Detalle por ${dimT.toLowerCase()} y mes`, `<div id="a-t"></div><p class="hint">Pulse una fila para ver sus movimientos.</p>`)}`;
@@ -70,7 +74,7 @@ function bancos(view, head) {
     foot: (c) => (c.k === "nombre" ? "<b>Patrimonio</b>" : (() => { const i = +c.k.slice(1); const v = act.reduce((s, r) => s + (r.months[i]?.saldo || 0), 0); return act.some((r) => r.months[i]) ? `<b>${eur(v).replace(" €", "")}</b>` : ""; })()) });
   mountIO(view, head, shown, grp);
   if (det) mountTable($("#b-h"), { rows: hist, search: true, pageSize: 50, onRow: (x) => ctx.editar(x.id), empty: "Sin movimientos en el año.",
-    cols: [{ k: "fecha", t: "Fecha", f: (v, x) => `${fdate(v)} <small>${x.hora}</small>`, s: (x) => x.st }, { k: "concepto", t: "Concepto", f: (v, x) => `<b>${esc(x.r.titulo || v)}</b><small>${esc(v)}</small>` }, { k: "flow", t: "Importe", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "saldo", t: "Saldo", a: "r", f: eur }] });
+    cols: [{ k: "fecha", t: "Fecha", f: (v, x) => `${fdate(v)} <small>${x.hora}</small>`, s: (x) => x.st }, { k: "concepto", t: "Concepto", f: (v, x) => `<b>${esc(x.r.titulo || v)}</b><small>${esc(v)}</small>` }, { k: "flow", t: "Importe", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "saldo", t: S.cat.cuenta.get(BK.cuenta)?.tipoCuenta === "Corretaje" ? "Aportado acumulado" : "Saldo", a: "r", f: eur }] });
   $("#b-y").onchange = (e) => { BK.y = +e.target.value; bancos(view, head); }; $("#b-g").onchange = (e) => { BK.grp = e.target.value; bancos(view, head); }; $("#b-o").onchange = (e) => { BK.ocultarBaja = e.target.checked; bancos(view, head); }; const bc = $("#b-c"); if (bc) bc.onchange = (e) => { BK.cuenta = e.target.value; bancos(view, head); };
 }
 // ---------------------------------------------------------------- actividad por cuenta (netos o brutos)
@@ -93,20 +97,21 @@ function filasIO(cuentas, y, tipo, modo, dim) {
   const tipos = new Map(S.E.cuentas.map((c) => [c.nombre, c]));
   return [...m.values()].map((o) => ({ ...o, meses: o.meses.map(r2c), total: r2c(o.total), ...(dim === "cuenta" ? { tipoCuenta: tipos.get(o.nombre)?.tipoCuenta || "", estado: tipos.get(o.nombre)?.estado, entidad: tipos.get(o.nombre)?.entidad } : {}) }));
 }
-const mesesTranscurridos = (y) => { const h = new Date(); return y < h.getFullYear() ? 12 : y > h.getFullYear() ? 0 : h.getMonth() + 1; };
+const mesesTranscurridos = (y) => S.E.mesesDe(y);   // criterio único: ver E.mesesDe
+export const fmtMeses = (n) => (Math.abs(n - Math.round(n)) < 0.005 ? String(Math.round(n)) : n.toFixed(1).replace(".", ","));
 const NOMIO = { gas: "Gastos", ing: "Ingresos", todo: "Actividad" };
 function ioCard(shown) {
-  const y = BK.y, io = BK, ctas = io.ioCuenta ? [io.ioCuenta] : shown.map((c) => c.nombre), nm = Math.max(1, mesesTranscurridos(y));
+  const y = BK.y, io = BK, ctas = io.ioCuenta ? [io.ioCuenta] : shown.map((c) => c.nombre), nm = mesesTranscurridos(y) || 1;
   const tot = (tipo, modo) => movsIO(ctas, y, tipo, modo).reduce((a, x) => a + valIO(x, tipo), 0);
   let kpis;
   if (io.tipo === "todo") { const e = tot("ing", io.modo), sl = tot("gas", io.modo), q = io.modo === "neto" ? ["Ingresos", "Gastos"] : ["Entradas", "Salidas"];
     kpis = `${kpi(`${q[0]} ${y}`, eur(e), io.modo === "neto" ? "Netos" : "Brutos", OK)}${kpi(`${q[1]} ${y}`, eur(sl), io.modo === "neto" ? "Netos" : "Brutos", RED)}
-      ${kpi("Resultado", seur(e - sl), `${q[0].toLowerCase()} − ${q[1].toLowerCase()}`, sgn(e - sl), "#FF6A13")}${kpi("Media mensual", seur((e - sl) / nm), `÷ ${nm} meses`)}`; }
+      ${kpi("Resultado", seur(e - sl), `${q[0].toLowerCase()} − ${q[1].toLowerCase()}`, sgn(e - sl), "#FF6A13")}${kpi("Media mensual", seur((e - sl) / nm), `÷ ${fmtMeses(nm)} meses`)}`; }
   else { const nom = NOMIO[io.tipo], tN = tot(io.tipo, "neto"), tB = tot(io.tipo, "bruto");
     kpis = `${kpi(`${nom} netos ${y}`, eur(tN), "Sin traspasos ni operaciones de inversión", io.tipo === "gas" ? RED : OK, io.modo === "neto" ? "#FF6A13" : "")}
       ${kpi(`${io.tipo === "gas" ? "Salidas" : "Entradas"} brutas ${y}`, eur(tB), "Todo lo que " + (io.tipo === "gas" ? "sale de" : "entra en") + (io.ioCuenta ? " la cuenta" : " las cuentas"), "", io.modo === "bruto" ? "#FF6A13" : "")}
       ${kpi("Movimientos internos", eur(tB - tN), "Traspasos entre sus cuentas, compras y ventas de inversión…")}
-      ${kpi("Media mensual", eur((io.modo === "neto" ? tN : tB) / nm), `÷ ${nm} meses`)}`; }
+      ${kpi("Media mensual", eur((io.modo === "neto" ? tN : tB) / nm), `÷ ${fmtMeses(nm)} meses`)}`; }
   // gráfico: por cuenta (brutos frente a netos) o mes a mes del desglose elegido
   let ch = "";
   if (io.dim === "cuenta" && io.tipo !== "todo") {
@@ -127,7 +132,7 @@ function ioCard(shown) {
     <p class="hint">Netos: solo los movimientos que son ingreso o gasto para su patrimonio. Brutos: todo lo que entra o sale de ${io.ioCuenta ? "la cuenta" : "cada cuenta"}, incluidos los traspasos entre sus cuentas y las compras y ventas de inversión (movimientos internos, que no cambian el patrimonio)${io.tipo === "todo" ? ". En «Toda la actividad» las entradas van en positivo y las salidas en negativo" : ""}. Pulse una fila para ver sus movimientos.</p>`;
 }
 function mountIO(view, head, shown, grpCta) {
-  const y = BK.y, io = BK, ctas = io.ioCuenta ? [io.ioCuenta] : shown.map((c) => c.nombre), nm = Math.max(1, mesesTranscurridos(y));
+  const y = BK.y, io = BK, ctas = io.ioCuenta ? [io.ioCuenta] : shown.map((c) => c.nombre), nm = mesesTranscurridos(y) || 1;
   const rows = filasIO(ctas, y, io.tipo, io.modo, io.dim), tot = rows.reduce((a, r) => a + r.total, 0), totAbs = rows.reduce((a, r) => a + Math.abs(r.total), 0);
   const firm = io.tipo === "todo", f2 = (v) => (v ? (firm ? seur(v) : eur(v)).replace(" €", "") : ""), fT = (v) => (firm ? `<span style="color:${sgn(v)}">${seur(v)}</span>` : eur(v));
   rows.forEach((r) => { r.media = r.total / nm; r.peso = totAbs ? Math.abs(r.total) / totAbs : 0; MES3.forEach((_, i) => (r["m" + i] = r.meses[i])); });
@@ -143,7 +148,7 @@ function mountIO(view, head, shown, grpCta) {
     cols: [{ k: "nombre", t: nomCol, f: (v, r) => `<b>${esc(v)}</b>${io.dim === "cuenta" ? `<small>${esc(r.tipoCuenta || "")}</small>` : r.interno ? `<small>movimiento interno</small>` : ""}` }, ...MES3.map((m, i) => ({ k: "m" + i, t: m, a: "r", f: f2 })),
       { k: "total", t: "Total", a: "r", f: (v) => `<b>${fT(v)}</b>` }, { k: "media", t: "Media/mes", a: "r", f: (v) => (firm ? seur(v) : eur(v)) }, { k: "peso", t: "Peso", a: "r", f: (v) => pc(v) }],
     foot: (c) => (c.k === "nombre" ? "<b>Total</b>" : c.k === "total" ? `<b>${fT(r2c(tot))}</b>` : c.k === "media" ? `<b>${firm ? seur(tot / nm) : eur(tot / nm)}</b>` : c.k === "peso" ? "" : `<b>${f2(r2c(rows.reduce((a, r) => a + r[c.k], 0)))}</b>`) });
-  const re = (k) => (e) => { BK[k] = e.target.value; BK.ioTabla = {}; bancos(view, head); };
+  const re = (k) => (e) => { BK[k] = e.target.value; BK.ioTabla = Object.create(null); bancos(view, head); };
   $("#io-t", view).onchange = re("tipo"); $("#io-m", view).onchange = re("modo"); $("#io-d", view).onchange = re("dim"); $("#io-c", view).onchange = re("ioCuenta");
 }
 function patrimonio(view, head) {
@@ -160,7 +165,26 @@ function patrimonio(view, head) {
         <li><div><b>Variación del patrimonio</b></div><span class="amt"><b style="color:${sgn(R.varia)}">${seur(R.varia)}</b></span></li></ul>`)}
       ${card("Composición por tipo de cuenta", donut(R.porTipo, { center: "Patrimonio" }))}</div>
     ${card("Evolución mensual", combo({ labels: R.months.map((m) => MES3[m.m]), bars: [{ name: "Ahorro del mes", color: (v) => (v >= 0 ? "#73948E" : "#D92D20"), values: R.months.map((m) => (m.fut ? null : m.aho)) }], lines: [{ name: "Patrimonio", color: "#003C32", values: R.months.map((m) => (m.fut ? null : m.pfin)) }] }))}
+    ${card("Patrimonio descontando la inflación", `<div id="p-real"></div>`)}
     ${card("Patrimonio por años", `<div id="p-a"></div>`)}`;
+  realCard($("#p-real"), view, head);
   mountTable($("#p-a"), { rows: R.multi, sort: { k: "y", d: -1 }, cols: [{ k: "y", t: "Año", f: (v) => `<b>${v}</b>` }, { k: "ing", t: "Ingresos", a: "r", f: eur }, { k: "gas", t: "Gastos", a: "r", f: eur }, { k: "aho", t: "Ahorro", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "pfin", t: "Patrimonio al cierre", a: "r", f: (v) => `<b>${eur(v)}</b>` }, { k: "n", t: "Operaciones", a: "r" }] });
   $("#p-y").onchange = (e) => { P.y = +e.target.value; patrimonio(view, head); }; $("#p-0").onchange = (e) => { P.m0 = +e.target.value; patrimonio(view, head); }; $("#p-1").onchange = (e) => { P.m1 = +e.target.value; patrimonio(view, head); };
+}
+
+// Patrimonio en euros constantes (últimos 36 meses)
+function realCard(el, view, head) {
+  const E = S.E, I = S.cat.ajustes.ipc || {}, anual = S.cat.ajustes.indicadores?.ipc ?? 0, R = patrimonioReal(E, I, anual, 36);
+  const ref = `${MESES[+R.ref.slice(5) - 1].toLowerCase()} de ${R.ref.slice(0, 4)}`;
+  el.innerHTML = `${R.estimado ? `<p class="banner warn">Estimación: no se ha descargado la serie del IPC, así que se supone una inflación constante del ${pc(anual, 1)} anual (el IPC de Indicadores). Descargue la serie del INE para usar la inflación real de cada mes.</p>` : ""}
+    <div class="grid kpis k4">${kpi("Patrimonio hoy", eur(R.pts[R.pts.length - 1].nominal), `En euros de ${ref}`)}
+      ${kpi("Variación nominal (12 meses)", R.varNom12 == null ? "—" : pct(R.varNom12, 1), R.hace12 ? `Desde ${eur(R.hace12.nominal)}` : "", sgn(R.varNom12))}
+      ${kpi("Variación real (12 meses)", R.varReal12 == null ? "—" : pct(R.varReal12, 1), "Descontada la inflación", sgn(R.varReal12), "#003C32")}
+      ${kpi("Efecto de la inflación en 12 meses", R.perdida12 == null ? "—" : eur(R.perdida12), R.hace12 ? `Lo que habría que añadir a los ${eur(R.hace12.nominal)} de hace 12 meses para conservar su poder de compra` : "", R.perdida12 > 0 ? RED : "")}</div>
+    ${combo({ key: "pat-real", labels: R.pts.map((p) => `${MES3[+p.mes.slice(5) - 1]} ${p.mes.slice(2, 4)}`), lines: [{ name: "Nominal", color: "#55595E", values: R.pts.map((p) => p.nominal), puntos: false, dash: true }, { name: `Real (euros de ${ref})`, color: "#003C32", values: R.pts.map((p) => p.real), puntos: false, width: 2.6 }], sinCero: true, height: 260 })}
+    <p class="hint">Real = patrimonio de cada fin de mes × IPC de ${ref} ÷ IPC de ese mes. ${R.estimado ? "" : `Fuente: INE, índice general nacional (tabla 24077), consultado el ${I.consultado.split("-").reverse().join("/")}; último dato: ${ref}${R.pts.some((p) => p.provisional) ? ". Los meses posteriores se valoran con el último índice publicado" : ""}.`}</p>
+    <div class="btns"><button id="p-ipc">${R.estimado ? "Descargar" : "Actualizar"} el IPC del INE</button></div>`;
+  $("#p-ipc").onclick = async (e) => { e.target.disabled = true; e.target.textContent = "Consultando el INE…";
+    try { const d = await descargarIPC(120); await ctx.saveAjuste("ipc", d); toast(`IPC descargado: ${d.serie.length} meses, hasta ${d.serie[d.serie.length - 1].mes.split("-").reverse().join("/")}`); }
+    catch (err) { toast("No se ha podido consultar el INE: " + (err.message || err)); e.target.disabled = false; e.target.textContent = "Reintentar"; } };
 }

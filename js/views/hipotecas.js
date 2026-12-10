@@ -96,11 +96,11 @@ export async function renderHipotecas(view) {
     </div>
     <p class="hint">Ingresos y gastos netos: la media de los últimos meses completos del registro contable, sin traspasos entre sus cuentas ni compras o ventas de inversión (no son ingresos ni gastos). Puede escribirlos a mano si prefiere otra cifra.</p>
     <form id="hp-f1" class="grid2" style="margin-top:12px">
-      <label class="f"><span>Ingresos netos al mes (vacío = automático)</span><input name="ingresos" inputmode="decimal" placeholder="${round2(sit.ingAuto)}" value="${c.ingresos ?? ""}"></label>
-      <label class="f"><span>Gastos netos al mes (vacío = automático)</span><input name="gastosManual" inputmode="decimal" placeholder="${round2(sit.gasAuto)}" value="${c.gastosManual ?? ""}"></label>
-      <label class="f"><span>Ahorro para la compra (vacío = automático)</span><input name="ahorroManual" inputmode="decimal" placeholder="${round2(Math.max(0, sit.saldo - sit.reserva))}" value="${c.ahorroManual ?? ""}"></label>
-      <label class="f"><span>Reserva de seguridad (meses de gasto que no se tocan)</span><input name="reservaMeses" inputmode="decimal" value="${c.reservaMeses}"></label>
-      <label class="f"><span>Otras deudas al mes (préstamos, tarjetas…)</span><input name="otrasDeudas" inputmode="decimal" value="${c.otrasDeudas || ""}" placeholder="0"></label>
+      <label class="f"><span>Ingresos netos al mes (vacío = automático)</span><input name="ingresos" inputmode="decimal" placeholder="${round2(sit.ingAuto)}" value="${esc(c.ingresos ?? "")}"></label>
+      <label class="f"><span>Gastos netos al mes (vacío = automático)</span><input name="gastosManual" inputmode="decimal" placeholder="${round2(sit.gasAuto)}" value="${esc(c.gastosManual ?? "")}"></label>
+      <label class="f"><span>Ahorro para la compra (vacío = automático)</span><input name="ahorroManual" inputmode="decimal" placeholder="${round2(Math.max(0, sit.saldo - sit.reserva))}" value="${esc(c.ahorroManual ?? "")}"></label>
+      <label class="f"><span>Reserva de seguridad (meses de gasto que no se tocan)</span><input name="reservaMeses" inputmode="decimal" value="${esc(c.reservaMeses ?? "")}"></label>
+      <label class="f"><span>Otras deudas al mes (préstamos, tarjetas…)</span><input name="otrasDeudas" inputmode="decimal" value="${esc(c.otrasDeudas || "")}" placeholder="0"></label>
       <label class="f"><span>Edad del titular de más edad</span><input name="edad" inputmode="numeric" value="${edad ?? ""}" placeholder="Años"></label>
       <label class="f"><span>Endeudamiento máximo</span><select name="ratioMax">${opt([[0.3, "30 % (prudente)"], [0.35, "35 % (habitual)"], [0.4, "40 % (límite alto)"]], c.ratioMax)}</select></label>
       <label class="f"><span>¿Algún titular tiene 35 años o menos?</span><select name="joven">${opt([["", "Según la edad"], ["si", "Sí"], ["no", "No"]], c.joven == null ? "" : c.joven ? "si" : "no")}</select></label>
@@ -110,12 +110,12 @@ export async function renderHipotecas(view) {
       <label class="f"><span>Provincia</span><select name="provincia">${opt(PROVINCIAS_HIP, prov)}</select></label>
       <label class="f"><span>Tipo de vivienda</span><select name="estado">${opt([["usada", "Segunda mano (ITP)"], ["nueva", `Obra nueva (${T.ivaNombre || "IVA"} + AJD)`], ["protegida", "Obra nueva protegida (IVA reducido + AJD)"]], c.estado)}</select></label>
       <label class="f"><span>Uso</span><select name="uso">${opt([["habitual", "Vivienda habitual"], ["segunda", "Segunda residencia"]], c.uso)}</select></label>
-      <label class="f"><span>Precio de la vivienda (vacío = máximo alcanzable)</span><input name="precio" inputmode="decimal" value="${c.precio ?? ""}" placeholder="${pMejor ? Math.round(pMejor) : ""}"></label>
-      <label class="f"><span>Plazo deseado (años)</span><input name="plazo" inputmode="numeric" value="${c.plazo}"></label>
-      <label class="f"><span>Financiación pedida (% · vacío = la máxima)</span><input name="finPedida" inputmode="decimal" value="${c.finPedida ?? ""}" placeholder="80"></label>
+      <label class="f"><span>Precio de la vivienda (vacío = máximo alcanzable)</span><input name="precio" inputmode="decimal" value="${esc(c.precio ?? "")}" placeholder="${pMejor ? Math.round(pMejor) : ""}"></label>
+      <label class="f"><span>Plazo deseado (años)</span><input name="plazo" inputmode="numeric" value="${esc(c.plazo ?? "")}"></label>
+      <label class="f"><span>Financiación pedida (% · vacío = la máxima)</span><input name="finPedida" inputmode="decimal" value="${esc(c.finPedida ?? "")}" placeholder="80"></label>
       <details class="adv"${Number(c.supuesto) >= 0 || (c.tipoManual !== "" && c.tipoManual != null) || !c.bonificada ? " open" : ""}><summary>Opciones avanzadas (la aplicación las calcula; cámbielas solo si lo necesita)</summary><div class="grid2">
         ${c.estado === "usada" ? `<label class="f"><span>Supuesto fiscal (ITP)</span><select name="supuesto">${opt([[-1, `General: ${T.escala ? "escala " + T.escala.map(([, t]) => String(t).replace(".", ",")).join("–") + " %" : String(T.itp).replace(".", ",") + " %"}`], ...T.red.map(([d, t], i) => [i, `${String(t).replace(".", ",")} % · ${d}`])], c.supuesto)}</select></label>` : ""}
-        <label class="f"><span>Tipo de impuesto a mano (% · opcional)</span><input name="tipoManual" inputmode="decimal" value="${c.tipoManual ?? ""}" placeholder="${T.ivaNombre === "IPSI" && c.estado !== "usada" ? "Obligatorio: tipo de IPSI" : "Solo si conoce su tipo exacto"}"></label>
+        <label class="f"><span>Tipo de impuesto a mano (% · opcional)</span><input name="tipoManual" inputmode="decimal" value="${esc(c.tipoManual ?? "")}" placeholder="${T.ivaNombre === "IPSI" && c.estado !== "usada" ? "Obligatorio: tipo de IPSI" : "Solo si conoce su tipo exacto"}"></label>
         <label class="f"><span>Condiciones</span><select name="bonificada">${opt([["1", "Con bonificaciones (contratando lo vinculado)"], ["0", "Sin bonificaciones"]], c.bonificada ? "1" : "0")}</select></label></div></details>
     </form><p class="hint">Impuestos de ${esc(c.territorio)}${c.estado === "usada" ? `: ITP ${Number(c.supuesto) >= 0 ? "con tipo reducido" : "general"}` : ""}.${T.nota ? " " + esc(T.nota) : ""}</p>${c.estado === "usada" && Number(c.supuesto) >= 0 ? `<p class="hint">Los tipos reducidos exigen requisitos (edad, renta, valor, primera vivienda) que la aplicación no comprueba: confírmelos con la Hacienda de su comunidad.</p>` : ""}`)}
   ${P > 0 && best ? resultado(best, reco, motivoReco, bF, bV, escV, P, c, sit, e) : ""}

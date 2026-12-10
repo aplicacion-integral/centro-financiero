@@ -3,9 +3,11 @@ import { CONFIG } from "./config.js";
 import { store } from "./store.js";
 import { nube } from "./nube.js";
 import { auth } from "./auth.js";
-import { fetchT, hash } from "./util.js";
+import { fetchT, hash, testToken } from "./util.js";
 import { claveDe, cerrados, elegible, etiqueta } from "./archivo.js";
 import { sincronizarAdjuntos } from "./adjuntos.js";
+import { motivoInvalido } from "./validar.js";
+import { logEvent } from "./log.js";
 
 let running = null, step = "", stepAt = 0;
 const WATCHDOG = 2 * 60000;   // si en 2 minutos no hay ningún avance, la sincronización se da por colgada
@@ -23,7 +25,7 @@ export async function syncNow({ reason = "", compactar: forzar = false } = {}) {
   running = (async () => {
     if (await store.getMeta("demo")) return { ok: false, state: "demo" };
     if (!auth.configured()) return { ok: false, state: "noconfig" };
-    if (!auth.signedIn() && !window.__TEST_TOKEN__) return { ok: false, state: "signedout" };
+    if (!auth.signedIn() && !testToken()) return { ok: false, state: "signedout" };
     if (!navigator.onLine) return { ok: false, state: "offline" };
     t0 = Date.now(); setStep("Preparando");
     let wd;
@@ -33,7 +35,7 @@ export async function syncNow({ reason = "", compactar: forzar = false } = {}) {
       const job2 = job.then(async (res) => ({ ...res, compactacion: await compactar(myGen, forzar).catch((e) => { if (e.cancelled) throw e; return { hecho: false, error: e.message }; }) }));
       job2.catch(() => {});
       const res = await Promise.race([job2, new Promise((_, rej) => { wd = setInterval(() => { if (Date.now() - stepAt > WATCHDOG) { gen++; rej(Object.assign(new Error(`La sincronización se ha interrumpido: más de 2 minutos sin avanzar en el paso «${step}»`), { timeout: true })); } }, 5000); })]);
-      if (!auth.account()?.name && !window.__TEST_TOKEN__) { try { const me = await nube.me(); await auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user }); } catch {} }
+      if (!auth.account()?.name && !testToken()) { try { const me = await nube.me(); await auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user }); } catch {} }
       await store.setMeta("lastSync", new Date().toISOString()); await store.delMeta("lastError");
       emit({ state: "ok", ...res }); return { ok: true, state: "ok", ...res };
     } catch (e) {
@@ -90,9 +92,10 @@ async function doSync(myGen) {
     const esPaquete = (it) => it.parentReference?.id === m.archId && it.name !== "bloqueo.json";
     const todo = (page.value || []).filter((it) => !it.deleted && it.file && it.name.endsWith(".json") &&
       ((it.parentReference?.id === m.dataId && tags[it.name.slice(0, -5)] !== (it.cTag || it.eTag)) || (esPaquete(it) && ptags[it.name.slice(0, -5)] !== (it.cTag || it.eTag))));
-    const batch = [];
+    const batch = [], rechazados = [];
     // Último cambio gana: se guarda lo recibido si es igual o más reciente que lo local (salvo un cambio local aún sin subir)
     const merge = async (data) => {
+      const mal = motivoInvalido(data); if (mal) { rechazados.push(`${String(data?.id).slice(0, 60)}: ${mal}`); return; }
       const local = await store.get(data.id);
       const keepLocal = pending.has(data.id) && local && (local.mod || "") >= (data.mod || "");
       if (!keepLocal && (!local || (data.mod || "") > (local.mod || ""))) { batch.push(data); if (!data.id.startsWith("log-")) got++; else gotLog++; }
@@ -118,6 +121,7 @@ async function doSync(myGen) {
     alive();
     if (batch.length) await store.putMany(batch);
     await store.setMeta("ctags", tags);
+    if (rechazados.length) logEvent("sync-error", { error: `Se han descartado ${rechazados.length} registro(s) de OneDrive con formato no válido: ${rechazados.slice(0, 5).join("; ")}` });
     if (link === "listado") break;
     if (page["@odata.nextLink"]) { link = page["@odata.nextLink"]; continue; }
     if (page["@odata.deltaLink"]) { link = page["@odata.deltaLink"]; break; }
@@ -137,7 +141,7 @@ async function pool(list, n, fn) {
 // Descarga de un archivo: primero por su enlace directo de descarga (más rápido, sin pasar por Graph); si falla, por Graph
 let directOk = true;
 async function download(it) {
-  const u = it["@microsoft.nube.downloadUrl"];
+  const u = it["@microsoft.graph.downloadUrl"];
   if (u && directOk) {
     try { const { r, body } = await fetchT(u, {}, 30000, "json"); if (r.ok) return body; }
     catch (e) { if (e instanceof TypeError) directOk = false; }   // el navegador no permite el enlace directo: se usa Graph en adelante

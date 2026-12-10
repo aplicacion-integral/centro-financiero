@@ -6,9 +6,9 @@ import { effects, OPERACIONES } from "../db.js";
 import { adjBlock, bindAdj } from "./adjuntos-ui.js";
 import { confirmar } from "../adjuntos.js";
 
-const dateIn = (n, v) => `<input type="date" name="${n}" value="${v || today()}" required>`;
-const timeIn = (n, v) => `<input type="time" name="${n}" value="${v ?? nowHM()}">`;
-const money = (n, v, req = true) => `<input name="${n}" inputmode="decimal" placeholder="0,00" value="${v != null && v !== "" ? String(v).replace(".", ",") : ""}" ${req ? "required" : ""} autocomplete="off">`;
+const dateIn = (n, v) => `<input type="date" name="${n}" value="${esc(v || today())}" required>`;
+const timeIn = (n, v) => `<input type="time" name="${n}" value="${esc(v ?? nowHM())}">`;
+const money = (n, v, req = true) => `<input name="${n}" inputmode="decimal" placeholder="0,00" value="${v != null && v !== "" ? esc(String(v).replace(".", ",")) : ""}" ${req ? "required" : ""} autocomplete="off">`;
 let lastTab = "movimiento";
 const BKEY = "cf-borrador", BMAX = 12 * 3600e3;
 export function leerBorrador() { try { const b = JSON.parse(localStorage.getItem(BKEY) || "null"); return b && Date.now() - b.at < BMAX ? b : null; } catch { return null; } }
@@ -47,7 +47,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
     ${field("Activo", `<select name="activo" required></select>`, `<span id="act-info"></span>`)}
     <div id="act-new" class="row3" hidden>${field("Nombre del activo", `<input name="an_nombre" placeholder="Ej.: Apple, iShares MSCI World, Bono 10 años">`)}${field("Identificación (ticker / ISIN)", `<input name="an_id" placeholder="Ej.: AAPL o IE00B4L5Y983">`)}${field("Tipo de activo", `<select name="an_tipo">${opt(cat.clasif.tipoActivo.map((t) => t.nombre), "Acción")}</select>`)}</div>
     ${fieldDiv("Operación", `<div class="seg">${OPERACIONES.map((o) => `<label><input type="radio" name="operacion" value="${o}" ${(rec?.operacion || "Compra") === o ? "checked" : ""}><span>${o}</span></label>`).join("")}</div>`)}
-    <div class="row3" id="op-ud">${field("Títulos (unidades)", `<input name="unidades" inputmode="decimal" autocomplete="off" value="${rec?.unidades != null ? String(rec.unidades).replace(".", ",") : ""}" placeholder="0">`)}${field("Precio por título (€)", money("precio", rec?.precio ?? (rec?.unidades ? round2(rec.importe / rec.unidades) : ""), false))}${field("Importe (€)", money("importe", rec?.importe), "Títulos × precio, sin comisión")}</div>
+    <div class="row3" id="op-ud">${field("Títulos (unidades)", `<input name="unidades" inputmode="decimal" autocomplete="off" value="${rec?.unidades != null ? esc(String(rec.unidades).replace(".", ",")) : ""}" placeholder="0">`)}${field("Precio por título (€)", money("precio", rec?.precio ?? (rec?.unidades ? round2(rec.importe / rec.unidades) : ""), false))}${field("Importe (€)", money("importe", rec?.importe), "Títulos × precio, sin comisión")}</div>
     ${field("Comisiones (€)", money("comisiones", rec?.comisiones ?? "", false))}
     <div class="total" id="op-total"></div>
     <div class="row2">${field("Fecha", dateIn("fecha", rec?.fecha))}${field("Hora", timeIn("hora", rec?.hora))}</div>

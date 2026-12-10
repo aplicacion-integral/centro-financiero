@@ -18,7 +18,7 @@ export function renderPresupuesto(view) {
     <label class="sel">Ingresos previstos ${B.para} (opcional) <input id="pp-i" inputmode="decimal" placeholder="${eur(B.ingProy)}" value="${typeof p.ingresosPrevistos === "number" ? String(p.ingresosPrevistos).replace(".", ",") : ""}"></label>
     <label class="sel">Orden de los conceptos <select id="pp-o">${opt(["Menor a mayor gasto", "Mayor a menor gasto"], p.orden)}</select></label>
     <label class="sel">Ver presupuesto por <select id="pp-v">${opt(PRESUP_LISTAS.map((l) => [l, LISTAS[l].s]), vp)}</select></label></div>
-    <p class="hint">Margen en %. ${B.yb === now ? `El año base está en curso: el gasto real se anualiza (×${B.fac.toFixed(3).replace(".", ",")}).` : ""} El presupuesto se escribe por concepto; los ajustes por clasificación (en % o con un objetivo en €) se aplican encima.</p></div>
+    <p class="hint">Margen en %. ${B.yb === now ? (B.pocos ? `El año base está en curso y tiene menos de 3 meses de datos: para no disparar el presupuesto, cada concepto se completa con lo gastado en ${B.yb - 1} en la parte del año que falta.` : `El año base está en curso: el gasto real se anualiza (×${B.fac.toFixed(3).replace(".", ",")}).`) : ""} El presupuesto se escribe por concepto; los ajustes por clasificación (en % o con un objetivo en €) se aplican encima.</p></div>
   <div class="grid kpis k4">
     ${kpi(`Gasto real ${B.yb}`, eur(B.realBase), B.yb === now ? "En lo que va de año" : "Año completo")}
     ${kpi("Base por conceptos", eur(B.baseTotal), `Proyección automática ${eur(B.proyTotal)}`)}
@@ -35,7 +35,7 @@ export function renderPresupuesto(view) {
   $("#pp-y").onchange = (e) => saveP({ anoBase: +e.target.value }); $("#pp-o").onchange = (e) => saveP({ orden: e.target.value }); $("#pp-v").onchange = (e) => saveP({ verPor: e.target.value });
   $("#pp-m").onchange = (e) => { const v = num(e.target.value); saveP({ margen: v == null ? 0 : v / 100 }); };
   $("#pp-i").onchange = (e) => { const v = num(e.target.value); saveP({ ingresosPrevistos: v == null ? null : v }); };
-  const inp = (name, id, v, ph = "") => `<input class="cell" data-f="${name}" data-id="${id}" inputmode="decimal" placeholder="${ph}" value="${v != null ? String(name === "ajuste" ? round2(v * 100) : v).replace(".", ",") : ""}">`;
+  const inp = (name, id, v, ph = "", lab = "") => `<input class="cell" aria-label="${esc(lab || ({ presupuesto: "Presupuesto", ajuste: "Ajuste %", objetivo: "Objetivo €" }[name] || name))}" data-f="${name}" data-id="${esc(id)}" inputmode="decimal" placeholder="${esc(ph)}" value="${v != null ? esc(String(name === "ajuste" ? round2(v * 100) : v).replace(".", ",")) : ""}">`;
   mountTable($("#pp-c"), { rows: cls, sort: { k: "resultante", d: -1 },
     cols: [{ k: "k", t: "Clasificación", f: (v) => `<b>${esc(v)}</b>` }, { k: "n", t: "Conc.", a: "r" }, { k: "real", t: `Real ${B.yb}`, a: "r", f: eur }, { k: "baseConceptos", t: "Base conceptos", a: "r", f: eur },
       { k: "ajuste", t: "Ajuste %", a: "r", nos: 1, f: (v, r) => (r.fixed ? "" : inp("ajuste", r.id, v, "0")) }, { k: "objetivo", t: "Objetivo €", a: "r", nos: 1, f: (v, r) => (r.fixed ? "" : inp("objetivo", r.id, v, "—")) },

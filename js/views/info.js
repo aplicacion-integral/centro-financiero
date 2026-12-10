@@ -68,7 +68,7 @@ export function renderInfo(view, sub) {
       <div class="card">${SOBRE}</div><div class="card autor">${autoria(vigente(), ACT)}</div></article>`;
     pintarAct(view); return;
   }
-  const toc = MANUAL.map((m) => `<li><a href="#/info/manual" data-ir="${m.id}">${esc(m.t)}</a></li>`).join("");
+  const toc = MANUAL.map((m) => `<li><a href="#/info/manual" data-ir="${esc(m.id)}">${esc(m.t)}</a></li>`).join("");
   view.innerHTML = `${barra}<article class="info">
     <header class="info-head"><p class="kick">Más información</p><h1>Manual de uso</h1><p class="lead">Guía completa del Centro Financiero · versión ${esc(CONFIG.VERSION)}</p>
       <div class="btns"><button class="pri" id="man-pdf">Descargar en PDF</button></div></header>

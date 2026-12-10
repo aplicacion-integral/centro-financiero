@@ -1,9 +1,11 @@
 // Acceso a OneDrive (Microsoft Graph), limitado a la carpeta de la aplicación (Aplicaciones/<nombre de la app>).
 import { CONFIG } from "./config.js";
 import { auth } from "./auth.js";
-import { fetchT } from "./util.js";
-const TIMEOUT = () => window.__TEST_TIMEOUT__ || 30000;
+import { fetchT, testTimeout } from "./util.js";
+const TIMEOUT = () => testTimeout() || 30000;
 async function call(path, opt = {}, read = "json") {
+  // El token solo se envía a Microsoft Graph: los enlaces de paginación (nextLink/deltaLink) se comprueban antes de usarlos
+  if (/^https?:/i.test(path) && !path.startsWith("https://graph.microsoft.com/")) throw new Error("Dirección no permitida para Microsoft Graph");
   const token = await auth.getToken();
   const url = path.startsWith("http") ? path : CONFIG.GRAPH + path;
   const where = (opt.method || "GET") + " " + url.replace(CONFIG.GRAPH, "").split("?")[0].replace(/[0-9A-F]{16}![0-9A-Za-z]+/gi, "…");

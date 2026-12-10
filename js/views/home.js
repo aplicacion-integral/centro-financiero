@@ -1,4 +1,5 @@
 import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
+import { avisosCard } from "./avisos.js";
 import { S, ctx } from "../ctx.js";
 import { cerrables } from "../archivo.js";
 import { card, kpi, sgn, OK, RED, mountTable, yearOpts, MES3, bar } from "../ui.js";
@@ -8,8 +9,9 @@ import { economicReport } from "../report.js";
 import { modal, closeModal } from "../ui.js";
 
 export function kpisFor(y) { const k = `${y}`; if (!S.kpiCache.has(k)) S.kpiCache.set(k, computeKpis(S.E, y, S.cat.ajustes.indicadores)); return S.kpiCache.get(k); }
-let Y = new Date().getFullYear();
+let Y = new Date().getFullYear(), Y0 = Y;   // Y0: año en curso cuando se fijó Y (para seguir al año nuevo si no se ha cambiado)
 export function renderHome(view) {
+  { const a = new Date().getFullYear(); if (a !== Y0) { if (Y === Y0) Y = a; Y0 = a; } }
   const E = S.E, now = new Date(), Ys = E.year(Y), cm = now.getMonth(), M = E.month(now.getFullYear(), cm);
   const K = kpisFor(Y), B = E.budget();
   const years = [...new Set(E.L.map((x) => x.y))];
@@ -18,19 +20,21 @@ export function renderHome(view) {
   ${!S.demo ? cerrables(S.recs).map((y) => `<div class="banner">El ejercicio ${y} está listo para cerrarse: sus paquetes bimestrales se fundirán en un único archivo anual y se anotarán los saldos a 31/12/${y}. No se borra ningún dato. <button class="pri" data-cierre="${y}" style="margin-left:8px">Cerrar el ejercicio ${y}</button></div>`).join("") : ""}
   ${S.demo ? `<div class="banner">Modo demostración: los datos son ficticios y no se guardan en OneDrive.</div>` : ""}
   ${E.L.some((x) => x.control === "Concepto no registrado") ? `<div class="banner warn">Hay movimientos con un concepto que no existe en la base de datos y no suman en ningún saldo. Revíselos en Movimientos.</div>` : ""}
+  <div id="h-av"></div>
   <div class="pagehead"><h1>Resumen general</h1><div class="btns" style="margin:0"><label class="sel">Año <select id="h-y">${yearOpts(years, Y)}</select></label><button class="pri" id="h-pdf">Informe PDF</button></div></div>
   <div class="grid kpis k4">
     ${kpi("Ingresos del año", eur(Ys.ing), `Media mensual ${eur(Ys.mesesTrans ? Ys.ing / Ys.mesesTrans : 0)}`, OK)}
     ${kpi("Gastos del año", eur(Ys.gas), `Media mensual ${eur(Ys.mesesTrans ? Ys.gas / Ys.mesesTrans : 0)}`, RED, "#D92D20")}
     ${kpi("Ahorro neto", seur(Ys.aho), Ys.tasa != null ? "Tasa de ahorro " + pc(Ys.tasa) : "", sgn(Ys.aho), "#73948E")}
-    ${kpi("Patrimonio actual", eur(E.patrimonio), `${E.cuentas.filter((c) => c.estado === "Activa").length} cuentas activas`, "", "#003C32")}
+    ${(() => { const n = E.cuentas.filter((c) => c.estado === "Activa").length, fut = E.cuentas.reduce((t, c) => t + (c.futuro || 0), 0);
+      return kpi("Patrimonio actual", eur(E.patrimonio), `${n} cuenta${n === 1 ? "" : "s"} activa${n === 1 ? "" : "s"}${Math.abs(fut) > 0.004 ? ` · ${seur(fut)} anotados con fecha futura, no incluidos` : ""}`, "", "#003C32"); })()}
     ${kpi("Variación del patrimonio", seur(Ys.varia), Ys.pini ? pct(Ys.varia / Ys.pini, 1) + " desde el 31/12/" + (Y - 1) : "", sgn(Ys.varia), "#003C32")}
     ${kpi("Índice de salud financiera", K.salud == null ? "—" : Math.round(K.salud * 100) + " %", `${K.ok} óptimos · ${K.vig} vigilar · ${K.cri} críticos`, K.salud == null ? "" : K.salud >= 0.75 ? OK : K.salud >= 0.5 ? "#B24A0D" : RED, "#003C32")}
     ${kpi("Operaciones realizadas", Ys.n.toLocaleString("es-ES"), `En ${Y}`)}
     ${kpi("Mes con más gasto", Ys.mmax ? MESES[Ys.mmax.m] : "—", Ys.mmax ? eur(Ys.mmax.gas) : "", "", "#D92D20")}
     ${kpi("Día con más gasto", Ys.dmax ? fdate(Ys.dmax.fecha) : "—", Ys.dmax ? eur(Ys.dmax.v) : "", "", "#D92D20")}
     ${kpi("Cuentas activas", E.cuentas.filter((c) => c.estado === "Activa").length, `${E.cuentas.filter((c) => c.estado === "Suspendida").length} suspendidas · ${E.cuentas.filter((c) => c.estado === "Baja").length} de baja`)}
-    ${kpi("Suscripciones activas", E.subsActivas.length, `${eur(E.subsMes)} al mes · ${eur(E.subsMes * 12)} al año`)}
+    ${kpi("Suscripciones activas", E.subsActivas.length, `${eur(E.subsMes)} al mes · ${eur(E.subsAno)} al año`)}
     ${kpi(`Presupuesto ${B.para}`, eur(B.total), `Incluye margen de ${pc(B.margen, 0)}`, "", "#FF6A13")}
   </div>
   <h1 class="sec">Resumen de ${MESES[cm].toLowerCase()} ${now.getFullYear()}</h1>
@@ -54,7 +58,8 @@ export function renderHome(view) {
     ${card("Saldos por cuenta", `<div id="h-cu"></div>`)}
     ${card(`Top 8 conceptos de gasto · ${Y}`, `<div id="h-top"></div>`)}
   </div>`;
-  $("#h-y").onchange = (e) => { Y = +e.target.value; renderHome(view); };
+  try { avisosCard($("#h-av")); } catch (e) { console.error(e); }
+  $("#h-y").onchange = (e) => { Y = +e.target.value; Y0 = new Date().getFullYear(); renderHome(view); };
   view.querySelectorAll("[data-cierre]").forEach((b) => (b.onclick = () => ctx.cerrarEjercicio(Number(b.dataset.cierre))));
   $("#h-pdf").onclick = () => modal("Informe económico en PDF", `<form id="ef" class="grid2"><label class="f"><span>Año</span><select name="y">${yearOpts(years, Y)}</select></label>
     <div class="full"><label class="chk"><input type="checkbox" name="reg" checked> Incluir el registro contable completo (todos los movimientos, por mes y por día)</label></div></form>

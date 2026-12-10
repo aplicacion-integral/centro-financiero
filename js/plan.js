@@ -21,12 +21,12 @@ const mediana = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; r
 export const ARRASTRE = 5;
 export const PLAN_DEF = { principal: "", gastos: "", horizonte: 6, dim: "concepto", base: "media", transferencia: null, overrides: {}, manuales: [], objetivos: {} };
 
-// Cuentas sugeridas: principal = la que más ingresos recibe; gastos = la cuenta ordinaria que más transferencias recibe de ella
+// Cuentas sugeridas: principal = la que más ingresos recibe; gastos = la cuenta ordinaria o de efectivo que más transferencias recibe de ella
 export function sugerirCuentas(E) {
   const ing = new Map(); for (const x of E.L) if (E.isIng(x)) ing.set(x.cuenta, (ing.get(x.cuenta) || 0) + x.imp);
   const principal = [...ing].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
   const tipo = new Map(E.cuentas.map((c) => [c.nombre, c.tipoCuenta || "Ordinaria"]));
-  const cnt = new Map(); for (const t of transferencias(E, principal, null)) if (tipo.get(t.cuenta) === "Ordinaria") cnt.set(t.cuenta, (cnt.get(t.cuenta) || 0) + 1);
+  const cnt = new Map(); for (const t of transferencias(E, principal, null)) if (["Ordinaria", "Efectivo"].includes(tipo.get(t.cuenta))) cnt.set(t.cuenta, (cnt.get(t.cuenta) || 0) + 1);
   return { principal, gastos: [...cnt].sort((a, b) => b[1] - a[1])[0]?.[0] || "" };
 }
 
@@ -35,11 +35,13 @@ export function transferencias(E, origen, destino) {
   if (!origen) return [];
   const porGrupo = new Map(); for (const x of E.L) if (x.r.grupo) { if (!porGrupo.has(x.r.grupo)) porGrupo.set(x.r.grupo, []); porGrupo.get(x.r.grupo).push(x); }
   const usados = new Set(), out = [], salidas = E.L.filter((y) => y.cuenta === origen && y.flow < 0 && !E.isGas(y));
+  // índice de salidas sin grupo por fecha e importe (en céntimos): emparejar ya no recorre toda la lista
+  const idx = new Map(); for (const y of salidas) if (!y.r.grupo) { const k = `${y.fecha}|${Math.round(y.imp * 100)}`; if (!idx.has(k)) idx.set(k, []); idx.get(k).push(y); }
   for (const x of E.L) {
     if (x.flow <= 0 || x.cuenta === origen || (destino && x.cuenta !== destino) || E.isIng(x)) continue;
     let par = null;
     if (x.r.grupo) par = (porGrupo.get(x.r.grupo) || []).find((y) => y !== x && y.cuenta === origen && y.flow < 0);
-    else par = salidas.find((y) => !usados.has(y.id) && !y.r.grupo && y.fecha === x.fecha && Math.abs(y.imp - x.imp) < 0.005);
+    else par = (idx.get(`${x.fecha}|${Math.round(x.imp * 100)}`) || []).find((y) => !usados.has(y.id));
     if (par) { usados.add(par.id); out.push(x); }
   }
   return out;
@@ -60,7 +62,7 @@ export function ventanas(E, cuentas, now = new Date(), n = 12) {
 const enVentana = (V, f) => V.findIndex((v) => f >= v.desde && f <= v.hasta);
 
 // Repartos desde la cuenta principal: traspasos por cuenta de destino y gastos fijos
-export function repartos(E, principal, V, cfg = {}) {
+export function repartos(E, principal, V, cfg = Object.create(null)) {
   if (!principal || !V.length) return [];
   const nV = V.length, tipo = new Map(E.cuentas.map((c) => [c.nombre, c.tipoCuenta || "Ordinaria"])), out = [];
   const porDest = new Map();

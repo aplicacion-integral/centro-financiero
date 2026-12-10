@@ -32,11 +32,14 @@ th{background:#003C32;color:#fff;font-weight:600;text-align:left;padding:1.6mm 2
 @media print{.barra{display:none}.hoja{padding:0}}`;
 const sg = (v) => (v > 0.004 ? "pos" : v < -0.004 ? "neg" : "");
 export function openPrint(title, body, salida = "imprimir") {
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${FONTS}${CSS}</style></head><body><div class="barra"><b>${esc(title)}</b><span>Para guardarlo en PDF elija «Guardar como PDF» en el destino de impresión.</span><button id="imprimir">Imprimir / Guardar PDF</button></div><div class="hoja">${body}</div></body></html>`;
+  // Política de seguridad propia del informe: el documento puede acabar como archivo adjunto o descargado, fuera de la app.
+  // Solo se permite el pequeño script del botón «Imprimir» (por su huella SHA-256); nada externo.
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; script-src 'sha256-Nb9u8aaWAq5owyCfGJzcutrS3K6wNPXlluFg55E+idM='; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>${esc(title)}</title><style>${FONTS}${CSS}</style></head><body><div class="barra"><b>${esc(title)}</b><span>Para guardarlo en PDF elija «Guardar como PDF» en el destino de impresión.</span><button id="imprimir">Imprimir / Guardar PDF</button></div><div class="hoja">${body}</div></body></html>`;
   // Para enviarlo por correo: el mismo documento, con el botón de imprimir funcionando al abrir el archivo adjunto
-  if (salida === "html") return { title, html: html.replace("</body>", `<script>document.getElementById("imprimir")?.addEventListener("click",function(){print()})</script></body>`) };
+  const conScript = html.replace("</body>", `<script>document.getElementById("imprimir")?.addEventListener("click",function(){print()})</script></body>`);
+  if (salida === "html") return { title, html: conScript };
   const w = window.open("", "_blank");
-  if (!w) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = title.replace(/[^\w\s.-]+/g, "") + ".html"; a.click(); return; }
+  if (!w) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([conScript], { type: "text/html" })); a.download = title.replace(/[^\w\s.-]+/g, "") + ".html"; a.click(); return; }
   w.document.open(); w.document.write(html); w.document.close();
   w.document.getElementById("imprimir")?.addEventListener("click", () => w.print());
   setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 600);
@@ -57,7 +60,7 @@ export function economicReport({ y, registro = true, salida }) {
     (Y.mmax ? `El mes con más gasto fue ${MESES[Y.mmax.m].toLowerCase()} (${eur(Y.mmax.gas)}). ` : "") + (gasTop ? `La principal partida de gasto es «${esc(gasTop.k)}», con el ${pc(gasTop.v / Y.gas)} del total. ` : "") +
     (ingTop ? `El ${pc(ingTop.v / Y.ing)} de los ingresos procede de «${esc(ingTop.k)}». ` : "") + (K.salud != null ? `El índice de salud financiera es del ${Math.round(K.salud * 100)} % (${K.ok} indicadores óptimos, ${K.vig} a vigilar y ${K.cri} críticos).` : "");
   const regla = Y.ing > 0 ? `Sobre los ingresos, las necesidades suponen el ${pc(Y.nec / Y.ing)} (objetivo ≤ 50 %), los deseos el ${pc(Y.des / Y.ing)} (objetivo ≤ 30 %) y el ahorro el ${pc(Math.max(0, Y.aho) / Y.ing)} (objetivo ≥ 20 %).${Y.sinBloque > 0.004 ? ` Hay ${eur(Y.sinBloque)} de gasto sin clasificar como necesidad o deseo.` : ""}` : "";
-  const comentMes = (m) => { const xs = E.range(`${y}-${String(m + 1).padStart(2, "0")}-01`, `${y}-${String(m + 1).padStart(2, "0")}-31`).filter(E.isGas); const o = {}; xs.forEach((x) => (o[x.concepto] = (o[x.concepto] || 0) + x.imp)); const t = Object.entries(o).sort((a, b) => b[1] - a[1])[0]; return t ? `Mayor gasto: ${esc(t[0])} (${eur(t[1])})` : "Sin gastos"; };
+  const comentMes = (m) => { const xs = E.range(`${y}-${String(m + 1).padStart(2, "0")}-01`, `${y}-${String(m + 1).padStart(2, "0")}-31`).filter(E.isGas); const o = Object.create(null); xs.forEach((x) => (o[x.concepto] = (o[x.concepto] || 0) + x.imp)); const t = Object.entries(o).sort((a, b) => b[1] - a[1])[0]; return t ? `Mayor gasto: ${esc(t[0])} (${eur(t[1])})` : "Sin gastos"; };
   let h = `<div class="portada"><div class="sub">CENTRO FINANCIERO</div><h1>Informe económico ${y}</h1><div class="meta">Periodo: 01/01/${y} – ${fdate(Y.fin)} · Generado el ${gen}</div>
     <div class="big"><div><span>Ingresos</span><b>${eur(Y.ing)}</b></div><div><span>Gastos</span><b>${eur(Y.gas)}</b></div><div><span>Ahorro neto</span><b>${seur(Y.aho)}</b></div><div><span>Patrimonio actual</span><b>${eur(E.patrimonio)}</b></div></div>
     <div class="meta">Contenido: 1. Resumen general · 2. Evolución mensual · 3. Reparto del gasto y del ingreso · 4. Análisis por categoría · 5. Bancos · 6. Patrimonio · 7. Inversión · 8. Indicadores${registro ? " · 9. Registro contable completo" : ""}</div></div>`;
@@ -92,7 +95,7 @@ export function economicReport({ y, registro = true, salida }) {
   const bs = E.brokers(y);
   h += `<section><h2>7. Inversión</h2>${bs.length ? bs.map((b) => `<h3>${esc(b.cuenta)}</h3><div class="kp">${kp("Vale ahora", eur(b.valor))}${kp("Aportado", eur(b.aportado))}${kp("Ganancia / pérdida", seur(b.ganancia), b.rent != null ? pct(b.rent) : "")}${kp("Efectivo", eur(b.efectivo))}</div>
       ${table([{ t: "Activo" }, { t: "Coste", r: 1 }, { t: "Valor", r: 1 }, { t: "Latente", r: 1 }, { t: "Realizado + div.", r: 1 }], b.posiciones.filter((p) => p.estado !== "Sin operaciones").map((p) => tr([esc(p.nombre), { v: eur(p.coste), c: "r" }, { v: eur(p.valor), c: "r" }, { v: seur(p.latente), c: "r " + sg(p.latente) }, { v: seur(p.realizado + p.dividendos), c: "r" }])))}
-      ${table([{ t: "Valoración" }, { t: "Valor", r: 1 }, { t: "Aportado", r: 1 }, { t: "Ganancia", r: 1 }], b.historial.slice(-15).reverse().map((v) => tr([fdate(v.fecha) + " " + v.hora, { v: eur(v.valor), c: "r" }, { v: eur(v.aportado), c: "r" }, { v: seur(v.resultado), c: "r " + sg(v.resultado) }])))}`).join("") : `<p class="txt">No hay cuentas de corretaje.</p>`}</section>`;
+      ${table([{ t: "Valoración" }, { t: "Valor", r: 1 }, { t: "Aportado", r: 1 }, { t: "Ganancia", r: 1 }], b.historial.slice(-15).reverse().map((v) => tr([fdate(v.fecha) + " " + esc(v.hora || ""), { v: eur(v.valor), c: "r" }, { v: eur(v.aportado), c: "r" }, { v: seur(v.resultado), c: "r " + sg(v.resultado) }])))}`).join("") : `<p class="txt">No hay cuentas de corretaje.</p>`}</section>`;
   const stc = { Óptimo: "ch-ok", Vigilar: "ch-w", Crítico: "ch-c", Informativo: "ch-i", Media: "ch-i", "Sin datos": "" };
   const fv = (r) => (r.v == null || !isFinite(r.v) ? "—" : { pct: pc(r.v), pct2: pc(r.v, 2), spct: pct(r.v, 1), x: r.v.toFixed(2).replace(".", ",") + "x", eur: eur(r.v), int: Math.round(r.v).toLocaleString("es-ES"), meses: r.v.toFixed(1).replace(".", ",") + " meses", dias: Math.round(r.v) + " días" }[r.fmt]);
   h += `<section><h2>8. Indicadores</h2><p class="txt">Índice de salud financiera: <b>${K.salud == null ? "—" : Math.round(K.salud * 100) + " %"}</b> (óptimo = 1, vigilar = 0,5, crítico = 0, sobre los indicadores con objetivo).</p>
@@ -106,7 +109,7 @@ export function economicReport({ y, registro = true, salida }) {
       const days = [...new Set(mx.map((x) => x.fecha))];
       for (const d of days) { const dx = mx.filter((x) => x.fecha === d); const net = dx.reduce((s, x) => s + (x.pat !== "Sin efecto" ? x.flow : 0), 0);
         rows.push(tr([fdate(d), `${dx.length} movimiento${dx.length > 1 ? "s" : ""}`, "", "", "", { v: net ? seur(net) : "", c: "r" }, ""], "dh"));
-        dx.forEach((x) => rows.push(tr([x.hora, esc(x.r.titulo || x.concepto), esc(x.concepto), esc(x.cuenta), esc(x.tr), { v: seur(x.flow), c: "r " + (x.pat === "Sin efecto" ? "gris" : sg(x.flow)) }, { v: eur(sal.get(x.id)), c: "r" }]))); } }
+        dx.forEach((x) => rows.push(tr([esc(x.hora || ""), esc(x.r.titulo || x.concepto), esc(x.concepto), esc(x.cuenta), esc(x.tr), { v: seur(x.flow), c: "r " + (x.pat === "Sin efecto" ? "gris" : sg(x.flow)) }, { v: eur(sal.get(x.id)), c: "r" }]))); } }
     h += `<section><h2>9. Registro contable completo ${y}</h2><p class="txt">Todos los movimientos del año, agrupados por mes y por día. El importe lleva signo según su efecto en la cuenta; en gris, los no procesables (traspasos y ajustes), que no cuentan como ingreso ni gasto. «Saldo» es el de la cuenta tras cada movimiento.</p>
       ${table([{ t: "Hora" }, { t: "Título" }, { t: "Concepto" }, { t: "Cuenta" }, { t: "Transacción" }, { t: "Importe", r: 1 }, { t: "Saldo", r: 1 }], rows)}</section>`;
   }

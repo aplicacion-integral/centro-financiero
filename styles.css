@@ -413,8 +413,10 @@ button.eye:hover{background:rgba(255,255,255,.22)}button.eye[aria-pressed="true"
 .ms-top .rows{max-height:330px;overflow:auto}
 
 /* ---- Modo discreto: se difuminan los importes, los gráficos y los dibujos del menú ---- */
-html.discreto :is(.kpi b,.kpi small,.amt,td.r,.total,.result,.donut li b,.donut li small,.donut svg text,.chart svg text,.chart .tip,.lg-sum,.gsub,.mn-card small,.mn-card b,.mn-prev,.cf-imp,#pa-gt td,.reco b,.banner b){filter:blur(7px);user-select:none;transition:filter .2s}
-html.discreto :is(.chart svg rect.bar,.chart svg polyline,.chart svg circle,.donut svg path,.donut svg circle){filter:blur(4px)}
+html.discreto :is(.kpi b,.kpi small,.amt,td.r,.total,.result,.donut li b,.donut li small,.chart .tip,.lg-sum,.gsub,.mn-card small,.mn-card b,.mn-prev,.cf-imp,#pa-gt td,.reco b,.banner b){filter:blur(7px);user-select:none;transition:filter .2s}
+/* El gráfico entero se difumina en el elemento <svg>: Safari (iPhone, iPad) no aplica filtros CSS a las piezas internas de un SVG */
+html.discreto :is(.chart svg,.donut svg){filter:blur(6px);-webkit-filter:blur(6px)}
+html.discreto .chart,html.discreto .donut{overflow:hidden}
 html.discreto .mn-prev{filter:blur(9px)}
 html.discreto td.r .fvb{filter:none}
 @media print{html.discreto *{filter:none!important}}
@@ -473,3 +475,42 @@ html.dark .adj-th{background:#101917;border:0;color:var(--verde)}
 html.dark .subnav a.on,html.dark .subnav a:hover{background:var(--verde-10);color:var(--verde)}
 html.dark #toast{background:#E7ECEA;color:#0E1413}
 html.dark .ms-nav select{background:none}
+
+/* =====================================================================================================
+   2.22.0 · Importar extractos, previsión, periódicos, avisos, metas, Renta, patrimonio real
+   ===================================================================================================== */
+button.bell{position:relative}button.bell[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--naranja);color:#000;font-size:11px;font-weight:800;line-height:17px;text-align:center}
+button.bell.alto[data-n]:not([data-n=""])::after{background:#D92D20;color:#fff}
+.avs li.av{align-items:flex-start;gap:12px;border-left:4px solid var(--gris);padding-left:12px}
+.avs li.av-alto{border-left-color:#D92D20}.avs li.av-medio{border-left-color:var(--naranja)}.avs li.av-info{border-left-color:var(--verde-25)}
+.avs li.av small{white-space:normal;line-height:1.4}.av-acc{display:flex;gap:6px;flex:0 0 auto;align-items:center}
+@media (max-width:640px){.avs li.av{flex-direction:column}.av-acc{align-self:flex-end}}
+.im-cols{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.im-txt{display:flex;flex-wrap:wrap;gap:6px 14px}
+table.im-rev td{vertical-align:top}table.im-rev tr.off td{opacity:.5}table.im-rev tr.falta td{background:var(--naranja-10)}
+table.im-rev select{min-width:170px;padding:6px 8px;font-size:14px}table.im-rev small{display:block}
+.im-or{color:var(--muted);font-style:italic}.im-rec{font-size:12.5px;margin-top:4px}
+.mt-prog{display:flex;align-items:center;gap:12px;margin:4px 0 14px}.mt-prog b{font-size:20px;color:var(--verde)}
+.mt-bar{flex:1;height:14px;border-radius:8px;background:var(--gris);overflow:hidden}.mt-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--verde),#73948E);border-radius:8px}
+#rn-int,#rn-ret{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
+html.discreto :is(.mt-prog b,.av small){filter:blur(7px)}
+html.dark .mt-bar{background:#24302E}html.dark .mt-bar i{background:linear-gradient(90deg,#2E7D6B,#8CD1BD)}
+html.dark table.im-rev tr.falta td{background:var(--naranja-10)}
+
+/* Más información en el móvil: sin barra de navegación inferior, el pie va pegado al borde */
+body.info-on #foot{bottom:0;height:calc(28px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom)}
+body.info-on main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+
+/* 2.23.0 · accesibilidad */
+th .th-b{all:unset;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
+th .th-b:focus-visible,li.item:focus-visible,tr.item:focus-visible,tr.grp:focus-visible{outline:3px solid var(--naranja);outline-offset:-3px}
+html.dark th .th-b{background:none;border:0;color:inherit}
+.skip{position:absolute;left:-9999px;top:0;z-index:100;background:var(--naranja);color:#000;padding:10px 16px;font-weight:700}.skip:focus{left:12px;top:12px}
+/* Contraste AA (4,5:1): el naranja de marca (#FF6A13) se reserva para fondos y bordes; como color de texto, su variante oscura */
+html:not(.dark) :is(.btn.ghost, details summary, details.mt>summary, details.adv>summary, .lg-all, .pend, tr.grp .tw, a.lnk, .chart .legend .lg.tg:hover){color:var(--naranja-txt)}
+.chip.g{color:#B42318}button.danger{color:#B42318}.err{color:#B42318}
+html.dark [style*="color:#B42318"]{color:#FF6B5E!important}
+/* objetivos táctiles de al menos 24 px (WCAG 2.5.8) */
+.chart .legend .lg.tg,.lg-all,.donut li[role=button]{min-height:28px}
+.brand-info{display:inline-block;padding:6px 0;min-height:24px}
+@media (pointer:coarse){.chart .legend .lg.tg,.lg-all{min-height:36px}}

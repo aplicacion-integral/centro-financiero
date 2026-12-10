@@ -8,8 +8,13 @@ import { uid } from "./util.js";
 export const MAX_MB = 25;
 const SIMPLE = 4 * 1024 * 1024;   // hasta 4 MB, subida simple; por encima, por sesión en trozos
 const ext = (n) => (/\.[A-Za-z0-9]{1,6}$/.exec(n || "") || [""])[0].toLowerCase();
-export const ruta = (a) => `adjuntos/${a.id}${ext(a.nombre)}`;
-export const esImagen = (a) => /^image\//.test(a.tipo || "");
+// El id se valida: nunca puede llevar barras ni «..» (evita salir de la carpeta de adjuntos)
+const idOk = (id) => typeof id === "string" && /^a-[A-Za-z0-9-]{1,80}$/.test(id);
+export const ruta = (a) => { if (!idOk(a.id)) throw new Error("Adjunto con identificador no válido"); return `adjuntos/${a.id}${ext(a.nombre)}`; };
+// Solo imágenes y PDF se abren con su tipo; cualquier otro tipo se trata como binario (nunca como página web o SVG)
+const SEGURO = /^(image\/(jpeg|png|webp|gif|heic|heif|avif)|application\/pdf)$/i;
+export const tipoSeguro = (t) => (SEGURO.test(t || "") ? t : "application/octet-stream");
+export const esImagen = (a) => SEGURO.test(a.tipo || "") && /^image\//.test(a.tipo);
 export const tamTxt = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
 
 // Las fotos grandes (las del móvil ocupan 3–8 MB) se reducen a 2.000 px de lado y JPEG de calidad 0,82: el tique sigue
@@ -39,7 +44,7 @@ export async function confirmar(nuevos, quitados) {
 // Contenido de un adjunto: del dispositivo o, si no está, de OneDrive (y se guarda para la próxima vez)
 export async function obtener(a) {
   const f = await store.getFile(a.id); if (f?.blob) return f.blob;
-  const buf = await nube.getBlobPath(ruta(a)); const blob = new Blob([buf], { type: a.tipo || "application/octet-stream" });
+  const buf = await nube.getBlobPath(ruta(a)); const blob = new Blob([buf], { type: tipoSeguro(a.tipo) });
   await store.putFile({ ...a, blob, subido: true }); return blob;
 }
 // En cada sincronización: subir lo pendiente y borrar lo quitado

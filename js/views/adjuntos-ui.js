@@ -2,7 +2,7 @@
 import { $, esc } from "../util.js";
 import { store } from "../store.js";
 import { modal, toast } from "../ui.js";
-import { preparar, obtener, esImagen, tamTxt, MAX_MB } from "../adjuntos.js";
+import { preparar, obtener, esImagen, tamTxt, MAX_MB, tipoSeguro } from "../adjuntos.js";
 
 const tactil = () => matchMedia("(pointer:coarse)").matches;
 const icoDoc = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v15H6zM14 2v6h6"/></svg>`;
@@ -29,7 +29,7 @@ export function bindAdj(existentes = []) {
     for (const it of items) {
       let th = icoDoc;
       if (esImagen(it.a)) { const b = it.blob || (await store.getFile(it.a.id))?.blob; if (b) { const u = URL.createObjectURL(b); urls.push(u); th = `<img src="${u}" alt="">`; } }
-      html.push(`<li data-id="${it.a.id}"><button type="button" class="adj-th" data-ver="${it.a.id}">${th}</button><div><b>${esc(it.a.nombre)}</b><small>${tamTxt(it.a.tam)}${it.nuevo ? " · nuevo" : ""}</small></div><button type="button" class="adj-x" data-q="${it.a.id}" aria-label="Quitar">✕</button></li>`);
+      html.push(`<li data-id="${esc(it.a.id)}"><button type="button" class="adj-th" data-ver="${esc(it.a.id)}">${th}</button><div><b>${esc(it.a.nombre)}</b><small>${tamTxt(it.a.tam)}${it.nuevo ? " · nuevo" : ""}</small></div><button type="button" class="adj-x" data-q="${esc(it.a.id)}" aria-label="Quitar">✕</button></li>`);
     }
     list.innerHTML = html.join("");
     list.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { const id = b.dataset.q; const i = quedan.findIndex((a) => a.id === id); if (i >= 0) quitados.push(...quedan.splice(i, 1)); else { const j = nuevos.findIndex((n) => n.meta.id === id); if (j >= 0) nuevos.splice(j, 1); } pinta(); }));
@@ -44,8 +44,10 @@ export function bindAdj(existentes = []) {
 export async function verAdjunto(a, blobLocal) {
   if (!a) return;
   let blob = blobLocal;
+  if (blob && blob.type !== tipoSeguro(blob.type)) blob = new Blob([blob], { type: "application/octet-stream" });
   if (!blob) { toast("Abriendo el adjunto…"); try { blob = await obtener(a); } catch (e) { return toast("No se ha podido descargar: " + e.message); } }
+  if (blob.type !== tipoSeguro(blob.type)) blob = new Blob([blob], { type: "application/octet-stream" });
   const u = URL.createObjectURL(blob);
   modal(esc(a.nombre), `${esImagen(a) ? `<img class="adj-big" src="${u}" alt="">` : `<p>${esc(a.tipo)} · ${tamTxt(a.tam)}</p>`}
-    <div class="btns"><a class="btn" href="${u}" download="${esc(a.nombre)}">Descargar</a><a class="btn ghost" href="${u}" target="_blank" rel="noopener">Abrir en otra pestaña</a></div>`, { wide: esImagen(a) });
+    <div class="btns"><a class="btn" href="${u}" download="${esc(a.nombre)}">Descargar</a>${blob.type !== "application/octet-stream" ? `<a class="btn ghost" href="${u}" target="_blank" rel="noopener">Abrir en otra pestaña</a>` : ""}</div>`, { wide: esImagen(a) });
 }

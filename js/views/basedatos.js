@@ -21,7 +21,7 @@ function formHtml(spec, o) {
     if (s.type === "select") input = `<select name="${s.n}">${opt(s.opts, v ?? "", s.ph ?? null)}</select>`;
     else if (s.type === "list") input = `<input name="${s.n}" list="dl-${s.n}" value="${esc(v ?? "")}" autocomplete="off" placeholder="${s.ph || "Elija o escriba uno nuevo"}"><datalist id="dl-${s.n}">${s.opts.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>`;
     else if (s.type === "date") input = `<input type="date" name="${s.n}" value="${esc(v || "")}">`;
-    else if (s.type === "num") input = `<input name="${s.n}" inputmode="decimal" autocomplete="off" placeholder="${s.ph || ""}" value="${v != null && v !== "" ? String(s.pct ? round2(v * 100) : v).replace(".", ",") : ""}">`;
+    else if (s.type === "num") input = `<input name="${s.n}" inputmode="decimal" autocomplete="off" placeholder="${s.ph || ""}" value="${v != null && v !== "" ? esc(String(s.pct ? round2(v * 100) : v).replace(".", ",")) : ""}">`;
     else if (s.type === "area") input = `<textarea name="${s.n}" rows="3" placeholder="${esc(s.ph || "")}">${esc(v ?? "")}</textarea>`;
     else input = `<input name="${s.n}" value="${esc(v ?? "")}" ${s.req ? "required" : ""} placeholder="${esc(s.ph || "")}">`;
     return field(s.t, input, s.hint || "", s.full ? "full" : "");
@@ -45,7 +45,7 @@ function cuentas(view, head) {
     ${card("Cuentas", `<div id="t"></div>`, "", `<button class="pri" id="new">+ Nueva cuenta</button>`)}`;
   mountTable($("#t"), { rows, search: true, onRow: editCuenta,
     cols: [{ k: "nombre", t: "Cuenta", f: (v, r) => `<b>${esc(v)}</b><small>${esc(r.entidad || "")}</small>` }, { k: "tipoCuenta", t: "Tipo" }, { k: "estado", t: "Estado", f: estadoChip }, { k: "alta", t: "Alta", f: fdate }, { k: "baja", t: "Baja", f: fdate },
-      { k: "capital", t: "Capital inicial", a: "r", f: eur }, { k: "entradas", t: "Entradas", a: "r", f: eur }, { k: "salidas", t: "Salidas", a: "r", f: eur }, { k: "saldo", t: "Saldo actual", a: "r", f: (v) => `<b>${eur(v)}</b>` },
+      { k: "capital", t: "Capital inicial", a: "r", f: eur }, { k: "entradas", t: "Entradas", a: "r", f: eur }, { k: "salidas", t: "Salidas", a: "r", f: eur }, { k: "saldo", t: "Saldo actual", a: "r", f: (v, r) => `<b>${eur(v)}</b>${Math.abs(r.futuro || 0) > 0.004 ? `<small>${seur(r.futuro)} con fecha futura</small>` : ""}` },
       { k: "peso", t: "Peso", a: "r", f: (v) => pc(v) }, { k: "movimientos", t: "Mov.", a: "r" }, { k: "ultimo", t: "Último mov.", f: fdate }, { k: "aviso", t: "Aviso", f: avisoChip }],
     foot: (c) => ({ nombre: "<b>Total</b>", capital: `<b>${eur(E.capitalTotal)}</b>`, entradas: `<b>${eur(rows.reduce((s, r) => s + r.entradas, 0))}</b>`, salidas: `<b>${eur(rows.reduce((s, r) => s + r.salidas, 0))}</b>`, saldo: `<b>${eur(E.patrimonio)}</b>` }[c.k]) });
   $("#new").onclick = () => editCuenta(null);
@@ -64,7 +64,9 @@ export function editCuenta(c) {
       if (c) mountTable(d.querySelector("#eh"), { rows: hist, search: true, pageSize: 25, onRow: (x) => { closeModal(); ctx.editar(x.id); }, empty: "Sin movimientos.",
         cols: [{ k: "fecha", t: "Fecha", f: (v, x) => `${fdate(v)} <small>${x.hora}</small>`, s: (x) => x.st }, { k: "concepto", t: "Concepto", f: (v, x) => `<b>${esc(x.r.titulo || v)}</b><small>${esc(v)}</small>` }, { k: "flow", t: "Importe", a: "r", f: (v) => `<span style="color:${sgn(v)}">${seur(v)}</span>` }, { k: "saldo", t: "Saldo", a: "r", f: eur }] });
       const F = $("#ef", d);
-      const save = async (patch = {}) => { const n = { ...readForm(F, spec, { ...o, ...patch }), ...patch };   // los botones «Suspender hoy», «Dar de baja hoy» y «Reactivar» mandan sobre el formulario if (!n.nombre) return err("Indique el nombre.");
+      const save = async (patch = {}) => { const n = { ...readForm(F, spec, { ...o, ...patch }), ...patch };
+        // los botones «Suspender hoy», «Dar de baja hoy» y «Reactivar» mandan sobre el formulario
+        if (!n.nombre) return err("Indique el nombre.");
         if (dupName("cuenta", n.nombre, o.id)) return err("Ya existe una cuenta con ese nombre."); if (n.estado !== "Activa" && !n.baja) n.baja = today(); if (n.estado === "Activa") n.baja = "";
         await ctx.saveItem("cuenta", { id: o.id || newId("cuenta"), ...n, capital: n.capital || 0 }); closeModal(); toast("Cuenta guardada"); };
       $("#e-save", d).onclick = () => save(); $("#e-x", d).onclick = closeModal;
@@ -171,7 +173,7 @@ const antigua = (s) => { if (s.estado === "Activa" || !s.baja) return false; con
 function suscripciones(view, head) {
   const E = S.E, todas = E.suscripciones, ocultas = todas.filter(antigua);
   const rows = (verAntiguas ? todas : todas.filter((s) => !antigua(s))).slice().sort((a, b) => (a.estado === "Activa" ? 0 : 1) - (b.estado === "Activa" ? 0 : 1) || a.nombre.localeCompare(b.nombre, "es"));
-  view.innerHTML = `${head}<div class="grid kpis k4">${kpi("Activas", E.subsActivas.length, (() => { const n = todas.length - E.subsActivas.length; return n ? `${n} ${n === 1 ? "suspendida o de baja" : "suspendidas o de baja"} (no cuentan en el coste)` : `${todas.length} en total`; })())}${kpi("Coste mensual", eur(E.subsMes))}${kpi("Coste anual", eur(E.subsMes * 12))}${kpi("Avisos", rows.filter((s) => s.aviso !== "OK").length, "", rows.some((s) => s.aviso !== "OK") ? "#B24A0D" : "")}</div>
+  view.innerHTML = `${head}<div class="grid kpis k4">${kpi("Activas", E.subsActivas.length, (() => { const n = todas.length - E.subsActivas.length; return n ? `${n} ${n === 1 ? "suspendida o de baja" : "suspendidas o de baja"} (no cuentan en el coste)` : `${todas.length} en total`; })())}${kpi("Coste mensual", eur(E.subsMes))}${kpi("Coste anual", eur(E.subsAno))}${kpi("Avisos", rows.filter((s) => s.aviso !== "OK").length, "", rows.some((s) => s.aviso !== "OK") ? "#B24A0D" : "")}</div>
     ${card("Suscripciones", `<div id="t"></div><p class="hint">Los cargos se vinculan solos: cada movimiento del registro con el «concepto vinculado» cuenta como cargo de la suscripción. Al anotar ese concepto, la aplicación propone la cuantía y la cuenta de cargo. Las suspendidas o dadas de baja no cuentan en el coste mensual ni anual, y dejan de mostrarse ${MESES_OCULTAR} meses después de su fecha de baja.</p>
       ${ocultas.length ? `<label class="chk"><input type="checkbox" id="ver-ant" ${verAntiguas ? "checked" : ""}> Mostrar también las ${ocultas.length} dadas de baja o suspendidas hace más de ${MESES_OCULTAR} meses</label>` : ""}`, "", `<button class="pri" id="new">+ Nueva suscripción</button>`)}`;
   mountTable($("#t"), { rows, search: true, onRow: editSub, rowClass: (r) => (r.estado !== "Activa" ? "dim" : ""),
@@ -179,7 +181,7 @@ function suscripciones(view, head) {
       { k: "mensual", t: "Al mes", a: "r", f: (v, r) => (r.estado === "Activa" ? eur(v) : `<s title="No cuenta en el coste">${eur(v)}</s>`) }, { k: "anual", t: "Al año", a: "r", f: (v, r) => (r.estado === "Activa" ? eur(v) : `<s title="No cuenta en el coste">${eur(v)}</s>`) },
       { k: "estado", t: "Estado", f: estadoChip }, { k: "alta", t: "Alta", f: fdate }, { k: "baja", t: "Baja / susp.", f: fdate }, { k: "cuenta", t: "Cuenta de cargo" }, { k: "concepto", t: "Concepto vinculado" }, { k: "categoria", t: "Categoría" },
       { k: "cargado12", t: "Cargado 12 meses", a: "r", f: eur }, { k: "ultimo", t: "Último cargo", f: fdate }, { k: "aviso", t: "Aviso", f: avisoChip }],
-    foot: (c) => ({ nombre: "<b>Activas</b>", mensual: `<b>${eur(E.subsMes)}</b>`, anual: `<b>${eur(E.subsMes * 12)}</b>` }[c.k]) });
+    foot: (c) => ({ nombre: "<b>Activas</b>", mensual: `<b>${eur(E.subsMes)}</b>`, anual: `<b>${eur(E.subsAno)}</b>` }[c.k]) });
   $("#new").onclick = () => editSub(null);
   $("#ver-ant") && ($("#ver-ant").onchange = (e) => { verAntiguas = e.target.checked; suscripciones(view, head); });
 }
@@ -200,7 +202,9 @@ export function editSub(s) {
       if (s) mountTable(d.querySelector("#ec"), { rows: [...st.cargos].reverse(), pageSize: 24, empty: "Sin cargos registrados con el concepto vinculado.", onRow: (x) => { closeModal(); ctx.editar(x.id); },
         cols: [{ k: "fecha", t: "Fecha", f: fdate }, { k: "cuenta", t: "Cuenta" }, { k: "imp", t: "Cargo", a: "r", f: eur }, { k: "pv", t: "Precio vigente", a: "r", s: (x) => S.E.precioEn(o, x.fecha), f: (v, x) => eur(S.E.precioEn(o, x.fecha)) },
           { k: "dif", t: "Diferencia", a: "r", s: (x) => x.imp - S.E.precioEn(o, x.fecha), f: (v, x) => { const df = round2(x.imp - S.E.precioEn(o, x.fecha)); return df ? `<span style="color:${sgn(-df)}">${seur(df)}</span>` : "✓"; } }] });
-      const save = async (patch = {}) => { const n = { ...readForm(F, spec, { ...o, ...patch }), ...patch };   // los botones «Suspender hoy», «Dar de baja hoy» y «Reactivar» mandan sobre el formulario if (!n.nombre) return err("Indique el nombre."); if (dupName("suscripcion", n.nombre, o.id)) return err("Ya existe una suscripción con ese nombre.");
+      const save = async (patch = {}) => { const n = { ...readForm(F, spec, { ...o, ...patch }), ...patch };
+        // los botones «Suspender hoy», «Dar de baja hoy» y «Reactivar» mandan sobre el formulario
+        if (!n.nombre) return err("Indique el nombre."); if (dupName("suscripcion", n.nombre, o.id)) return err("Ya existe una suscripción con ese nombre.");
         if (!(n.cuantia > 0)) return err("Indique la cuantía."); if (n.estado !== "Activa" && !n.baja) n.baja = today(); if (n.estado === "Activa") n.baja = "";
         if (o.id && o.cuantia != null && Math.abs((n.cuantia || 0) - o.cuantia) > 0.004 && !patch.precios) n.precios = [...(o.precios || []), { desde: today(), cuantia: n.cuantia, antes: o.cuantia }];
         await ctx.saveItem("suscripcion", { id: o.id || newId("suscripcion"), precios: [], ...n }); closeModal(); toast("Suscripción guardada"); };

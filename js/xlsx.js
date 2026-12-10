@@ -1,10 +1,14 @@
 // Lector mínimo de .xlsx (solo lectura, valores en caché) sin dependencias: zip + XML.
+// Límites frente a archivos manipulados (bombas zip, filas o columnas absurdas)
+const MAX_ARCHIVO = 30 * 1024 * 1024, MAX_PARTE = 80 * 1024 * 1024, MAX_FILA = 1048576, MAX_COL = 16384, MAX_FILAS_HOJA = 200000;
 async function inflateRaw(bytes) {
-  const ds = new DecompressionStream("deflate-raw");
-  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
-  return new Uint8Array(buf);
+  const ds = new DecompressionStream("deflate-raw"), rd = new Blob([bytes]).stream().pipeThrough(ds).getReader(), trozos = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length;
+    if (n > MAX_PARTE) { rd.cancel(); throw new Error("El archivo descomprimido es demasiado grande (más de 80 MB por parte): no parece un Excel normal."); } trozos.push(value); }
+  const out = new Uint8Array(n); let o = 0; for (const t of trozos) { out.set(t, o); o += t.length; } return out;
 }
 function unzipIndex(buf) {
+  if (buf.byteLength > MAX_ARCHIVO) throw new Error("El archivo pasa de 30 MB: es demasiado grande para importarlo.");
   const u8 = new Uint8Array(buf), dv = new DataView(buf);
   let eocd = -1;
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
@@ -52,7 +56,7 @@ export async function readTables(buf, wanted) {
       tbls.push({ name, c0: a.c, r0: a.r, c1: b.c, r1: b.r, cols: tags(t, "tableColumn").map((c) => c.getAttribute("name")) });
     }
     if (!tbls.length) continue;
-    const sx = xml(await readEntry(z, sh.path)); const grid = new Map();
+    const sx = xml(await readEntry(z, sh.path)); const grid = new Map(); let maxFila = 0;
     for (const row of tags(sx, "row")) {
       const rn = +row.getAttribute("r"); if (!tbls.some((t) => rn > t.r0 && rn <= t.r1)) continue;
       for (const c of tags(row, "c")) {
@@ -64,12 +68,14 @@ export async function readTables(buf, wanted) {
         else if (ty === "b") val = v ? v.textContent === "1" : null;
         else if (ty === "e") val = null;
         else if (v && v.textContent !== "") val = Number(v.textContent);
-        if (val !== null && val !== "") grid.set(rn * 100000 + cn, val);
+        if (rn > MAX_FILA || cn > MAX_COL) continue;
+        if (val !== null && val !== "") { grid.set(rn * 100000 + cn, val); if (rn > maxFila) maxFila = rn; }
       }
     }
     for (const t of tbls) {
       const rows = [];
-      for (let r = t.r0 + 1; r <= t.r1; r++) {
+      const r1 = Math.min(t.r1, maxFila, MAX_FILA);   // solo hasta la última fila que tiene datos
+      for (let r = t.r0 + 1; r <= r1; r++) {
         const o = {}; let any = false;
         t.cols.forEach((name, j) => { const v = grid.get(r * 100000 + t.c0 + j); if (v !== undefined) { o[name] = v; any = true; } });
         if (any) { o.__row = r; rows.push(o); }
@@ -92,3 +98,38 @@ export const xlTime = (v) => {
   const mins = Math.round((v - Math.floor(v)) * 1440) % 1440;
   return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 };
+// Lectura genérica de todas las hojas (sin tablas con formato): para extractos bancarios.
+// Devuelve [{ name, rows: [[celda, …], …] }]; las fechas llegan como número de serie de Excel (si la celda tiene formato de fecha).
+export async function readSheets(buf) {
+  const z = unzipIndex(buf);
+  const ss = []; const sst = await readEntry(z, "xl/sharedStrings.xml");
+  if (sst) for (const si of tags(xml(sst), "si")) ss.push(tags(si, "t").map((t) => t.textContent).join(""));
+  // estilos con formato de fecha, para devolver las fechas como texto ISO
+  const fechaStyles = new Set(); const sty = await readEntry(z, "xl/styles.xml");
+  if (sty) { const sx = xml(sty); const custom = new Map(tags(sx, "numFmt").map((n) => [+n.getAttribute("numFmtId"), n.getAttribute("formatCode") || ""]));
+    const xfs = tags(sx, "cellXfs")[0]; if (xfs) tags(xfs, "xf").forEach((xf, i) => { const id = +xf.getAttribute("numFmtId"); const code = custom.get(id) || "";
+      if ((id >= 14 && id <= 22) || (id >= 45 && id <= 47) || /(^|[^\\"])(d{1,4}|y{2,4})/i.test(code.replace(/"[^"]*"/g, ""))) fechaStyles.add(i); }); }
+  const wb = xml(await readEntry(z, "xl/workbook.xml")), wbr = xml(await readEntry(z, "xl/_rels/workbook.xml.rels"));
+  const relT = {}; for (const r of tags(wbr, "Relationship")) relT[r.getAttribute("Id")] = resolve("xl/workbook.xml", r.getAttribute("Target"));
+  const out = [];
+  for (const s of tags(wb, "sheet")) {
+    const path = relT[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || s.getAttribute("r:id")];
+    const txt = path && await readEntry(z, path); if (!txt) continue;
+    const rows = []; let nFilas = 0;
+    for (const row of tags(xml(txt), "row")) {
+      const rn = +row.getAttribute("r"), arr = [];
+      if (!(rn >= 1 && rn <= MAX_FILA)) continue;
+      if (++nFilas > MAX_FILAS_HOJA || rn > MAX_FILAS_HOJA) throw new Error("La hoja tiene demasiadas filas para ser un extracto bancario (más de 200.000).");
+      for (const c of tags(row, "c")) {
+        const { c: cn } = parseRef(c.getAttribute("r")); if (!(cn >= 1 && cn <= 200)) continue; const ty = c.getAttribute("t"); const v = tags(c, "v")[0]; let val = null;
+        if (ty === "s") val = v ? ss[+v.textContent] : null; else if (ty === "inlineStr") val = tags(c, "t").map((t) => t.textContent).join("");
+        else if (ty === "str") val = v ? v.textContent : null; else if (ty === "b") val = v ? v.textContent === "1" : null; else if (ty === "e") val = null;
+        else if (v && v.textContent !== "") { val = Number(v.textContent); if (fechaStyles.has(+(c.getAttribute("s") || 0)) && val > 20000 && val < 80000) val = xlDate(val); }
+        arr[cn - 1] = val;
+      }
+      rows[rn - 1] = Array.from(arr, (x) => (x === undefined ? null : x));
+    }
+    out.push({ name: s.getAttribute("name"), rows: Array.from(rows, (x) => x || []) });
+  }
+  return out;
+}
