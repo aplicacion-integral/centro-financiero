@@ -297,19 +297,21 @@ function paintSync() {
   b.className = "sync " + cls; b.innerHTML = `<i></i><span>${txt}</span>`; b.title = S.sync.error || "";
   paintFoot(cls, txt);
 }
-// Pie de página: usuario conectado y su estado, fecha y hora, versión
+// Cabecera: usuario conectado y su estado (bajo los botones de la derecha) y versión (bajo el logotipo)
 function paintFoot(cls, txt) {
   const f = $("#f-user"); if (!f) return; const acc = auth.account();
   const who = S.demo ? "Modo demostración" : acc ? esc(acc.name || acc.user || "Cuenta de Microsoft") + (acc.user && acc.name ? ` <span class="lg">(${esc(acc.user)})</span>` : "") : "Sin sesión iniciada";
   const ses = S.demo ? "" : !acc ? "" : auth.signedIn() || testToken() ? "Sesión iniciada" : "Sesión caducada";
-  f.innerHTML = `<i class="${cls}"></i><b>${who}</b>${S.demo ? " · Datos de ejemplo, sin sincronizar" : `${ses ? ` · ${ses}` : ""} · ${esc(txt)}`}`; f.title = S.sync.error || "";
-  $("#f-ver").textContent = "Versión " + CONFIG.VERSION;
+  const det = S.demo ? "Datos de ejemplo, sin sincronizar" : `${ses ? `${ses} · ` : ""}${esc(txt)}`;
+  f.innerHTML = `<i class="${cls}"></i><b>${who}</b><span class="fu-x"> · ${det}</span>`; f.title = (S.sync.error || det).replace(/<[^>]*>/g, "");
+  const v = $("#f-ver"); if (v) { v.textContent = "v" + CONFIG.VERSION; v.setAttribute("aria-label", "Versión " + CONFIG.VERSION + ": historial de versiones"); }
 }
 // El reloj cambia el dato de su nodo de texto (mutación characterData): así no despierta cada segundo a los observadores
 // de childList (accesibilidad y gráficos), y no trabaja con la aplicación en segundo plano.
 function tick() { const el = $("#f-clock"); if (!el || document.hidden) return; const d = new Date();
-  const fecha = d.toLocaleDateString("es-ES", { weekday: innerWidth < 700 ? undefined : "long", day: "numeric", month: innerWidth < 700 ? "2-digit" : "long", year: "numeric" });
-  const txt = `${fecha} · ${d.toLocaleTimeString("es-ES")}`, tn = el.firstChild;
+  // Bajo el logotipo: en el móvil día/mes y hora (sin segundos); en pantallas medias, fecha corta; en el ordenador, fecha larga
+  const w = innerWidth, hora = d.toLocaleTimeString("es-ES", w < 700 ? { hour: "2-digit", minute: "2-digit" } : undefined);
+  const txt = w < 700 ? `${d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" })} · ${hora}` : `${d.toLocaleDateString("es-ES", w < 1200 ? { day: "2-digit", month: "2-digit", year: "numeric" } : { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${hora}`, tn = el.firstChild;
   if (tn && tn.nodeType === 3 && !tn.nextSibling) { if (tn.data !== txt) tn.data = txt; } else el.textContent = txt; }
 setInterval(tick, 1000); tick();
 function render() {

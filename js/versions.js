@@ -1,5 +1,10 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.25.0", f: "11/12/2026", t: "Menú y navegación renovados; sin barra fija inferior", items: [
+    "Menú principal como lista agrupada por áreas (Día a día, Análisis, Planificación, Inversión y vivienda, Datos y ajustes), con icono, título, descripción breve y «Nueva anotación» destacada.",
+    "El mismo estilo en la barra lateral, la hoja «Más» (ahora sube desde abajo), las pestañas y los selectores de opción.",
+    "Se elimina la barra fija inferior: la fecha, la hora y la versión pasan bajo el logotipo, y la sesión y el estado de sincronización bajo los botones de la cabecera.",
+  ] },
   { v: "2.24.0", f: "11/12/2026", t: "Auditoría completa: seguridad, programación y diseño renovado", items: [
     "Diseño renovado: tarjetas e indicadores más limpios, cifras alineadas, jerarquía de títulos clara, controles coherentes con anillo de foco, gráficas con rejilla suave, estados vacíos con icono y transiciones que respetan «reducir movimiento».",
     "Móvil: filtros del Registro en un panel plegable (los datos se ven desde la primera pantalla), tablas con la primera columna fija, pestañas en una fila y opción activa destacada en la barra inferior.",

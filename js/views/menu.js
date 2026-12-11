@@ -1,5 +1,5 @@
 // Menú de inicio: pantalla de entrada con accesos rápidos y un mosaico de secciones.
-// Cada mosaico lleva de fondo un dibujo tenue hecho con sus propios datos (no imágenes).
+// Las secciones se agrupan (Día a día, Análisis, Planificación, Inversión y vivienda, Datos y ajustes) en listas con icono, título y descripción.
 import { $, esc, eur, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { auth } from "../auth.js";
@@ -38,81 +38,22 @@ const TILES = [
   ["hipotecas", "Gestiones Hipotecarias", "", "#/hipotecas"], ["renta", "Resumen para la Renta", "", "#/renta"], ["avisos", "Avisos", "", "#/avisos"], ["cuentas", "Base de datos", "Cuentas", "#/datos/cuentas"], ["conceptos", "Base de datos", "Conceptos", "#/datos/conceptos"],
   ["suscripciones", "Base de datos", "Suscripciones", "#/datos/suscripciones"], ["diario", "Diario", "", "#/diario"], ["sincro", "Ajustes", "Sincronización", "#/ajustes/sincronizacion"],
 ];
+// Grupos del menú (en el orden por secciones) y una línea de descripción por sección
+const GRUPOS = [["dia", "Día a día", ["inicio", "anotar", "registro", "mes", "importar", "avisos"]], ["analisis", "Análisis", ["general", "bancos", "patrimonio", "indicadores"]],
+  ["plan", "Planificación", ["presupuesto", "ahorro", "metas", "prevision", "periodicos"]], ["inv", "Inversión y vivienda", ["inversion", "hipotecas", "renta"]], ["datos", "Datos y ajustes", ["cuentas", "conceptos", "suscripciones", "diario", "sincro"]]];
+const GRUPO = Object.fromEntries(GRUPOS.flatMap(([g, , ks]) => ks.map((k) => [k, g])));
+const DESC = { inicio: "Resumen del año y del mes", anotar: "Gasto, ingreso, traspaso o inversión", registro: "Todos los movimientos, con filtros", mes: "Gastos e ingresos de cada mes",
+  importar: "Extractos CSV, Excel o Norma 43", avisos: "Pagos próximos y alertas", general: "Gasto e ingreso por categoría", bancos: "Saldos y movimientos por cuenta",
+  patrimonio: "Evolución de su patrimonio", indicadores: "Su salud financiera en cifras", presupuesto: "Presupuesto del año próximo", ahorro: "Cuánto apartar cada mes",
+  metas: "Objetivos de ahorro", prevision: "Saldo de los próximos 90 días", periodicos: "Recibos y cargos que se repiten", inversion: "Cartera, aportaciones y resultados",
+  hipotecas: "Ofertas, euríbor y capacidad de compra", renta: "Datos para la declaración", cuentas: "Bancos, efectivo y brókeres", conceptos: "Conceptos y categorías",
+  suscripciones: "Pagos recurrentes", diario: "Actividad y sincronizaciones", sincro: "OneDrive y dispositivos" };
+const CHEV = `<svg class="mn-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
 let orden = "seccion", filtro = "";
 
-// ---- dibujos de fondo (viewBox 280×170, trazos tenues)
-const W = 280, H = 170, st = 'stroke="rgba(0,60,50,0.36)" fill="none" stroke-width="2.5"', tx = 'fill="rgba(178,74,13,0.8)" font-family="CF Sans, Arial, sans-serif" font-weight="700"';
-const svg = (inner) => `<svg class="deco" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`;
-// Animaciones al pasar el ratón (clases en styles.css): a-draw dibuja el trazo, a-grow hace crecer barras, a-pop hace aparecer
-// con rebote, a-slide desliza, a-rise sube, a-fade funde, a-spin gira el conjunto y a-pulse late. --i escalona los elementos.
-const ix = (i) => `style="--i:${i}"`, PL = 'pathLength="1"';
-function spark(vals, y0 = 30, y1 = 150) {
-  if (vals.length < 2) return "";
-  const mn = Math.min(...vals), mx = Math.max(...vals), sp = mx - mn || 1;
-  const pts = vals.map((v, i) => [10 + (i * (W - 20)) / (vals.length - 1), y1 - ((v - mn) / sp) * (y1 - y0)]);
-  return `<polyline class="a-draw" ${PL} points="${pts.map((p) => p.join(",")).join(" ")}" ${st}/>${pts.map(([x, y], i) => `<circle class="a-pop" ${ix(i + 3)} cx="${x}" cy="${y}" r="3.5" fill="rgba(0,60,50,0.6)"/>`).join("")}`;
-}
-function deco(k, D) {
-  const d = new Date();
-  switch (k) {
-    case "inicio": return svg(`<g class="a-rise" ${ix(0)}><text x="14" y="40" ${tx} font-size="12">PATRIMONIO</text><text x="14" y="62" ${tx} font-size="20">${esc(D.pat)}</text></g><g class="a-rise" ${ix(3)}><text x="190" y="140" ${tx} font-size="12">AHORRO</text><text x="190" y="160" ${tx} font-size="16">${esc(D.aho)}</text></g>
-      <path class="a-draw" ${PL} d="M14 128 L60 112 L96 120 L140 92" ${st}/>`);
-    case "anotar": return svg([40, 85, 130].map((y, i) => `<path class="a-draw" ${ix(i)} ${PL} d="M24 ${y - 12}l-8 14h8l-6 14" ${st}/><rect class="a-slide" ${ix(i + 1)} x="52" y="${y - 6}" width="${120 + (y % 70)}" height="12" rx="6" fill="rgba(0,60,50,0.21)"/>`).join(""));
-    case "registro": return svg([-1, 1].map((o, i) => `<g class="${i ? "a-slide-r" : "a-slide"}" ${ix(i)}><rect x="${i ? 196 : 4}" y="44" width="80" height="80" rx="14" fill="rgba(0,60,50,0.16)"/><text x="${i ? 236 : 44}" y="98" text-anchor="middle" ${tx} font-size="28">${new Date(d.getFullYear(), d.getMonth(), d.getDate() + o).getDate()}</text></g>`).join("") + `<text class="a-fade" x="140" y="26" text-anchor="middle" ${tx} font-size="18">${MESES[d.getMonth()].slice(0, 3).toLowerCase()}</text>`);
-    case "general": { let a0 = -Math.PI / 2; const cx = 140, cy = 85, r = 70; const arcos = [], labs = [];
-      D.cats.forEach(([n, p], i) => { const a1 = a0 + p * 2 * Math.PI; const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1 - 0.04), y1 = cy + r * Math.sin(a1 - 0.04);
-        arcos.push(`<path class="a-draw" ${ix(i)} ${PL} d="M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}" stroke="rgba(0,60,50,${0.22 + i * 0.1})" stroke-width="22" fill="none"/>`);
-        labs.push(`<text class="a-fade" ${ix(i + 4)} x="${cx + (r + 22) * Math.cos((a0 + a1) / 2)}" y="${cy + (r + 22) * Math.sin((a0 + a1) / 2)}" text-anchor="middle" ${tx} font-size="11">${Math.round(p * 100)}%</text>`); a0 = a1; });
-      return svg(`<g class="a-spin">${arcos.join("")}</g>${labs.join("")}`); }
-    case "bancos": if (!D.ent.length) return svg([0, 1, 2, 3, 4].map((i) => `<path class="a-draw" ${ix(i)} ${PL} d="M${18 + i * 52} 70l22-14 22 14M${22 + i * 52} 74v40M${36 + i * 52} 74v40M${50 + i * 52} 74v40M${16 + i * 52} 118h48" ${st}/>`).join(""));
-      return svg(D.ent.slice(0, 5).map((e, i) => `<g class="a-pop" ${ix(i)}><circle cx="${30 + i * 55}" cy="85" r="22" fill="rgba(0,60,50,${i === 2 ? 0 : 0.18})"/><text x="${30 + i * 55}" y="91" text-anchor="middle" ${tx} font-size="15">${esc(e.slice(0, 2).toUpperCase())}</text></g>`).join(""));
-    case "patrimonio": return svg(spark(D.serie.length > 1 ? D.serie : [3, 4, 3.6, 5, 5.4, 6.2, 6, 7.4]));
-    case "inversion": return svg(`<path class="a-draw" ${ix(0)} ${PL} d="M0 150 C 70 140, 120 40, 280 20" ${st}/><path class="a-draw" ${ix(2)} ${PL} d="M0 120 C 90 120, 150 90, 280 60" ${st}/><path class="a-draw" ${ix(4)} ${PL} d="M0 160 L 280 90" ${st} stroke-width="1.5"/>
-      ${[[60, 128, 18], [110, 96, 26], [160, 84, 22], [210, 60, 30]].map(([x, y, h], i) => `<g class="a-grow" ${ix(i + 2)}><path d="M${x} ${y - 12}v${h + 24}" ${st} stroke-width="1.5"/><rect x="${x - 6}" y="${y}" width="12" height="${h}" rx="2" fill="rgba(0,60,50,0.3)"/></g>`).join("")}`);
-    case "presupuesto": return svg((D.bars.length ? D.bars : [0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.55, 0.75, 0.65, 0.85, 0.5, 0.7]).map((v, i) => `<rect class="a-grow" ${ix(i)} x="${16 + i * 22}" y="${150 - v * 110}" width="14" height="${v * 110}" rx="3" fill="rgba(0,60,50,0.26)"/>`).join("") + `<path class="a-draw" ${ix(6)} ${PL} d="M10 62 H272" ${st} stroke-dasharray="1" stroke-width="2"/>`);
-    case "ahorro": return svg([0, 1, 2, 3, 4, 5].map((i) => `<rect class="a-grow" ${ix(i)} x="${22 + i * 40}" y="${40 + i * 16}" width="26" height="${110 - i * 16}" rx="3" fill="rgba(0,60,50,${0.3 - i * 0.03})"/>`).join("")
-      + `<path class="a-draw" ${ix(3)} ${PL} d="M20 30 L250 112" ${st} stroke-dasharray="1"/><g class="a-pop" ${ix(6)}><circle cx="236" cy="52" r="20" ${st}/><text x="236" y="58" text-anchor="middle" ${tx} font-size="16">€</text></g>`);
-    case "indicadores": { const ax = 140 + 90 * Math.cos(Math.PI * (1 - D.salud)), ay = 140 - 90 * Math.sin(Math.PI * (1 - D.salud));
-      return svg(`<path class="a-draw" ${PL} d="M50 140 A 90 90 0 0 1 230 140" ${st} stroke-width="14"/><path class="a-draw" ${ix(3)} ${PL} d="M50 140 A 90 90 0 0 1 ${ax} ${ay}" stroke="rgba(255,106,19,.8)" stroke-width="14" fill="none"/>`); }
-    case "mes": { const c = [0, 1, 2, 3, 4, 5, 6]; return svg(c.map((i) => c.slice(0, 4).map((j) => `<rect class="a-pop" ${ix(i + j)} x="${22 + i * 34}" y="${30 + j * 30}" width="26" height="22" rx="5" fill="rgba(0,60,50,${0.1 + ((i * 7 + j * 3) % 5) * 0.06})"/>`).join("")).join("") + `<text class="a-fade" ${ix(8)} x="140" y="160" text-anchor="middle" ${tx} font-size="13">${esc(D.mesTxt)}</text>`); }
-    case "importar": return svg([0, 1, 2, 3, 4].map((i) => `<line class="a-draw" ${ix(i)} x1="40" y1="${40 + i * 22}" x2="${150 + (i % 3) * 30}" y2="${40 + i * 22}" ${st}/>`).join("") + `<path class="a-draw" ${ix(5)} d="M220 40v70M200 92l20 20 20-20" ${st}/>`);
-    case "prevision": return svg(`<path class="a-draw" ${ix(0)} d="M20 120 L80 100 L130 110 L180 80" ${st}/><path class="a-draw" ${ix(1)} d="M180 80 L260 50" ${st} stroke-dasharray="6 6"/><line x1="180" y1="30" x2="180" y2="150" stroke="rgba(178,74,13,0.5)" stroke-width="1.5" stroke-dasharray="3 5"/>`);
-    case "periodicos": return svg([0, 1, 2, 3, 4, 5].map((i) => `<rect class="a-grow" ${ix(i)} x="${30 + i * 38}" y="80" width="22" height="50" rx="4" fill="rgba(0,60,50,${i === 5 ? 0.42 : 0.18})"/>`).join(""));
-    case "metas": return svg(`<circle class="a-draw" ${ix(0)} cx="140" cy="85" r="60" ${st}/><circle class="a-draw" ${ix(1)} cx="140" cy="85" r="38" ${st}/><circle class="a-pop" ${ix(2)} cx="140" cy="85" r="14" fill="rgba(178,74,13,0.55)"/>`);
-    case "renta": return svg([0, 1, 2, 3].map((i) => `<line class="a-draw" ${ix(i)} x1="70" y1="${45 + i * 25}" x2="${210 - (i % 2) * 40}" y2="${45 + i * 25}" ${st}/>`).join("") + `<text class="a-fade" ${ix(5)} x="140" y="160" text-anchor="middle" ${tx} font-size="13">IRPF</text>`);
-    case "avisos": return svg(`<circle class="a-pop" ${ix(0)} cx="140" cy="80" r="46" fill="rgba(0,60,50,0.1)"/><circle class="a-pop" ${ix(1)} cx="140" cy="80" r="26" fill="rgba(178,74,13,0.25)"/>`);
-    case "hipotecas": return svg([0, 1, 2, 3, 4].map((i) => `<path class="a-rise" ${ix(i)} d="M${10 + i * 58} 120l26-22 26 22v34h-52z" ${st}/>`).join("") + `<text class="a-fade" ${ix(5)} x="140" y="44" text-anchor="middle" ${tx} font-size="14">EURÍBOR ${esc(D.eur)}</text>`);
-    case "cuentas": if (!D.ctas.length) return svg([0, 1].map((i) => `<g class="a-slide" ${ix(i)}><rect x="${24 + i * 130}" y="${40 + i * 14}" width="110" height="70" rx="10" ${st}/><path d="M${24 + i * 130} ${62 + i * 14}h110" ${st}/></g>`).join(""));
-      return svg(D.ctas.slice(0, 4).map((c, i) => `<g class="a-slide" ${ix(i)}><text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(c[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(c[1])}</text></g>`).join(""));
-    case "conceptos": return svg((D.conc.length ? D.conc : ["Supermercado", "Nómina", "Restaurantes", "Transporte", "Ocio", "Hogar"]).slice(0, 6).map((c, i) => `<g class="a-pop" ${ix(i)}><rect x="${(i % 2) * 140 + 10}" y="${20 + Math.floor(i / 2) * 48}" width="${Math.min(124, 20 + c.length * 7)}" height="28" rx="14" fill="rgba(0,60,50,0.21)"/><text x="${(i % 2) * 140 + 22}" y="${39 + Math.floor(i / 2) * 48}" ${tx} font-size="12">${esc(c.slice(0, 15))}</text></g>`).join(""));
-    case "suscripciones": if (!D.subs.length) return svg(`<g class="a-spin"><circle cx="70" cy="85" r="40" ${st}/><path d="M70 45a40 40 0 0 1 38 28" ${st} stroke-width="6"/></g><g class="a-spin"><circle cx="210" cy="85" r="40" ${st}/><path d="M210 45a40 40 0 0 1 38 28" ${st} stroke-width="6"/></g>`);
-      return svg(D.subs.slice(0, 4).map((s, i) => `<g class="a-slide" ${ix(i)}><text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(s[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(s[1])}</text></g>`).join(""));
-    case "diario": return svg((D.log.length ? D.log : ["09:12 sesion · Ordenador", "09:13 sync · 2 enviados", "12:40 actividad · Alta", "18:05 sync · 1 recibido", "21:30 sesion · Móvil"]).slice(0, 5).map((l, i) => `<text class="a-type" ${ix(i)} x="12" y="${30 + i * 30}" fill="rgba(0,60,50,0.47)" font-family="ui-monospace,monospace" font-size="13">${esc(l.slice(0, 34))}</text>`).join(""));
-    case "sincro": { let s = ""; for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 6 * Math.sqrt(i); s += `<circle class="a-pulse" style="--i:${i % 12}" cx="${140 + r * Math.cos(a) * 1.6}" cy="${85 + r * Math.sin(a)}" r="2" fill="rgba(0,60,50,${0.18 + (i % 5) * 0.08})"/>`; } return svg(`<g class="a-spin-slow">${s}</g>`); }
-  }
-  return "";
-}
-
-function datos() {
-  const E = S.E, now = new Date(), y = now.getFullYear();
-  const Y = E.year(y), mt = Y.months.filter((m) => !m.fut);
-  const gasCat = new Map(); for (const x of E.L) if (x.y === y && E.isGas(x)) gasCat.set(x.categoria || "Otros", (gasCat.get(x.categoria || "Otros") || 0) + x.imp);
-  const totG = [...gasCat.values()].reduce((a, b) => a + b, 0) || 1;
-  const cats = [...gasCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, v]) => [n, v / totG]);
-  const resto = 1 - cats.reduce((s, c) => s + c[1], 0); if (resto > 0.01) cats.push(["Resto", resto]);
-  const maxG = Math.max(1, ...mt.map((m) => m.gas));
-  const ev0 = S.recs.filter((r) => r.tipo === "diario").sort((a, b) => (a.id < b.id ? 1 : -1))[0]?.items, ev = (Array.isArray(ev0) ? ev0 : []).filter((e) => e && typeof e === "object").slice(-5).reverse();
-  return {
-    mesTxt: MESES[now.getMonth()].toUpperCase() + " · GASTOS " + eur(mt[mt.length - 1]?.gas || 0),
-    pat: eur(E.patrimonioDay(E.today)), aho: eur(mt.reduce((s, m) => s + m.aho, 0)),
-    cats: cats.length ? cats : [["", 1]], ent: [...new Set(S.cat.cuentas.map((c) => c.entidad || c.nombre))].filter(Boolean),
-    serie: mt.map((m) => m.pfin).filter((v) => v != null), bars: mt.map((m) => m.gas / maxG),
-    salud: (() => { try { return Math.max(0, Math.min(1, S.kpiCache?.get(`${y}`)?.salud ?? 0.6)); } catch { return 0.6; } })(),
-    eur: (() => { const v = Number(S.cat.ajustes.hipotecas?.euribor?.valor ?? 3.314); return (Number.isFinite(v) ? v : 3.314).toFixed(3).replace(".", ",") + " %"; })(),
-    ctas: E.cuentas.filter((c) => c.estado !== "Baja").map((c) => [String(c.nombre ?? "").slice(0, 22), eur(c.saldo)]),
-    conc: S.cat.conceptos.map((c) => c.nombre), subs: (E.subsActivas || []).map((s) => [String(s.nombre ?? "").slice(0, 22), eur(s.mensual || 0) + "/mes"]),
-    log: ev.map((e) => `${String(e.t || "").slice(11, 16)} ${e.k}${e.desc ? " · " + e.desc : ""}`),
-  };
+function datos() {   // datos de las tarjetas rápidas (patrimonio de hoy y ahorro del año)
+  const E = S.E, y = new Date().getFullYear(), mt = E.year(y).months.filter((m) => !m.fut);
+  return { pat: eur(E.patrimonioDay(E.today)), aho: eur(mt.reduce((s, m) => s + m.aho, 0)) };
 }
 
 export function renderMenu(view) {
@@ -135,14 +76,13 @@ export function renderMenu(view) {
     const q = filtro.trim().toLowerCase();
     let list = TILES.filter(([, a, b]) => !q || `${a} ${b}`.toLowerCase().includes(q));
     if (orden === "alfa") list = [...list].sort((x, y) => `${x[1]} ${x[2]}`.localeCompare(`${y[1]} ${y[2]}`, "es"));
-    $("#mn-grid").innerHTML = list.map(([k, a, b, href]) => `<a class="mn-tile" href="${href}"><div class="mn-prev">${deco(k, D)}<span class="mn-ico">${ico(k)}</span></div><div class="mn-lab">${esc(a)}${b ? ` <em>·</em> ${esc(b)}` : ""}</div></a>`).join("") || `<p class="mn-empty">Ninguna sección coincide con «${esc(filtro)}».</p>`;
+    const tile = ([k, a, b, href]) => `<a class="mn-tile g-${GRUPO[k] || "dia"}" data-k="${k}" href="${href}"><div class="mn-prev" aria-hidden="true"><span class="mn-ico">${ico(k, 22)}</span></div><div class="mn-txt"><div class="mn-lab">${esc(a)}${b ? ` <em>·</em> ${esc(b)}` : ""}</div><div class="mn-sub">${esc(DESC[k] || "")}</div></div>${CHEV}</a>`;
+    // Por secciones y sin búsqueda: agrupado con su título; si no, una sola lista
+    $("#mn-grid").innerHTML = !list.length ? `<p class="mn-empty">Ninguna sección coincide con «${esc(filtro)}».</p>`
+      : orden === "seccion" && !q ? GRUPOS.map(([g, t, ks]) => { const xs = list.filter((x) => ks.includes(x[0])); return xs.length ? `<section class="mn-sec g-${g}"><h2 class="mn-gh">${t}</h2><div class="mn-gg">${xs.map(tile).join("")}</div></section>` : ""; }).join("")
+      : `<section class="mn-sec"><div class="mn-gg">${list.map(tile).join("")}</div></section>`;
   };
   pinta();
-  // Efecto de profundidad: el dibujo se desplaza hacia donde está el ratón (hasta 14 px)
-  const grid = $("#mn-grid");
-  grid.addEventListener("pointermove", (e) => { const t = e.target.closest(".mn-tile"); if (!t || e.pointerType !== "mouse") return; const r = t.getBoundingClientRect();
-    t.style.setProperty("--dx", `${(((e.clientX - r.left) / r.width) - 0.5) * 28}px`); t.style.setProperty("--dy", `${(((e.clientY - r.top) / r.height) - 0.5) * 20}px`); });
-  grid.addEventListener("pointerout", (e) => { const t = e.target.closest(".mn-tile"); if (t && !t.contains(e.relatedTarget)) { t.style.removeProperty("--dx"); t.style.removeProperty("--dy"); } });
   // «Anotar» y la última anotación se abren en ventana emergente, sin salir del menú
   // (#view es persistente: el oyente se pone una sola vez y solo actúa sobre los enlaces del menú)
   if (!view._mnClick) { view._mnClick = true; view.addEventListener("click", (e) => { const a = e.target.closest('.mn a[href="#anotar"], .mn a[data-edit], .mn-gridwrap a[href="#anotar"]'); if (!a) return; e.preventDefault(); a.dataset.edit ? ctx.editar(a.dataset.edit) : ctx.anotar(); }); }
