@@ -21,7 +21,7 @@ const nOcultos = (key, nombres) => { const h = ocultos(key); return nombres.filt
 export function combo(spec) {
   const id = "ch" + ++seq; const series = [...(spec.bars || []), ...(spec.lines || [])];
   const key = `${ruta()}|c|${spec.key ?? series.map((x) => x.name).join("+")}`;
-  SPECS.set(id, { t: "combo", spec, key });
+  SPECS.set(id, { t: "combo", spec, key, at: Date.now() });
   return `<div class="chart" data-c="${id}"><div class="legend">${comboLegend(spec, key)}</div><div class="cbody" style="height:${spec.height || 230}px"></div><div class="tip"></div></div>`;
 }
 function comboLegend(spec, key) {
@@ -63,7 +63,7 @@ function donutInner(all, opts, key) {
 export function donut(items, opts = {}) {
   const all = prepDonut(items); if (!all.reduce((s, i) => s + i.v, 0)) return `<p class="hint">Sin datos en el periodo.</p>`;
   const id = "ch" + ++seq, key = `${ruta()}|d|${opts.key ?? opts.center ?? ""}`;
-  const r = donutInner(all, opts, key); SPECS.set(id, { t: "donut", all, opts, key });
+  const r = donutInner(all, opts, key); SPECS.set(id, { t: "donut", all, opts, key, at: Date.now() });
   return `<div class="donut chart" data-c="${id}">${r.html}</div>`;
 }
 const SPECS = new Map();
@@ -118,7 +118,7 @@ function drawCombo(el, full, key, force) {
   };
   const hide = () => { tip.style.display = "none"; guide.setAttribute("opacity", 0); s.querySelectorAll(".hl").forEach((b) => b.classList.remove("hl")); };
   s.addEventListener("pointermove", show); s.addEventListener("pointerdown", show); s.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch") hide(); });
-  el._hide = hide; if (!el._doc) { el._doc = 1; document.addEventListener("pointerdown", (ev) => { if (!el.contains(ev.target)) el._hide?.(); }); }
+  el._hide = hide;   // lo usa el único oyente de document (ver «hidratación»)
 }
 // ------------------------------------------------------------------ anillo
 function donutSvg(xs, tot, opts, hi) {
@@ -159,17 +159,24 @@ function drawDonut(el, d, force) {
   let a0 = -Math.PI / 2; d.xs.forEach((it) => { it._a0 = a0; it._a1 = a0 + it.p * Math.PI * 2; a0 = it._a1; });
   const pick = (ev) => { const p = ev.target.closest?.("[data-i]"); set(p ? +p.dataset.i : -1, ev); };
   svg.addEventListener("pointermove", pick); svg.addEventListener("pointerdown", pick); svg.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch") set(-1); });
-  el._hide = () => set(-1); if (!el._doc) { el._doc = 1; document.addEventListener("pointerdown", (ev) => { if (!el.contains(ev.target)) el._hide?.(); }); }
+  el._hide = () => set(-1);
   el.querySelectorAll("li[data-i]").forEach((li) => { li.addEventListener("pointerenter", (ev) => set(+li.dataset.i, ev)); li.addEventListener("pointermove", (ev) => set(+li.dataset.i, ev)); li.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch") set(-1); }); li.addEventListener("pointerdown", (ev) => set(+li.dataset.i, ev)); });
 }
 // ------------------------------------------------------------------ hidratación automática y redibujo al cambiar el ancho
+// Sin fugas: un solo oyente en document para cerrar las etiquetas de todos los gráficos (antes, uno por gráfico dibujado,
+// que nunca se quitaba), se deja de observar el tamaño de los gráficos retirados de la pantalla y se olvidan las
+// especificaciones de gráficos que nunca llegaron a pintarse.
+const observados = new Set();
 function hydrate(root) {
   root.querySelectorAll?.(".chart[data-c]").forEach((el) => {
-    if (!el._spec) { el._spec = SPECS.get(el.dataset.c); SPECS.delete(el.dataset.c); if (!el._spec) return; if (el._spec.t === "combo") ro.observe(el); }
+    if (!el._spec) { el._spec = SPECS.get(el.dataset.c); SPECS.delete(el.dataset.c); if (!el._spec) return; if (el._spec.t === "combo") { ro.observe(el); observados.add(el); } }
     el._spec.t === "combo" ? drawCombo(el, el._spec.spec, el._spec.key) : drawDonut(el, el._spec);
   });
+  for (const el of observados) if (!el.isConnected) { ro.unobserve(el); observados.delete(el); }
+  const viejo = Date.now() - 60000; for (const [id, sp] of SPECS) if (sp.at < viejo) SPECS.delete(id);
 }
-const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver((es) => es.forEach((e) => e.target._spec && drawCombo(e.target, e.target._spec.spec, e.target._spec.key))) : { observe() {} };
+if (typeof document !== "undefined") document.addEventListener("pointerdown", (ev) => { for (const el of document.querySelectorAll(".chart[data-c]")) if (el._hide && !el.contains(ev.target)) el._hide(); });
+const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver((es) => es.forEach((e) => e.target._spec && drawCombo(e.target, e.target._spec.spec, e.target._spec.key))) : { observe() {}, unobserve() {} };
 if (typeof MutationObserver !== "undefined") { let q = false; new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; hydrate(document); }); }).observe(document.documentElement, { childList: true, subtree: true }); }
 // ------------------------------------------------------------------ versiones estáticas para el informe PDF
 export function staticCombo(spec, W = 680) {

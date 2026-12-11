@@ -35,7 +35,7 @@ export function renderHome(view) {
     ${kpi("Día con más gasto", Ys.dmax ? fdate(Ys.dmax.fecha) : "—", Ys.dmax ? eur(Ys.dmax.v) : "", "", "#D92D20")}
     ${kpi("Cuentas activas", E.cuentas.filter((c) => c.estado === "Activa").length, `${E.cuentas.filter((c) => c.estado === "Suspendida").length} suspendidas · ${E.cuentas.filter((c) => c.estado === "Baja").length} de baja`)}
     ${kpi("Suscripciones activas", E.subsActivas.length, `${eur(E.subsMes)} al mes · ${eur(E.subsAno)} al año`)}
-    ${kpi(`Presupuesto ${B.para}`, eur(B.total), `Incluye margen de ${pc(B.margen, 0)}`, "", "#FF6A13")}
+    ${kpi(`Presupuesto ${esc(B.para)}`, eur(B.total), `Incluye margen de ${pc(B.margen, 0)}`, "", "#FF6A13")}
   </div>
   <h1 class="sec">Resumen de ${MESES[cm].toLowerCase()} ${now.getFullYear()}</h1>
   <div class="grid kpis k5">

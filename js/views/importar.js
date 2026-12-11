@@ -40,7 +40,7 @@ function prepararLectura() {
   const cands = L.tablas.map((t, i) => ({ i, m: detectarColumnas(t.filas), n: t.filas.length })).sort((a, b) => (!!b.m - !!a.m) || b.n - a.n);
   IM.tabla = cands[0].i;
   const t = L.tablas[IM.tabla], guardado = S.cat.ajustes.extractos?.mapeos?.[IM.cuenta];
-  IM.mapeo = guardado && firma(t.filas, guardado.cabecera) === guardado.firma ? { ...guardado } : cands[0].m || { cabecera: 0, fecha: 0, textos: [1], importe: 2, cargo: -1, abono: -1, saldo: -1, invertir: false };
+  IM.mapeo = guardado && Number.isInteger(guardado.cabecera) && guardado.firma && firma(t.filas, guardado.cabecera) === guardado.firma ? { ...guardado } : cands[0].m || { cabecera: 0, fecha: 0, textos: [1], importe: 2, cargo: -1, abono: -1, saldo: -1, invertir: false };
   recalcular();
 }
 // Rehace la lista de movimientos (columnas → movimientos → conceptos → duplicados), conservando lo que el usuario haya cambiado
@@ -76,7 +76,7 @@ function pasoColumnas(el, view, t) {
   const prev = IM.movs ? IM.movs.slice(0, 5) : [];
   el.innerHTML = card("2. Columnas del extracto", `${IM.lectura.tablas.length > 1 ? `<label class="f"><span>Hoja o tabla</span><select id="im-tab">${opt(IM.lectura.tablas.map((x, i) => [String(i), `${x.nombre} (${x.filas.length} filas)`]), String(IM.tabla))}</select></label>` : ""}
     <div class="grid three im-cols">
-      <label class="f"><span>Fila de títulos</span><input id="im-cab" type="number" min="1" max="${t.filas.length}" value="${M.cabecera + 1}"></label>
+      <label class="f"><span>Fila de títulos</span><input id="im-cab" type="number" min="1" max="${t.filas.length}" value="${esc(M.cabecera + 1)}"></label>
       <label class="f"><span>Fecha</span>${sel("im-fecha", M.fecha, null)}</label>
       <label class="f"><span>Saldo (opcional)</span>${sel("im-saldo", M.saldo)}</label>
       <label class="f"><span>Importe con signo</span>${sel("im-imp", M.importe, "— uso cargo y abono —")}</label>
@@ -87,7 +87,7 @@ function pasoColumnas(el, view, t) {
     ${IM.descartadas.length ? `<details class="mt"><summary>${IM.descartadas.length} fila${IM.descartadas.length === 1 ? "" : "s"} no se han podido leer</summary><ul class="hint">${IM.descartadas.slice(0, 30).map((d) => `<li>Fila ${d.fila}: ${esc(d.motivo)} (${esc(d.datos)})</li>`).join("")}</ul></details>` : ""}
     <p class="hint">Las columnas se recuerdan para la próxima importación de esta cuenta.</p>`);
   const upd = () => { const g = (id) => { const v = $(id)?.value; return v === "" || v == null ? -1 : +v; };
-    Object.assign(IM.mapeo, { cabecera: Math.max(0, (+$("#im-cab").value || 1) - 1), fecha: g("#im-fecha"), saldo: g("#im-saldo"), importe: g("#im-imp"), cargo: g("#im-cargo"), abono: g("#im-abono"),
+    Object.assign(IM.mapeo, { cabecera: Math.max(0, Math.floor(+$("#im-cab").value || 1) - 1), fecha: g("#im-fecha"), saldo: g("#im-saldo"), importe: g("#im-imp"), cargo: g("#im-cargo"), abono: g("#im-abono"),
       textos: $$(".im-txt input:checked").map((i) => +i.value), invertir: $("#im-inv").checked }); recalcular(); renderImportar(view); };
   $$("#im-paso2 select, #im-paso2 input").forEach((i) => i.id !== "im-tab" && (i.onchange = upd));
   $("#im-tab") && ($("#im-tab").onchange = (e) => { IM.tabla = +e.target.value; IM.mapeo = detectarColumnas(IM.lectura.tablas[IM.tabla].filas) || { cabecera: 0, fecha: 0, textos: [1], importe: 2, cargo: -1, abono: -1, saldo: -1, invertir: false }; recalcular(); renderImportar(view); });
@@ -134,10 +134,11 @@ async function guardar() {
   const old = S.recs.find((r) => r.id === "aj-extractos");
   recs.push({ id: "aj-extractos", tipo: "ajuste", clave: "extractos", reglas, mapeos, anulado: false, ...(old?.creado ? { creado: old.creado } : {}) });
   const n = inc.length, cta = IM.cuenta;
+  // La revisión del extracto solo se borra cuando lo importado ya está guardado (si el guardado falla, no se pierde)
+  try { await ctx.save(recs, { log: false }); } catch { return; }
   Object.assign(IM, { archivo: null, lectura: null, movs: null, mapeo: null, error: "" });
   logEvent("actividad", { accion: "Importación de extracto", tipo: "registro", desc: `${n} movimientos en ${cta}` });
   location.hash = "#/movimientos";
-  await ctx.save(recs, { log: false });
   toast(`${n} movimiento${n === 1 ? "" : "s"} importado${n === 1 ? "" : "s"} en ${cta}`);
 }
 // Gestión de reglas (Ajustes): lista con borrado

@@ -55,7 +55,7 @@ function periodicos(el, view) {
   mountTable($("#pv-all"), { rows: ser, search: true, sort: { k: "anual", d: -1 }, cols: [{ k: "titulo", t: "Serie", f: (v, r) => `<b>${esc(v)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)}</small>` }, { k: "periodo", t: "Periodicidad" },
     { k: "importe", t: "Importe", a: "r", f: (v, r) => `<span style="color:${r.signo > 0 ? "#003C32" : ""}">${r.signo > 0 ? "+" : "−"}${eur(v)}</span>${r.fijo ? "" : "<small>medio</small>"}` }, { k: "anual", t: "Al año", a: "r", s: (r) => anual(r), f: (v, r) => eur(anual(r)) },
     { k: "ultima", t: "Último", f: (v) => fdate(v) }, { k: "estado", t: "Estado", s: (r) => (r.activa ? 0 : 1), f: (v, r) => (r.sub ? chip("Suscripción", "i") : r.activa ? chip("Activa", "i") : chip("Terminada", "g")) }] });
-  $$("[data-ign]").forEach((b) => (b.onclick = () => { localStorage.setItem("cf-per-ign", JSON.stringify([...ign(), b.dataset.ign])); periodicos(el, view); }));
+  $$("[data-ign]").forEach((b) => (b.onclick = () => { localStorage.setItem("cf-per-ign", JSON.stringify([...new Set([...ign(), b.dataset.ign])])); periodicos(el, view); }));
   $("#pv-ig0") && ($("#pv-ig0").onclick = () => { localStorage.removeItem("cf-per-ign"); periodicos(el, view); });
   $$("[data-alta]").forEach((b) => (b.onclick = async () => {
     const s = nuevos.find((x) => x.key === b.dataset.alta); const pago = { Mensual: "Mensual", Bimestral: "Bimestral", Trimestral: "Trimestral", Semestral: "Semestral", Anual: "Anual" }[s.periodo];

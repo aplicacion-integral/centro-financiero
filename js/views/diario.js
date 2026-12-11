@@ -5,15 +5,16 @@ import { journalEvents, journalReport } from "../report.js";
 
 const D = { tipo: "todo", desde: "", hasta: "", dev: "" };
 const TIPOS = [["todo", "Todo"], ["accesos", "Accesos"], ["sync", "Sincronización OneDrive"], ["excel", "Sincronización Excel"], ["actividad", "Actividad"], ["errores", "Solo errores"]];
-const KIND = { sesion: "accesos", login: "sync", sync: "sync", compactacion: "sync", "sync-error": "sync", excel: "excel", "excel-error": "excel", actividad: "actividad", importacion: "actividad" };
-const dur = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : s >= 60 ? `${Math.round(s / 60)} min` : `${s || 0} s`);
+const KIND = { error: "sync", sesion: "accesos", login: "sync", sync: "sync", compactacion: "sync", "sync-error": "sync", excel: "excel", "excel-error": "excel", actividad: "actividad", importacion: "actividad" };
+const dur = (s) => (s = Number(s) || 0, s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`);
 const hora = (t) => new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 function detalle(e) {
   switch (e.k) {
     case "sesion": return `Sesión en ${esc(e.disp)} · de ${hora(e.inicio)} a ${hora(e.fin)} · <b>${dur(e.activo)}</b> activa`;
     case "login": return `Inicio de sesión de Microsoft: <b>${esc(e.cuenta || "")}</b>`;
-    case "sync": return `Sincronización correcta: ${e.sent || 0} enviados, ${e.got || 0} recibidos`;
-    case "compactacion": return `Archivo compactado: ${e.paquetes || 0} paquetes actualizados, ${e.retirados || 0} archivos sueltos retirados de OneDrive`;
+    case "sync": return `Sincronización correcta: ${esc(e.sent ?? 0)} enviados, ${esc(e.got ?? 0)} recibidos`;
+    case "compactacion": return `Archivo compactado: ${esc(e.paquetes ?? 0)} paquetes actualizados, ${esc(e.retirados ?? 0)} archivos sueltos retirados de OneDrive`;
+    case "error": return `<span style="color:${RED}">${esc(e.error)}</span>`;
     case "sync-error": return `<span style="color:${RED}">${esc(e.error)}</span>`;
     case "excel": return `Importado <b>${esc(e.archivo)}</b>: ${esc(e.resumen || "")}`;
     case "excel-error": return `<span style="color:${RED}">${esc(e.archivo ? e.archivo + ": " : "")}${esc(e.error)}</span>`;
@@ -21,7 +22,7 @@ function detalle(e) {
     default: return `${esc(e.desc || "")}${e.cambios?.length ? `<small>${e.cambios.map((c) => `${esc(c.campo)}: ${esc(c.antes)} → ${esc(c.despues)}`).join(" · ")}</small>` : ""}`;
   }
 }
-const label = { sesion: ["Acceso", "s"], login: ["Inicio de sesión", "s"], sync: ["OneDrive", "i"], "sync-error": ["Error OneDrive", "g"], compactacion: ["Archivo", "i"], excel: ["Excel", "i"], "excel-error": ["Error Excel", "g"], actividad: ["Actividad", "n"], importacion: ["Importación", "n"] };
+const label = { error: ["Error de la aplicación", "g"], sesion: ["Acceso", "s"], login: ["Inicio de sesión", "s"], sync: ["OneDrive", "i"], "sync-error": ["Error OneDrive", "g"], compactacion: ["Archivo", "i"], excel: ["Excel", "i"], "excel-error": ["Error Excel", "g"], actividad: ["Actividad", "n"], importacion: ["Importación", "n"] };
 export function renderDiario(view) {
   const all = journalEvents();
   let ev = all;
@@ -33,7 +34,7 @@ export function renderDiario(view) {
   view.innerHTML = `<div class="pagehead"><h1>Diario del sistema</h1><button class="pri" id="d-pdf">Descargar informe PDF</button></div>
   <div class="card filtros"><div class="filters f4">
     <label class="sel">Ver <select id="d-t">${opt(TIPOS, D.tipo)}</select></label>
-    <label class="sel">Desde <input type="date" id="d-d" value="${D.desde}"></label><label class="sel">Hasta <input type="date" id="d-h" value="${D.hasta}"></label>
+    <label class="sel">Desde <input type="date" id="d-d" value="${esc(D.desde)}"></label><label class="sel">Hasta <input type="date" id="d-h" value="${esc(D.hasta)}"></label>
     <label class="sel">Dispositivo <select id="d-v">${opt(devs, D.dev, "Todos")}</select></label></div></div>
   <div class="grid kpis k5">${kpi("Sesiones", ses.length, dur(ses.reduce((s, e) => s + (e.activo || 0), 0)) + " de uso activo")}${kpi("Desde el móvil", ses.filter((e) => /^(Móvil|Tableta)/.test(e.disp)).length)}${kpi("Desde el ordenador", ses.filter((e) => /^Ordenador/.test(e.disp)).length)}
     ${kpi("Errores de OneDrive", ev.filter((e) => e.k === "sync-error").length, "", ev.some((e) => e.k === "sync-error") ? RED : OK)}${kpi("Errores del Excel", ev.filter((e) => e.k === "excel-error").length, "", ev.some((e) => e.k === "excel-error") ? RED : OK)}${kpi("Actividades", ev.filter((e) => e.k === "actividad" || e.k === "importacion").length)}</div>

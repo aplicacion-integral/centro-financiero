@@ -24,7 +24,10 @@ export async function leerArchivo(file) {
 }
 export function csv(txt) {
   const lineas = txt.replace(/\r\n?/g, "\n").split("\n").filter((l) => l.trim()).slice(0, 40);
-  const cuenta = (l, d) => { let n = 0, q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === d && !q) n++; } return n; };
+  // Las comillas solo abren un campo entrecomillado al principio del campo (RFC 4180); en medio («O"DONNELL») son texto
+  const cuenta = (l, d) => { let n = 0, q = false, vacio = true; for (let i = 0; i < l.length; i++) { const ch = l[i];
+    if (q) { if (ch === '"') { if (l[i + 1] === '"') i++; else q = false; } continue; }
+    if (ch === '"' && vacio) { q = true; vacio = false; } else if (ch === d) { n++; vacio = true; } else if (ch !== " " && ch !== "\t") vacio = false; } return n; };
   // separador: el que aparece un número de veces más constante (y mayor) en las primeras líneas
   const sep = [";", "\t", ",", "|"].map((d) => { const c = lineas.map((l) => cuenta(l, d)); const moda = c.sort((a, b) => c.filter((x) => x === b).length - c.filter((x) => x === a).length)[0];
     return { d, moda, k: lineas.filter((l) => cuenta(l, d) === moda).length }; }).filter((x) => x.moda > 0).sort((a, b) => b.k - a.k || b.moda - a.moda)[0]?.d || ";";
@@ -32,7 +35,7 @@ export function csv(txt) {
   for (let i = 0; i < txt.length; i++) {
     const ch = txt[i];
     if (q) { if (ch === '"') { if (txt[i + 1] === '"') { campo += '"'; i++; } else q = false; } else campo += ch; continue; }
-    if (ch === '"') q = true; else if (ch === sep) { fila.push(campo); campo = ""; }
+    if (ch === '"' && !campo.trim()) { q = true; campo = ""; } else if (ch === sep) { fila.push(campo); campo = ""; }
     else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; fila.push(campo); filas.push(fila); fila = []; campo = ""; }
     else campo += ch;
   }
@@ -100,7 +103,7 @@ export function parseImporte(v) {
   const c = s.lastIndexOf(","), p = s.lastIndexOf(".");
   if (c >= 0 && p >= 0) s = c > p ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   else if (c >= 0) s = s.replace(/\.(?=\d{3})/g, "").replace(",", ".");
-  else if (p >= 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  else if (p >= 0 && /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");   // 1.234 son miles; 0.125 es 0,125
   if (!/^\d+(\.\d+)?$/.test(s)) return null;
   const n = Number(s); return neg ? -n : n;
 }
@@ -149,12 +152,15 @@ export function sugerirConcepto(mov, reglas, idx, conceptosValidos) {
   return { concepto: "", origen: "" };
 }
 // Emparejamiento con lo ya anotado en la cuenta: mismo importe con signo y fecha a ±3 días; cada anotación cuenta una vez
+// (se indexa lo anotado por importe en céntimos: antes se recorría toda la cuenta por cada movimiento del extracto)
 export function marcarDuplicados(movs, E, cuenta, dias = 3) {
   const usados = new Set(), ya = E.L.filter((x) => x.cuenta === cuenta), refs = new Set(ya.map((x) => x.r.ext).filter(Boolean));
   const d = (a, b) => Math.abs((Date.parse(a) - Date.parse(b)) / 86400000);
+  const porImp = new Map(); ya.forEach((x, i) => { const k = Math.round(x.flow * 100); if (!porImp.has(k)) porImp.set(k, []); porImp.get(k).push(i); });
   for (const m of movs) {
     if (m.ext && refs.has(m.ext)) { m.dup = { motivo: "Importado antes desde un extracto" }; continue; }
-    const c = ya.filter((x) => !usados.has(x.id) && Math.abs(x.flow - m.importe) < 0.005 && d(x.fecha, m.fecha) <= dias).sort((a, b) => d(a.fecha, m.fecha) - d(b.fecha, m.fecha))[0];
+    const k = Math.round(m.importe * 100), idx = [...(porImp.get(k - 1) || []), ...(porImp.get(k) || []), ...(porImp.get(k + 1) || [])].sort((a, b) => a - b);
+    const c = idx.map((i) => ya[i]).filter((x) => !usados.has(x.id) && Math.abs(x.flow - m.importe) < 0.005 && d(x.fecha, m.fecha) <= dias).sort((a, b) => d(a.fecha, m.fecha) - d(b.fecha, m.fecha))[0];
     if (c) { usados.add(c.id); m.dup = { id: c.id, motivo: `Ya anotado el ${c.fecha.split("-").reverse().join("/")} (${c.r.titulo || c.concepto})` }; }
   }
   return movs;

@@ -5,6 +5,7 @@ import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi, toast } from
 const F = { tipo: "todos", fv: "", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false, vista: "mes", show: 300, sel: false };
 // Estado de la tabla (grupos plegados, búsqueda, orden): se conserva aunque la vista se vuelva a dibujar
 let T = { vista: null, st: {} }; const SEL = new Set();
+let FABIERTO = false;   // panel de filtros desplegado en el móvil (en pantallas anchas se ve siempre)
 const VISTAS = [["lista", "Lista completa"], ["dia", "Por días"], ["mes", "Por meses"], ["cuenta", "Por cuenta"], ["concepto", "Por concepto"], ["categoria", "Por categoría"], ["tr", "Por transacción"]];
 // líneas compactas para otras vistas (inicio, conceptos…)
 export function recLine(r) {
@@ -16,7 +17,7 @@ export function recLine(r) {
 }
 // Distintivo F / V (fijo o variable); en cursiva cuando se deduce de la periodicidad del concepto
 export const fvChip = (r) => (r.fv ? `<span class="fvb ${r.fv === "Fijo" ? "f" : "v"}${r.fvAuto ? " auto" : ""}" title="${r.fv}${r.fvAuto ? " (según la periodicidad del concepto)" : " (marcado en el movimiento)"}">${r.fv[0]}</span>` : "");
-export const listHtml = (rs) => (rs.length ? `<ul class="rows items">${rs.map(recLine).join("")}</ul>` : `<p class="hint">No hay anotaciones.</p>`);
+export const listHtml = (rs) => (rs.length ? `<ul class="rows items">${rs.map(recLine).join("")}</ul>` : `<p class="hint vacio">No hay anotaciones.</p>`);
 export function bindItems(el = document) { el.querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = (e) => { if (e.target.closest("input")) return; ctx.editar(li.dataset.id); })); }
 
 function allRows() {
@@ -48,9 +49,11 @@ export function renderMovs(view) {
   const trs = [...new Set(all.map((r) => r.tr))].sort();
   const nInc = all.filter((r) => r.control !== "OK").length;
   const activos = Object.values(F).some((v, i) => false) || F.trans || F.cuenta || F.concepto || F.categoria || F.mes || F.desde || F.hasta || F.incid || F.fv || F.tipo !== "todos";
+  const nAct = [F.trans, F.cuenta, F.concepto, F.categoria, F.mes || F.desde || F.hasta, F.incid, F.fv, F.tipo !== "todos"].filter(Boolean).length;
   view.innerHTML = `<div class="pagehead"><h1>Registro contable</h1><div class="btns" style="margin:0"><button id="m-sel" class="${F.sel ? "pri" : ""}">${F.sel ? "Terminar selección" : "☐ Seleccionar"}</button><a class="btn" href="#/importar">Importar extracto</a><button class="pri" id="m-new">+ Anotar</button></div></div>
   ${F.sel ? `<div class="selbar"><b id="sel-n">${SEL.size} seleccionado${SEL.size === 1 ? "" : "s"}</b><button id="sel-all">Seleccionar los ${rs.length} que se ven</button><button id="sel-none">Quitar selección</button><button class="danger" id="sel-del">Eliminar seleccionados</button></div>` : ""}
-  <div class="card filtros">
+  <details class="card filtros fpanel" id="f-panel" ${window.innerWidth >= 760 || FABIERTO ? "open" : ""}>
+    <summary><span class="fp-t">Filtros</span>${nAct ? `<em class="fp-n" title="Filtros activos">${nAct}</em>` : ""}<small class="fp-v">${esc(VISTAS.find((v) => v[0] === F.vista)?.[1] || "")} · ${rs.length.toLocaleString("es-ES")} registro${rs.length === 1 ? "" : "s"}</small></summary>
     <div class="filters f6">
       <label class="sel">Tipo <select id="f-tipo">${opt([["todos", "Todo"], ["registro", "Movimientos"], ["operacion", "Operaciones de inversión"], ["valoracion", "Valoraciones"]], F.tipo)}</select></label>
       <label class="sel">Transacción <select id="f-tr">${opt(trs, F.trans, "Todas")}</select></label>
@@ -64,7 +67,7 @@ export function renderMovs(view) {
       <label class="sel">Ver <select id="f-v">${opt(VISTAS, F.vista)}</select></label>
       <label class="chk"><input type="checkbox" id="f-inc" ${F.incid ? "checked" : ""}> Solo con incidencias (${nInc})</label>
       ${activos ? `<button id="f-clr" class="mini">Quitar filtros</button>` : ""}
-    </div></div>
+    </div></details>
   <div class="grid kpis k5">${kpi("Registros", rs.length.toLocaleString("es-ES"))}${kpi("Ingresos", eur(sum("ing")), "Sin no procesables", OK)}${kpi("Gastos", eur(sum("gas")), "Sin no procesables", RED, "#D92D20")}${kpi("Entradas en cuentas", eur(ent), "Incluye traspasos")}${kpi("Salidas de cuentas", eur(sal), "Incluye traspasos")}</div>
   <div id="mv"></div>`;
   const wide = window.innerWidth >= 760;
@@ -91,10 +94,11 @@ export function renderMovs(view) {
     const groups = new Map(); const lim = rs.slice(0, F.show);
     lim.forEach((r) => { const k = keyF ? keyF(r) : "Todos"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const ks = [...groups.keys()].sort(keyF ? ordF : () => 0);
-    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? gchk(k) + labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${esc(r.id)}">${rchk(r.id)}<div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${esc(r.hora || "")}${clip(r.id)}</small></div>${fvChip(r)}<span class="amt" style="color:${r.neutral ? "#55595E" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint">No hay registros con estos filtros.</p>`))
+    $("#mv").innerHTML = (rs.length ? ks.map((k) => card(keyF ? gchk(k) + labF(k, groups.get(k)) : "", `<ul class="rows items">${groups.get(k).map((r) => `<li class="item" data-id="${esc(r.id)}">${rchk(r.id)}<div><b>${esc(r.titulo)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)} · ${fdate(r.fecha)} ${esc(r.hora || "")}${clip(r.id)}</small></div>${fvChip(r)}<span class="amt" style="color:${r.neutral ? "#55595E" : sgn(r.v)}">${r.tipo === "valoracion" ? eur(r.valor) : seur(r.v)}</span>${S.pending.has(r.id) ? '<em class="pend">●</em>' : ""}</li>`).join("")}</ul>`, "day")).join("") : card("", `<p class="hint vacio">No hay registros con estos filtros.</p>`))
       + (rs.length > F.show ? `<div class="btns center"><button id="more-r">Mostrar más (${rs.length - F.show} restantes)</button></div>` : "");
     if (F.sel) $("#mv").querySelectorAll(".item[data-id]").forEach((li) => (li.onclick = (e) => { if (!e.target.closest("input")) toggle(li.dataset.id); })); else bindItems($("#mv")); $("#more-r") && ($("#more-r").onclick = () => { F.show += 300; renderMovs(view); });
   }
+  $("#f-panel").ontoggle = (e) => { if (window.innerWidth < 760) FABIERTO = e.target.open; };
   const ch = (id, k, fn = (e) => e.target.value) => ($(id).onchange = (e) => { if (e.target.type === "date" && (!fechaCompleta(e.target.value) || e.target.value === (F[k] || ""))) return; F[k] = fn(e); F.show = 300; renderMovs(view); });
   ch("#f-tipo", "tipo"); ch("#f-tr", "trans"); ch("#f-fv", "fv"); ch("#f-cta", "cuenta"); ch("#f-con", "concepto"); ch("#f-cat", "categoria"); ch("#f-mes", "mes"); ch("#f-d", "desde"); ch("#f-h", "hasta"); ch("#f-v", "vista"); ch("#f-inc", "incid", (e) => e.target.checked);
   $("#f-clr") && ($("#f-clr").onclick = () => { Object.assign(F, { tipo: "todos", fv: "", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false }); renderMovs(view); });

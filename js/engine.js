@@ -7,7 +7,6 @@ export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.g
 const endOfMonth = (y, m) => iso(new Date(y, m + 1, 0));
 const dayStamp = (f) => stamp(f, "23:59");
 const sum = (a, f = (x) => x) => a.reduce((s, x) => s + (f(x) || 0), 0);
-export const TODAY = () => iso(new Date());
 
 export function engine(recs, cat, nowD = new Date()) {
   const E = { cat };
@@ -134,8 +133,11 @@ export function engine(recs, cat, nowD = new Date()) {
   E.cuentas.forEach((c) => (c.peso = E.patrimonio ? c.saldo / E.patrimonio : null));
   E.capitalTotal = sum(cat.cuentas, (c) => Number(c.capital) || 0);
   // ---------------------------------------------------------------- periodos
-  const inRange = (x, a, b) => x.fecha >= a && x.fecha <= b;
-  E.range = (a, b) => L.filter((x) => inRange(x, a, b));
+  // Movimientos de un periodo: L ordenado por fecha (estable, conserva el orden por instante) y dos búsquedas binarias,
+  // en lugar de recorrer todo el libro en cada consulta (E.year hace 13, E.patrimony una por año)
+  const LF = L.map((x, i) => [x, i]).sort((p, q) => (p[0].fecha < q[0].fecha ? -1 : p[0].fecha > q[0].fecha ? 1 : p[1] - q[1])).map((p) => p[0]);
+  const corte = (f, incl) => { let lo = 0, hi = LF.length; while (lo < hi) { const m = (lo + hi) >> 1; if (incl ? LF[m].fecha <= f : LF[m].fecha < f) lo = m + 1; else hi = m; } return lo; };
+  E.range = (a, b) => (a > b ? [] : LF.slice(corte(a, false), corte(b, true)));
   E.totals = (a, b) => { const xs = E.range(a, b); const ing = round2(sum(xs.filter(isIng), (x) => x.imp)), gas = round2(sum(xs.filter(isGas), (x) => x.imp)); return { ing, gas, aho: round2(ing - gas), n: xs.length, xs }; };
   // Meses transcurridos de un año, con el mismo criterio en toda la aplicación: 12 en años pasados, 0 en futuros y, en el año
   // en curso, los días transcurridos (incluido hoy) ÷ días del año × 12. Así una media mensual no cuenta como entero un mes que
@@ -158,7 +160,7 @@ export function engine(recs, cat, nowD = new Date()) {
     const group = (pred, key) => { const o = Object.create(null); T.xs.filter(pred).forEach((x) => (o[x[key] || "(sin clasificar)"] = (o[x[key] || "(sin clasificar)"] || 0) + x.imp)); return Object.entries(o).map(([k, v]) => ({ k, v: round2(v) })).sort((a, b) => b.v - a.v); };
     const nec = sum(T.xs.filter((x) => isGas(x) && x.bloque === "Necesidad"), (x) => x.imp), des = sum(T.xs.filter((x) => isGas(x) && x.bloque === "Deseo"), (x) => x.imp);
     const mesesTrans = E.mesesDe(y);
-    const topConc = group(isGas, "concepto").slice(0, 8).map((o) => ({ ...o, pct: T.gas ? o.v / T.gas : 0, media: mesesTrans ? o.v / mesesTrans : 0 }));
+    const topConc = group(isGas, "concepto").slice(0, 8).map((o) => ({ ...o, pct: T.gas ? o.v / T.gas : 0, media: mesesTrans ? o.v / Math.max(1, mesesTrans) : 0 }));   // al menos un mes de divisor
     const cuentas = E.cuentas.map((c) => { const si = E.balanceDay(c.nombre, `${y - 1}-12-31`), sf = E.balanceDay(c.nombre, fin); return { nombre: c.nombre, estado: c.estado, tipo: c.tipoCuenta, ini: round2(si), fin: round2(sf), varia: round2(sf - si) }; });
     return { y, ini, fin, ...T, tasa: T.ing > 0 ? T.aho / T.ing : null, months, dmax: dmax ? { fecha: dmax[0], v: round2(dmax[1]) } : null, mmax, pini, pfin, varia: round2(pfin - pini),
       gasCat: group(isGas, "categoria"), ingCat: group(isIng, "categoria"), nec: round2(nec), des: round2(des), sinBloque: round2(T.gas - nec - des), topConc, cuentas, mesesTrans };
@@ -170,7 +172,8 @@ export function engine(recs, cat, nowD = new Date()) {
     return { ...T, dGas: dg ? { fecha: dg[0], v: round2(dg[1]) } : null, dOps: dn ? { fecha: dn[0], v: dn[1] } : null };
   };
   // ---------------------------------------------------------------- conceptos
-  const baseYear = cat.ajustes.presupuesto.anoBase || nowD.getFullYear();
+  const anoBase = (p) => (Number.isInteger(p?.anoBase) ? p.anoBase : nowD.getFullYear());   // nunca un texto: se pinta en varias pantallas
+  const baseYear = anoBase(cat.ajustes.presupuesto);
   const porConcepto = new Map(); for (const x of L) { if (!porConcepto.has(x.concepto)) porConcepto.set(x.concepto, []); porConcepto.get(x.concepto).push(x); }
   E.conceptos = cat.conceptos.map((c) => {
     const xs = porConcepto.get(c.nombre) || [];
@@ -204,13 +207,15 @@ export function engine(recs, cat, nowD = new Date()) {
   E.subsAno = round2(sum(E.subsActivas, (s) => s.anual));   // suma de los importes anuales (no «mensual redondeado × 12»)
   E.subFor = (concepto) => E.suscripciones.find((s) => s.estado === "Activa" && s.concepto === concepto) || null;
   // ---------------------------------------------------------------- presupuesto (igual que la hoja Presupuesto)
+  // Gasto por concepto y año, calculado una vez (antes se filtraba todo el libro por cada concepto y año)
+  let gcy = null; const gastoCY = () => { if (!gcy) { gcy = new Map(); for (const x of L) if (isGas(x)) { const k = x.concepto + "\u0001" + x.y; gcy.set(k, (gcy.get(k) || 0) + (x.imp || 0)); } } return gcy; };
   E.budget = (p = cat.ajustes.presupuesto) => {
-    const yb = p.anoBase || nowD.getFullYear(), ini = `${yb}-01-01`, fin = `${yb}-12-31`;
+    const yb = anoBase(p), ini = `${yb}-01-01`, fin = `${yb}-12-31`;
     const fac = yb === nowD.getFullYear() ? 12 / Math.max(E.mesesDe(yb), 1e-9) : 1;   // anualización con el mismo criterio de meses transcurridos
     // Con menos de 3 meses de datos, anualizar multiplica por mucho cualquier gasto suelto (30 € el 1 de enero = 10.950 €):
     // entonces se completa el año con lo gastado el año anterior en la parte del año que aún falta.
     const pocos = yb === nowD.getFullYear() && E.mesesDe(yb) < 3, resto = pocos ? 1 - E.mesesDe(yb) / 12 : 0;
-    const gastoC = (c, y) => sum(L.filter((x) => x.concepto === c && x.y === y && isGas(x)), (x) => x.imp);
+    const gastoC = (c, y) => gastoCY().get(c + "\u0001" + y) || 0;
     const rows = E.conceptos.filter((c) => effects(cat, c).pat === "Resta").map((c) => {
       const real = round2(gastoC(c.nombre, yb)), ant = round2(gastoC(c.nombre, yb - 1));
       const subs = E.suscripciones.filter((s) => s.concepto === c.nombre && s.estado === "Activa");
@@ -261,7 +266,7 @@ export function engine(recs, cat, nowD = new Date()) {
     const rows = Object.create(null); xs.forEach((x) => { const k = keyOf(x); (rows[k] ||= { k, m: Array(12).fill(0), n: 0, ent: 0, sal: 0 }); const v = trans === "No procesable" || trans === "Todas" ? x.flow : x.imp; rows[k].m[x.m] += v; rows[k].n++; if (x.flow > 0) rows[k].ent += x.imp; else rows[k].sal += x.imp; });
     const list = Object.values(rows).map((r) => ({ ...r, m: r.m.map(round2), total: round2(sum(r.m)) })).sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
     const tot = round2(sum(list, (r) => r.total)); list.forEach((r) => (r.pct = tot ? r.total / tot : null));
-    const mesesT = E.mesesDe(y) || 12; list.forEach((r) => (r.media = round2(r.total / mesesT)));
+    const mesesT = Math.max(1, E.mesesDe(y) || 12); list.forEach((r) => (r.media = round2(r.total / mesesT)));
     return { list, tot, col: Array.from({ length: 12 }, (_, m) => round2(sum(list, (r) => r.m[m]))), xs, mesesT };
   };
   // ---------------------------------------------------------------- bancos

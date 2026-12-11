@@ -5,7 +5,13 @@ const nf2 = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFr
 export const eur = (n) => (n == null || isNaN(n) ? "—" : nf2.format(n) + " €");
 export const seur = (n) => (n == null || isNaN(n) ? "—" : (n > 0.004 ? "+" : n < -0.004 ? "−" : "") + nf2.format(Math.abs(n)) + " €");
 export const pct = (n, d = 2) => (n == null || !isFinite(n) ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + new Intl.NumberFormat("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" }).format(Math.abs(n * 100)) + " %");
-export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+// Redondeo a céntimos, mitad hacia fuera y simétrico (−1,005 → −1,01). toPrecision(12) quita el error de representación
+// binaria (2,135 × 100 = 213,49999…) sin tocar valores que de verdad no llegan a la mitad.
+export const round2 = (n) => { n = Number(n); if (!isFinite(n)) return n; const x = Math.round(Number((Math.abs(n) * 100).toPrecision(12))); return (n < 0 ? -x : x) / 100 || 0; };
+// Compara dos versiones de un mismo registro: > 0 si «a» es más reciente que «b». Las fechas se comparan como instantes
+// (no como texto) y, a igualdad, decide el dispositivo, para que todos los dispositivos lleguen al mismo resultado.
+export const compararMod = (a, b) => { const ta = Date.parse(a?.mod) || 0, tb = Date.parse(b?.mod) || 0; if (ta !== tb) return ta - tb;
+  const da = String(a?.dev ?? ""), db = String(b?.dev ?? ""); return da > db ? 1 : da < db ? -1 : 0; };
 export const pad = (n) => String(n).padStart(2, "0");
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -15,7 +21,11 @@ export const stamp = (fecha, hora) => { if (!fecha) return 0; const [y, m, d] = 
 export const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 export const uid = (p) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 export async function hash(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].slice(0, 10).map((x) => x.toString(16).padStart(2, "0")).join(""); }
-export const num = (v) => { if (v === "" || v == null) return null; const n = typeof v === "number" ? v : Number(String(v).replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isFinite(n) ? n : null; };
+// Número escrito por el usuario. El punto solo se toma como separador de miles si todo el número tiene esa forma
+// (1.234 · 12.345,67) y la parte entera no es 0: «0.125» es 0,125 (p. ej., títulos de una criptomoneda), no 125.
+export const num = (v) => { if (v === "" || v == null) return null; if (typeof v === "number") return isFinite(v) ? v : null;
+  let s = String(v).replace(/\s/g, ""); if (/^[-+]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "");
+  const n = s === "" ? NaN : Number(s.replace(",", ".")); return isFinite(n) ? n : null; };
 export const pc = (n, d = 1) => (n == null || !isFinite(n) ? "—" : new Intl.NumberFormat("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" }).format(n * 100) + " %");
 // fetch con tiempo máximo: una petición que no responde se corta y da un error en lugar de dejar la aplicación esperando.
 // Si se pasa "read" ("json" | "buf" | "text"), el cuerpo también se lee dentro del plazo.
@@ -28,6 +38,7 @@ export async function fetchT(url, opt = {}, ms = 30000, read = null) {
     return { r, body };
   } catch (e) {
     if (e.name === "AbortError") { const er = new Error(`sin respuesta en ${Math.round(ms / 1000)} s`); er.timeout = true; throw er; }
+    if (e instanceof TypeError) e.red = true;   // fetch solo lanza TypeError por la red (sin conexión, CORS, bloqueo): se marca
     throw e;
   } finally { clearTimeout(t); }
 }

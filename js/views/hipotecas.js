@@ -55,7 +55,7 @@ const esVar = (r) => r.o.tipo !== "fija";
 
 export async function renderHipotecas(view) {
   const c0 = cfg(), prov = provinciaDe(c0), c = { ...c0, provincia: prov, territorio: PROV_TERR[prov] };
-  const sit = situacion(c), edad = c.edad ?? S.cat.ajustes.indicadores?.edad ?? null;
+  const sit = situacion(c), edad = [c.edad, S.cat.ajustes.indicadores?.edad].find((x) => typeof x === "number" && Number.isFinite(x)) ?? null;
   const eurib = c.euribor || { ...EURIBOR_RESPALDO, origen: "respaldo" }, e = eurib.valor;
   const T = territorio(c.territorio), offs = ofertas(c);
   const perfil = { ingresos: sit.ingresos, otrasDeudas: c.otrasDeudas || 0, ahorro: sit.ahorro, edad, joven: c.joven ?? (edad != null && edad <= 35), plazo: c.plazo, ratioMax: c.ratioMax,
@@ -101,7 +101,7 @@ export async function renderHipotecas(view) {
       <label class="f"><span>Ahorro para la compra (vacío = automático)</span><input name="ahorroManual" inputmode="decimal" placeholder="${round2(Math.max(0, sit.saldo - sit.reserva))}" value="${esc(c.ahorroManual ?? "")}"></label>
       <label class="f"><span>Reserva de seguridad (meses de gasto que no se tocan)</span><input name="reservaMeses" inputmode="decimal" value="${esc(c.reservaMeses ?? "")}"></label>
       <label class="f"><span>Otras deudas al mes (préstamos, tarjetas…)</span><input name="otrasDeudas" inputmode="decimal" value="${esc(c.otrasDeudas || "")}" placeholder="0"></label>
-      <label class="f"><span>Edad del titular de más edad</span><input name="edad" inputmode="numeric" value="${edad ?? ""}" placeholder="Años"></label>
+      <label class="f"><span>Edad del titular de más edad</span><input name="edad" inputmode="numeric" value="${esc(edad ?? "")}" placeholder="Años"></label>
       <label class="f"><span>Endeudamiento máximo</span><select name="ratioMax">${opt([[0.3, "30 % (prudente)"], [0.35, "35 % (habitual)"], [0.4, "40 % (límite alto)"]], c.ratioMax)}</select></label>
       <label class="f"><span>¿Algún titular tiene 35 años o menos?</span><select name="joven">${opt([["", "Según la edad"], ["si", "Sí"], ["no", "No"]], c.joven == null ? "" : c.joven ? "si" : "no")}</select></label>
       <div class="f"><span>Cuentas que cuentan como ahorro (cálculo automático)</span><div class="checks">${[...new Set(sit.ctas.map((k) => k.tipoCuenta || "Ordinaria"))].map((t) => `<label class="chk"><input type="checkbox" name="ahorroTipos" value="${esc(t)}" ${(c.ahorroTipos || AHORRO_TIPOS).includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div></div>
@@ -151,7 +151,7 @@ export async function renderHipotecas(view) {
   $("#hp-ord")?.addEventListener("change", (e) => guardar({ orden: e.target.value }));
   view.querySelectorAll("tr[data-i]").forEach((tr) => tr.addEventListener("click", () => detalle(R[Number(tr.dataset.i)], c, sit)));
   $("#hp-eon").onclick = () => euriborEnLinea();
-  $("#hp-eman").onclick = () => modal("Euríbor a mano", `<form id="em" class="grid2"><label class="f"><span>Valor (%)</span><input name="v" inputmode="decimal" value="${String(eurib.valor).replace(".", ",")}"></label><label class="f"><span>Mes (AAAA-MM)</span><input name="m" value="${esc(eurib.mes || "")}"></label><div class="btns"><button class="pri">Guardar</button></div></form>`,
+  $("#hp-eman").onclick = () => modal("Euríbor a mano", `<form id="em" class="grid2"><label class="f"><span>Valor (%)</span><input name="v" inputmode="decimal" value="${esc(String(eurib.valor).replace(".", ","))}"></label><label class="f"><span>Mes (AAAA-MM)</span><input name="m" value="${esc(eurib.mes || "")}"></label><div class="btns"><button class="pri">Guardar</button></div></form>`,
     { onMount: (d) => ($("#em", d).onsubmit = async (ev) => { ev.preventDefault(); const x = num($("#em", d).elements.v.value); if (x == null) return; closeModal(); await guardar({ euribor: { valor: x, mes: $("#em", d).elements.m.value.trim(), fuente: "Indicado por usted", origen: "manual" } }); }) });
   $("#hp-of").onclick = () => editorOfertas(c);
 }

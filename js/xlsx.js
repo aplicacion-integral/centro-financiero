@@ -34,7 +34,10 @@ async function readEntry(z, name) {
 const xml = (s) => new DOMParser().parseFromString(s, "application/xml");
 const tags = (node, t) => [...node.getElementsByTagNameNS("*", t)];
 const colNum = (s) => { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
-const parseRef = (r) => { const m = /^([A-Z]+)(\d+)$/.exec(r.replace(/\$/g, "")); return { c: colNum(m[1]), r: +m[2] }; };
+const parseRef = (r) => { const m = /^([A-Z]+)(\d+)$/.exec(String(r ?? "").replace(/\$/g, "")); return m ? { c: colNum(m[1]), r: +m[2] } : null; };
+// En OOXML el atributo «r» de filas y celdas es opcional: sin él, la fila es la siguiente a la anterior y la celda, la siguiente columna
+const filaDe = (row, ant) => (row.hasAttribute("r") ? +row.getAttribute("r") : ant + 1);
+const colDe = (c, ant) => (c.hasAttribute("r") ? parseRef(c.getAttribute("r"))?.c ?? NaN : ant + 1);
 const resolve = (base, target) => { if (target.startsWith("/")) return target.slice(1); const parts = base.split("/").slice(0, -1); for (const seg of target.split("/")) { if (seg === "..") parts.pop(); else if (seg !== ".") parts.push(seg); } return parts.join("/"); };
 
 export async function readTables(buf, wanted) {
@@ -52,15 +55,17 @@ export async function readTables(buf, wanted) {
     for (const tp of tblPaths) {
       const t = xml(await readEntry(z, tp)).documentElement; const name = t.getAttribute("displayName") || t.getAttribute("name");
       if (wanted && !wanted.includes(name)) continue;
-      const [a, b] = t.getAttribute("ref").split(":").map(parseRef);
+      const [a, b] = String(t.getAttribute("ref") || "").split(":").map(parseRef); if (!a || !b) continue;
       tbls.push({ name, c0: a.c, r0: a.r, c1: b.c, r1: b.r, cols: tags(t, "tableColumn").map((c) => c.getAttribute("name")) });
     }
     if (!tbls.length) continue;
     const sx = xml(await readEntry(z, sh.path)); const grid = new Map(); let maxFila = 0;
+    let rAnt = 0;
     for (const row of tags(sx, "row")) {
-      const rn = +row.getAttribute("r"); if (!tbls.some((t) => rn > t.r0 && rn <= t.r1)) continue;
+      const rn = (rAnt = filaDe(row, rAnt)); if (!tbls.some((t) => rn > t.r0 && rn <= t.r1)) continue;
+      let cAnt = 0;
       for (const c of tags(row, "c")) {
-        const { c: cn } = parseRef(c.getAttribute("r")); const ty = c.getAttribute("t"); const v = tags(c, "v")[0];
+        const cn = (cAnt = colDe(c, cAnt)); if (!(cn >= 1)) continue; const ty = c.getAttribute("t"); const v = tags(c, "v")[0];
         let val = null;
         if (ty === "s") val = v ? ss[+v.textContent] : null;
         else if (ty === "inlineStr") val = tags(c, "t").map((t) => t.textContent).join("");
@@ -116,12 +121,13 @@ export async function readSheets(buf) {
     const path = relT[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || s.getAttribute("r:id")];
     const txt = path && await readEntry(z, path); if (!txt) continue;
     const rows = []; let nFilas = 0;
+    let rAnt = 0;
     for (const row of tags(xml(txt), "row")) {
-      const rn = +row.getAttribute("r"), arr = [];
+      const rn = (rAnt = filaDe(row, rAnt)), arr = []; let cAnt = 0;
       if (!(rn >= 1 && rn <= MAX_FILA)) continue;
       if (++nFilas > MAX_FILAS_HOJA || rn > MAX_FILAS_HOJA) throw new Error("La hoja tiene demasiadas filas para ser un extracto bancario (más de 200.000).");
       for (const c of tags(row, "c")) {
-        const { c: cn } = parseRef(c.getAttribute("r")); if (!(cn >= 1 && cn <= 200)) continue; const ty = c.getAttribute("t"); const v = tags(c, "v")[0]; let val = null;
+        const cn = (cAnt = colDe(c, cAnt)); if (!(cn >= 1 && cn <= 200)) continue; const ty = c.getAttribute("t"); const v = tags(c, "v")[0]; let val = null;
         if (ty === "s") val = v ? ss[+v.textContent] : null; else if (ty === "inlineStr") val = tags(c, "t").map((t) => t.textContent).join("");
         else if (ty === "str") val = v ? v.textContent : null; else if (ty === "b") val = v ? v.textContent === "1" : null; else if (ty === "e") val = null;
         else if (v && v.textContent !== "") { val = Number(v.textContent); if (fechaStyles.has(+(c.getAttribute("s") || 0)) && val > 20000 && val < 80000) val = xlDate(val); }

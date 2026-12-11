@@ -30,6 +30,8 @@ export function computeKpis(E, y, P) {
   const U = (f) => Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)), isoU = (t) => new Date(t).toISOString().slice(0, 10);
   const diasAno = (yy) => ((yy % 4 === 0 && yy % 100 !== 0) || yy % 400 === 0 ? 366 : 365);
   const dias = (U(fin) - U(ini)) / 86400000 + 1, meses = E.mesesDe ? E.mesesDe(y) : dias / diasAno(y) * 12;
+  // Para las medias mensuales, al menos un mes: el 2 de enero, 300 € de gasto no son 4.562 €/mes
+  const mesesMedia = meses > 0 ? Math.max(1, meses) : 0;
   const T = E.totals(ini, fin), ing = T.ing, gas = T.gas, aho = T.aho;
   // mismo día k años antes o después; el 29/02 pasa al 28/02 en años no bisiestos (antes saltaba al 1/03)
   const shift = (d, k) => { const yy = +d.slice(0, 4) + k, mm = +d.slice(5, 7), dd = Math.min(+d.slice(8, 10), new Date(Date.UTC(yy, mm, 0)).getUTCDate()); return `${yy}-${d.slice(5, 7)}-${String(dd).padStart(2, "0")}`; };
@@ -39,8 +41,10 @@ export function computeKpis(E, y, P) {
   const nec = g((x) => x.bloque === "Necesidad"), des = g((x) => x.bloque === "Deseo"), sincl = round2(gas - nec - des);
   const viv = g((x) => x.tipoOp === P.vivienda), cg = (c) => g((x) => x.categoria === c);
   const pini = E.patrimonioDay(`${y - 1}-12-31`), pfin = E.patrimonioDay(fin);
-  const bal = (types) => sum(E.cuentas.filter((c) => types.includes(c.tipoCuenta)), (c) => c.saldo);
-  const fondos = E.patrimonio, vista = bal(["Ordinaria", "Efectivo", "Tarjeta / monedero"]), remu = bal(["Remunerada", "Ahorro"]), liq = fondos - bal(["Inversión", "Corretaje"]);
+  // Saldos al cierre del periodo: los de hoy solo si el periodo llega hasta hoy (antes, un año cerrado usaba los de hoy)
+  const alDia = fin >= E.today;
+  const bal = (types) => sum(E.cuentas.filter((c) => types.includes(c.tipoCuenta)), (c) => (alDia ? c.saldo : E.balanceDay(c.nombre, fin)));
+  const fondos = alDia ? E.patrimonio : E.patrimonioDay(fin), vista = bal(["Ordinaria", "Efectivo", "Tarjeta / monedero"]), remu = bal(["Remunerada", "Ahorro"]), liq = fondos - bal(["Inversión", "Corretaje"]);
   const intr = sum(T.xs.filter((x) => E.isIng(x) && x.categoria === "Rendimientos financieros"), (x) => x.imp);
   const d12 = (() => { const s = isoU(U(shift(fin, -1)) + 86400000); return firstDate && firstDate > s ? (firstDate > fin ? fin : firstDate) : s; })();
   const m12 = Math.min(12, ((U(fin) - U(d12)) / 86400000 + 1) / ((U(fin) - U(shift(fin, -1))) / 86400000) * 12), T12 = E.totals(d12, fin);
@@ -54,10 +58,11 @@ export function computeKpis(E, y, P) {
   // Sin traspasos o sin suscripciones no hay nada que valorar: «Sin datos» en lugar de un «Óptimo» que inflaría el índice
   const np = L.some((x) => x.pat === "Sin efecto") ? round2(sum(L.filter((x) => x.pat === "Sin efecto"), (x) => x.flow)) : null;
   const subav = E.suscripciones.length ? E.suscripciones.filter((s) => s.aviso !== "OK").length : null;
-  const ult = L.length ? L[L.length - 1].fecha : null;
-  const bp = cat.ajustes.presupuesto; const presok = (bp.anoBase || now.getFullYear()) === y - 1; const pres = presok ? E.budget().subtotal : null;
+  // Último registro real: lo anotado con fecha futura (cargos programados) no cuenta
+  const ult = (() => { for (let i = L.length - 1; i >= 0; i--) if (L[i].fecha <= E.today) return L[i].fecha; return null; })();
+  const bp = cat.ajustes.presupuesto; const presok = (Number.isInteger(bp.anoBase) ? bp.anoBase : now.getFullYear()) === y - 1; const pres = presok ? E.budget().subtotal : null;
   const edad = P.edad; const obj = !edad ? null : edad <= 30 ? 1 : edad <= 40 ? 1 + (edad - 30) * 0.2 : edad <= 50 ? 3 + (edad - 40) * 0.3 : edad <= 60 ? 6 + (edad - 50) * 0.2 : edad <= 67 ? 8 + (edad - 60) * 2 / 7 : 10;
-  const ipcp = P.ipc * dias / diasAno(y), imm = meses > 0 ? ing / meses : 0;
+  const ipcp = P.ipc * dias / diasAno(y), imm = mesesMedia > 0 ? ing / mesesMedia : 0;
   // inversión
   const brokers = cat.cuentas.filter((c) => c.tipoCuenta === "Corretaje").map((c) => c.nombre);
   const ivAt = (d) => sum(brokers, (b) => E.balanceDay(b, d));
@@ -67,7 +72,7 @@ export function computeKpis(E, y, P) {
   const ivres = (ivfin - apfin) - (ivini - apini);
   const ivfw = sum(L.filter((x) => x.fecha >= ini && x.fecha <= fin && brokers.includes(x.cuenta)), (x) => x.flow * ((new Date(fin) - new Date(x.fecha)) / 86400000 + 0.5) / dias);
   const ivdz = ivini + ivfw > 0 ? ivres / (ivini + ivfw) : null;
-  const ivnow = sum(E.cuentas.filter((c) => c.tipoCuenta === "Corretaje"), (c) => c.saldo), apnow = sum(brokers, (b) => E.aportAt(b, 1e12));
+  const ivnow = alDia ? sum(E.cuentas.filter((c) => c.tipoCuenta === "Corretaje"), (c) => c.saldo) : ivfin, apnow = alDia ? sum(brokers, (b) => E.aportAt(b, 1e12)) : apfin;
   const pos = E.positions(), mvnow = sum(pos, (p) => p.valor), mvmax = Math.max(0, ...pos.filter((p) => !["ETF / Índice", "Fondo de inversión"].includes(p.tipoActivo)).map((p) => p.valor));
   const mvcri = sum(pos.filter((p) => p.tipoActivo === "Criptomoneda"), (p) => p.valor);
   const opsP = E.ops.filter((o) => o.fecha >= ini && o.fecha <= fin), opvol = sum(opsP.filter((o) => o.operacion !== "Dividendo"), (o) => o.importe), opcom = sum(opsP, (o) => o.comisiones);
@@ -78,7 +83,7 @@ export function computeKpis(E, y, P) {
     ["A", "RENTABILIDAD Y AHORRO", "Equivale a la cuenta de resultados de una empresa"],
     ["A1", "Tasa de ahorro", "Parte de los ingresos que no se gasta. Ahorro neto ÷ ingresos del periodo (sin no procesables).", "Margen neto", div(aho, ing), "pct", "≥ 20 % óptimo · ≥ 10 % mínimo", 0.2, 0.1, 1, "caixa"],
     ["A2", "Ratio de cobertura de gastos", "Cuántas veces cubren los ingresos los gastos. Por debajo de 1 se consume patrimonio.", "Ratio de cobertura", div(ing, gas), "x", "≥ 1,25x · ≥ 1,00x", 1.25, 1, 1, "bde"],
-    ["A3", "Ahorro neto mensual", "Ahorro neto ÷ meses del periodo.", "Free cash flow mensual", meses > 0 ? aho / meses : null, "eur", "≥ 20 % del ingreso mensual · ≥ 10 %", 0.2 * imm, 0.1 * imm, 1, "caixa"],
+    ["A3", "Ahorro neto mensual", "Ahorro neto ÷ meses del periodo.", "Free cash flow mensual", meses >= 1 ? aho / meses : null, "eur", "≥ 20 % del ingreso mensual · ≥ 10 %", 0.2 * imm, 0.1 * imm, 1, "caixa"],
     ["A4", "Tasa de ahorro frente a hogares de España", "Su tasa de ahorro frente a la de los hogares españoles (18,7 % de su renta disponible, 2T 2026).", "Benchmark sectorial", div(aho, ing), "pct", "18,7 % (media de hogares, INE)", 0.187, null, 3, "ine_ahorro"],
     ["A5", "Crecimiento interanual del gasto", "Variación del gasto frente al mismo periodo del año anterior (requiere registros de ese periodo completo).", "Crecimiento de OPEX vs inflación", Tp.gas > 0 && cov ? gas / Tp.gas - 1 : null, "spct", "≤ IPC · ≤ IPC + 5 pp", P.ipc, P.ipc + 0.05, -1, "ine_ipc"],
     ["A6", "Crecimiento interanual de los ingresos", "Variación de los ingresos frente al mismo periodo del año anterior.", "Crecimiento real de ingresos", Tp.ing > 0 && cov ? ing / Tp.ing - 1 : null, "spct", "≥ IPC · ≥ 0 %", P.ipc, 0, 1, "ine_ipc"],
@@ -97,8 +102,8 @@ export function computeKpis(E, y, P) {
     ["C2", "Autonomía financiera (runway)", "Meses que podría mantener su gasto sin ingresos. Fondos totales ÷ gasto medio mensual (12 meses).", "Cash runway", gm12 > 0 ? fondos / gm12 : null, "meses", "≥ 12 meses · ≥ 6 meses", 12, 6, 1, "cfi"],
     ["C3", "Patrimonio en veces el ingreso anual", "Patrimonio al cierre ÷ ingresos anualizados (12 meses).", "Net worth / income", ing12a > 0 ? pfin / ing12a : null, "x", obj ? `Objetivo a su edad: ${obj.toFixed(1).replace(".", ",")}x` : "1x a los 30 · 3x a los 40 · 6x a los 50 · 10x a los 67 (indique su edad)", obj, obj ? obj * 0.75 : null, 1, "fid"],
     ["C4", "Crecimiento del patrimonio en el periodo", "Variación del dinero total entre el inicio y el cierre del periodo.", "Crecimiento del equity", pini > 0 ? pfin / pini - 1 : null, "spct", "≥ IPC del periodo · ≥ 0 %", ipcp, 0, 1, "ine_ipc"],
-    ["C5", "Rentabilidad del ahorro remunerado", "Intereses cobrados anualizados ÷ saldo en cuentas remuneradas y de ahorro.", "Rentabilidad de la tesorería", remu > 0 && meses > 0 ? intr / meses * 12 / remu : null, "pct2", "≥ tipo de depósitos a plazo · ≥ tipo a la vista", P.plazo, P.vista, 1, "ecb"],
-    ["C6", "Rentabilidad real del ahorro remunerado", "(1 + rentabilidad) ÷ (1 + IPC) − 1.", "Rentabilidad real", remu > 0 && meses > 0 ? (1 + intr / meses * 12 / remu) / (1 + P.ipc) - 1 : null, "spct", "≥ 0 %", 0, -0.02, 1, "ine_ipc"],
+    ["C5", "Rentabilidad del ahorro remunerado", "Intereses cobrados anualizados ÷ saldo en cuentas remuneradas y de ahorro.", "Rentabilidad de la tesorería", remu > 0 && mesesMedia > 0 ? intr / mesesMedia * 12 / remu : null, "pct2", "≥ tipo de depósitos a plazo · ≥ tipo a la vista", P.plazo, P.vista, 1, "ecb"],
+    ["C6", "Rentabilidad real del ahorro remunerado", "(1 + rentabilidad) ÷ (1 + IPC) − 1.", "Rentabilidad real", remu > 0 && mesesMedia > 0 ? (1 + intr / mesesMedia * 12 / remu) / (1 + P.ipc) - 1 : null, "spct", "≥ 0 %", 0, -0.02, 1, "ine_ipc"],
     ["C7", "Peso del dinero a la vista", "Saldo a la vista (ordinarias, efectivo, tarjetas) ÷ fondos totales.", "Caja ociosa", div(vista, fondos), "pct", "Informativo: compárelo con el fondo de emergencia", null, null, 0, "ecb"],
     ["C8", "Dependencia de la fuente principal de ingreso", "Ingresos de la categoría de ingreso principal ÷ ingresos totales.", "Concentración de clientes", div(ingtop, ing), "pct", "Informativo: > 90 % = alta dependencia", null, null, 0, "int"],
     ["D", "CONTROL PRESUPUESTARIO Y CALIDAD DEL DATO", "Equivale al control de gestión y la auditoría interna"],

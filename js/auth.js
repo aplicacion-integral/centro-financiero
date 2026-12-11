@@ -9,7 +9,6 @@ export const auth = {
   load: () => authMs.load(),
   account: () => authMs.account(),
   signedIn: () => authMs.signedIn(),
-  caducado: () => false,
   login: (hint, extra = []) => authMs.login(hint, extra),
   handleRedirect: () => authMs.handleRedirect(),
   getToken: () => authMs.getToken(),

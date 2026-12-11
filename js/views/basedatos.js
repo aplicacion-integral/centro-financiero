@@ -138,12 +138,12 @@ function clasificaciones(view, head, arg) {
   });
   const isP = PRESUP_LISTAS.includes(LISTA);
   view.innerHTML = `${head}<div class="tabs small">${Object.entries(LISTAS).map(([k, l]) => `<a href="#/datos/clasificaciones/${k}" class="${k === LISTA ? "on" : ""}">${l.t}</a>`).join("")}</div>
-    ${card(L.t, `<div id="t"></div><p class="hint">${LISTA === "transaccion" ? "Defina cómo afecta cada transacción a la cuenta y al patrimonio. «Según concepto» usa el sentido indicado en cada concepto (traspasos)." : isP ? `Importes del año ${y} hasta hoy. «Presupuesto ${B.para}» sale de la pestaña Presupuesto; aquí puede fijar el ajuste en % o un objetivo en €.` : ""}</p>`, "", `<button class="pri" id="new">+ Añadir</button>`)}`;
+    ${card(L.t, `<div id="t"></div><p class="hint">${LISTA === "transaccion" ? "Defina cómo afecta cada transacción a la cuenta y al patrimonio. «Según concepto» usa el sentido indicado en cada concepto (traspasos)." : isP ? `Importes del año ${y} hasta hoy. «Presupuesto ${esc(B.para)}» sale de la pestaña Presupuesto; aquí puede fijar el ajuste en % o un objetivo en €.` : ""}</p>`, "", `<button class="pri" id="new">+ Añadir</button>`)}`;
   const cols = [{ k: "nombre", t: L.s, f: (v, r) => `<b>${esc(v)}</b>${r.descripcion ? `<small class="wrap">${esc(r.descripcion)}</small>` : ""}`, w: 220 }];
   if (LISTA === "transaccion") cols.push({ k: "efectoCuenta", t: "Efecto en cuenta" }, { k: "efectoPatrimonio", t: "Efecto en patrimonio" }, { k: "n", t: "Conceptos", a: "r" }, { k: "mov", t: `Importe ${y}`, a: "r", f: eur }, { k: "ops", t: "Operaciones", a: "r" });
   else if (L.campo) cols.push({ k: "n", t: "Conceptos", a: "r" }, { k: "gas", t: `Gasto ${y}`, a: "r", f: (v) => (v ? eur(v) : "") }, { k: "ing", t: `Ingreso ${y}`, a: "r", f: (v) => (v ? eur(v) : "") },
     { k: "base", t: "Presup. conceptos", a: "r", f: (v) => (v ? eur(v) : "") }, { k: "ajuste", t: "Ajuste %", a: "r", f: (v) => (v == null ? "" : pct(v, 1)) }, { k: "objetivo", t: "Objetivo €", a: "r", f: (v) => (v == null ? "" : eur(v)) },
-    { k: "resultante", t: `Presupuesto ${B.para}`, a: "r", f: (v) => (v ? `<b>${eur(v)}</b>` : "") }, { k: "desv", t: "Desviación", a: "r", f: (v) => (v == null ? "" : `<span style="color:${sgn(-v)}">${seur(v)}</span>`) });
+    { k: "resultante", t: `Presupuesto ${esc(B.para)}`, a: "r", f: (v) => (v ? `<b>${eur(v)}</b>` : "") }, { k: "desv", t: "Desviación", a: "r", f: (v) => (v == null ? "" : `<span style="color:${sgn(-v)}">${seur(v)}</span>`) });
   else if (LISTA === "tipoCuenta") cols.push({ k: "n", t: "Cuentas", a: "r" }, { k: "saldo", t: "Saldo", a: "r", f: eur }); else cols.push({ k: "n", t: "Activos", a: "r" });
   if (LISTA === "grupo") cols.splice(1, 0, { k: "uso", t: "Uso operativo", f: (v) => `<small class="wrap">${esc(v || "")}</small>` });
   mountTable($("#t"), { rows, search: true, onRow: (r) => editClasif(LISTA, r), cols,

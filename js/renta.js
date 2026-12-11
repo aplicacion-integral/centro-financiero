@@ -40,7 +40,10 @@ export function resumenRenta(E, y, cfg = Object.create(null)) {
       // (las anteriores solo cuentan si siguen en cartera después de la venta; las posteriores, siempre)
       const recompra = res < 0 ? os.filter((c) => c.operacion === "Compra" && ((c.fecha > o.fecha && c.fecha <= masMeses(o.fecha, 2)) || (c.fecha >= masMeses(o.fecha, -2) && c.st < o.st && lotes.some((l) => l.fecha === c.fecha && l.u > 1e-9)))) : [];
       // La pérdida se difiere solo en la parte que corresponde a los títulos recomprados (con el máximo de los vendidos)
-      const uRec = recompra.reduce((t, c) => t + (c.fecha > o.fecha ? c.unidades || 0 : lotes.filter((l) => l.fecha === c.fecha).reduce((q, l) => q + l.u, 0)), 0);
+      // Títulos recomprados: las compras posteriores (cada una una vez) más los lotes anteriores que siguen en cartera dentro
+      // de los dos meses (sumados una sola vez: antes, con dos compras el mismo día, cada una sumaba los lotes de las dos)
+      const uRec = res < 0 ? recompra.filter((c) => c.fecha > o.fecha).reduce((t, c) => t + (c.unidades || 0), 0)
+        + lotes.filter((l) => l.u > 1e-9 && l.fecha >= masMeses(o.fecha, -2) && l.fecha <= o.fecha).reduce((q, l) => q + l.u, 0) : 0;
       const fr = res < 0 && recompra.length ? (uRec > 0 && u > 0 ? Math.min(1, uRec / u) : 1) : 0;
       ventas.push({ fecha: o.fecha, activo, cuenta: o.cuenta, operacion: o.operacion, unidades: u, transmision: vt, adquisicion: round2(adq), resultado: res, lotes: usados, recompra: recompra.map((c) => ({ fecha: c.fecha, unidades: c.unidades })),
         diferida: round2(res * fr), computable: round2(res - res * fr) });

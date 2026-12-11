@@ -17,6 +17,7 @@ async function call(path, opt = {}, read = "json") {
       if (!r.ok) { let m = r.statusText; try { const j = await r.json(); m = j.error?.message || m; } catch {} const e = new Error(`OneDrive ${r.status}: ${m} (${where})`); e.status = r.status; throw e; }
       return r.status === 204 ? null : read === "buf" ? await withTimeout(r.arrayBuffer(), opt.timeout) : await withTimeout(r.json(), opt.timeout);
     } catch (e) {
+      if (e instanceof TypeError) e.red = true;   // fallo de red al pedir o al leer la respuesta
       if (e.timeout) { if (i < 1) continue; const er = new Error(`OneDrive no responde: ${e.message} (${where})`); er.timeout = true; throw er; }
       throw e;
     }
@@ -74,8 +75,6 @@ export const graph = {
   },
   getBlobPath: (relPath) => call(`/me/drive/special/approot:/${enc(relPath)}:/content`, { timeout: 180000 }, "buf"),
   getBytes: (itemId) => call(`/me/drive/items/${itemId}/content`, {}, "buf"),
-  children: (itemId) => call(`/me/drive/items/${itemId}/children?$top=200&$select=id,name,file,folder,eTag,cTag,lastModifiedDateTime,size`),
   delta: (link) => call(link || "/me/drive/special/approot/delta"),
   deltaInicio: (m) => `/me/drive/items/${m.rootId}/delta`,
-  async reiniciar() {},
 };

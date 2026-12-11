@@ -28,13 +28,17 @@ function startSession() { session = { k: "sesion", sid: Math.random().toString(3
 export function setDeviceName(n) { if (dev) dev.name = n; }
 export function logEvent(k, data = {}) { buf.push({ t: new Date().toISOString(), k, ...data }); schedule(); }
 function schedule(ms = 4000) { clearTimeout(flushT); flushT = setTimeout(flush, ms); }
-export async function flush() {
+// Las escrituras del diario van en fila: dos flush() a la vez (al ocultar y al cerrar la página) leían el mismo registro del
+// día y el segundo borraba los eventos que acababa de guardar el primero.
+let cola = Promise.resolve();
+export function flush() { cola = cola.then(flush0, flush0); return cola; }
+async function flush0() {
   if (!persist || !dev) return;
   const items = buf; buf = [];
   const byDate = new Map(); for (const it of items) { const d = it.t.slice(0, 10); if (!byDate.has(d)) byDate.set(d, []); byDate.get(d).push(it); }
   if (session) { const d = session.inicio.slice(0, 10); if (!byDate.has(d)) byDate.set(d, []); }
   for (const [d, its] of byDate) {
-    const id = `log-${d}-${dev.id}`; const old = (await store.get(id)) || { id, tipo: "diario", fecha: d, devId: dev.id, items: [], anulado: false, creado: new Date().toISOString() };
+    const id = `log-${d}-${dev.id}`; const old0 = await store.get(id), old = old0 && Array.isArray(old0.items) && !old0.anulado ? old0 : { id, tipo: "diario", fecha: d, devId: dev.id, items: [], anulado: false, creado: old0?.creado || new Date().toISOString() };
     const rec = { ...old, dev: dev.name, devKind: dev.label, items: [...old.items, ...its] };
     if (session && session.inicio.slice(0, 10) === d) { const i = rec.items.findIndex((x) => x.sid === session.sid); if (i >= 0) rec.items[i] = { ...session }; else rec.items.push({ ...session }); }
     if (its.length || session) await persist(rec);

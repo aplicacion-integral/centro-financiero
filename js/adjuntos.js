@@ -39,7 +39,7 @@ export async function preparar(file) {
 // Al guardar la anotación: los nuevos quedan en el dispositivo pendientes de subir; los quitados, pendientes de borrar
 export async function confirmar(nuevos, quitados) {
   for (const { meta, blob } of nuevos) await store.putFile({ ...meta, blob, subido: false });
-  if (quitados.length) { const q = (await store.getMeta("adjBorrar")) || []; await store.setMeta("adjBorrar", [...q, ...quitados.map(ruta)]); for (const a of quitados) await store.delFile(a.id); }
+  if (quitados.length) { const rs = quitados.map(ruta); await store.updateMeta("adjBorrar", (q) => [...(q || []), ...rs]); for (const a of quitados) await store.delFile(a.id); }
 }
 // Contenido de un adjunto: del dispositivo o, si no está, de OneDrive (y se guarda para la próxima vez)
 export async function obtener(a) {
@@ -54,10 +54,11 @@ export async function sincronizarAdjuntos(setStep, alive) {
     alive(); setStep(`Subiendo adjuntos: ${++k} de ${pend.length} (${f.nombre})`);
     if (f.blob.size <= SIMPLE) await nube.putBlob(ruta(f), f.blob);
     else await nube.uploadLarge(ruta(f), f.blob, (p) => setStep(`Subiendo «${f.nombre}»: ${Math.round(p * 100)} %`));
-    await store.putFile({ ...f, subido: true }); n++;
+    if (await store.getFile(f.id)) await store.putFile({ ...f, subido: true }); n++;   // si se quitó mientras se subía, no se recrea
   }
-  const q = (await store.getMeta("adjBorrar")) || [];
-  for (const r of q) { alive(); await nube.delPath(r); }
-  if (q.length) await store.setMeta("adjBorrar", []);
+  // Se quitan de la lista solo las rutas ya borradas: lo que se quite mientras tanto se queda para la próxima vez
+  const q = (await store.getMeta("adjBorrar")) || [], hechos = new Set();
+  for (const r of q) { alive(); await nube.delPath(r); hechos.add(r); }
+  if (hechos.size) await store.updateMeta("adjBorrar", (ahora) => (ahora || []).filter((r) => !hechos.has(r)));
   return n;
 }

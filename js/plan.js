@@ -13,10 +13,13 @@
 // · Simulación (sin revalorización de inversiones): patrimonio + ahorro medio mensual × meses; con recortes, el ahorro
 //   aumenta lo que baje el consumo de la cuenta de gastos. Pasar menos dinero entre cuentas propias no cambia por sí
 //   solo el patrimonio: lo cambia gastar menos.
+import { round2 } from "./util.js";
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Día anterior a «AAAA-MM-DD» en hora local (new Date("AAAA-MM-DD") es medianoche UTC: al oeste de UTC daba dos días antes)
+export const diaAnterior = (f) => { const [y, m, d] = f.split("-").map(Number); return iso(new Date(y, m - 1, d - 1)); };
 const MES3 = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const r2 = (x) => Math.round(x * 100) / 100;
+const r2 = round2;   // el redondeo común de util.js (la copia local redondeaba mal la mitad del céntimo en negativos)
 const mediana = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
 export const ARRASTRE = 5;
 export const PLAN_DEF = { principal: "", gastos: "", horizonte: 6, dim: "concepto", base: "media", transferencia: null, overrides: {}, manuales: [], objetivos: {} };
@@ -110,7 +113,7 @@ export function consumoCuenta(E, cuenta, principal, V, dim = "concepto") {
   // todas las cuentas (gastos netos), para las mismas partidas
   const T = new Map(); for (const x of enPeriodo) { if (!E.isGas(x)) continue; const k = kDe(x); if (!T.has(k)) T.set(k, { total: 0, ultimo: 0 }); const o = T.get(k); o.total += x.imp; if (enU(x)) o.ultimo += x.imp; }
   const consumoEn = (a, b) => { const rec = xs.filter((x) => deP.has(x.id) && x.fecha >= a && x.fecha <= b).reduce((s, x) => s + x.imp, 0);
-    return rec - (E.balanceDay(cuenta, b) - E.balanceDay(cuenta, iso(new Date(new Date(a).getTime() - 864e5)))); };
+    return rec - (E.balanceDay(cuenta, b) - E.balanceDay(cuenta, diaAnterior(a))); };
   const recibido = xs.filter((x) => deP.has(x.id)).reduce((s, x) => s + x.imp, 0);
   const consumo = consumoEn(desde, hasta), consumoU = consumoEn(U.desde, U.hasta);   // todo lo que se ha ido, neto de otras entradas
   const filas = [...g.values()].map((o) => ({ nombre: o.nombre, media: r2(o.total / nV), ultimo: r2(o.ultimo), total: r2(o.total), meses: o.meses.size,

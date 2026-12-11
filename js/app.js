@@ -9,7 +9,8 @@ import { nube } from "./nube.js";
 import { S, ctx } from "./ctx.js";
 import { buildCatalog, recordsFromExcel, defaultRecords, cascadeRename, IMPORT_TABLES } from "./db.js";
 import { engine } from "./engine.js";
-import { card, toast, modal } from "./ui.js";
+import { card, toast, modal, closeModal } from "./ui.js";
+import { motivoInvalido } from "./validar.js";
 import { renderHome } from "./views/home.js";
 import { renderForm, leerBorrador } from "./views/anotar.js";
 import { renderMovs } from "./views/movimientos.js";
@@ -38,8 +39,95 @@ import { eur, round2, stamp } from "./util.js";
 const view = () => $("#view");
 // ------------------------------------------------------------------ datos
 async function reload() {
-  S.recs = await store.all(); S.pending = new Set((await store.outbox()).map((o) => o.id)); S.demo = !!(await store.getMeta("demo"));
-  S.cat = buildCatalog(S.recs); S.E = engine(S.recs, S.cat); S.kpiCache.clear();
+  const todos = await store.all(); S.pending = new Set((await store.outbox()).map((o) => o.id)); S.demo = !!(await store.getMeta("demo"));
+  calcular(todos);
+}
+// ------------------------------------------------------------------ modo seguro
+// Un registro dañado (llegado de OneDrive, de una copia o de una versión con un error) nunca debe dejar la aplicación en
+// blanco: los que no superan la validación se apartan; si aun así el cálculo falla, se buscan los registros que lo hacen
+// fallar y también se apartan. La aplicación sigue con el resto y avisa (franja superior) con la forma de resolverlo.
+// Si ni así se puede calcular, se muestra la pantalla de modo seguro (copia de seguridad, descartar, sincronización).
+const construir = (recs) => { const cat = buildCatalog(recs); return { cat, E: engine(recs, cat) }; };
+const CAT_TIPOS = new Set(["cuenta", "concepto", "clasif", "suscripcion", "activo", "ajuste"]);
+function aislar(recs) {
+  const falla = (xs) => { try { construir(xs); return null; } catch (e) { return e; } };
+  const malos = [];
+  // Búsqueda por mitades: acepta los trozos con los que el cálculo funciona y aparta, uno a uno, los que lo hacen fallar
+  const bisecar = (xs, prueba) => { const ok = [];
+    const partir = (ys) => { if (!ys.length) return; const e = prueba([...ok, ...ys]); if (!e) { ok.push(...ys); return; }
+      if (ys.length === 1) { malos.push({ r: ys[0], motivo: "hace fallar el cálculo: " + e.message }); return; } const m = ys.length >> 1; partir(ys.slice(0, m)); partir(ys.slice(m)); };
+    partir(xs); return ok; };
+  // las fichas, en orden de dependencia (una suscripción usa un concepto y una cuenta; los ajustes, de todo): así se culpa a la que depende
+  const ORDEN = { clasif: 0, cuenta: 1, concepto: 2, activo: 3, suscripcion: 4, ajuste: 5 };
+  let C = recs.filter((x) => CAT_TIPOS.has(x.tipo)).sort((a, b) => ORDEN[a.tipo] - ORDEN[b.tipo]), M = recs.filter((x) => !CAT_TIPOS.has(x.tipo));
+  if (falla(M)) M = bisecar(M, (ms) => falla(ms));                                  // movimientos que fallan por sí solos
+  if (falla([...C, ...M])) C = bisecar(C, (cs) => falla([...cs, ...M]));             // fichas (cuentas, conceptos, ajustes…): se culpan antes que los movimientos
+  if (falla([...C, ...M])) M = bisecar(M, (ms) => falla([...C, ...ms]));             // movimientos que fallan con esas fichas
+  return { ok: [...C, ...M], malos };
+}
+function calcular(todos) {
+  const ok = [], malos = [];
+  for (const r of todos) { const m = motivoInvalido(r); if (m) malos.push({ r, motivo: m }); else ok.push(r); }
+  let res = null, fallo = null, usar = ok;
+  try { res = construir(ok); }
+  catch (e) {
+    console.error(e); const a = aislar(ok); malos.push(...a.malos); usar = a.ok;
+    try { res = construir(usar); } catch (e2) { console.error(e2); fallo = e2; }
+  }
+  if (!res) { usar = []; try { res = construir([]); } catch { res = { cat: null, E: null }; } }
+  S.recs = usar; S.apartados = malos; S.fallo = fallo; S.cat = res.cat; S.E = res.E; S.kpiCache.clear();
+  anotarApartados();
+}
+const yaAnotados = new Set();
+function anotarApartados() {
+  const nuevos = S.apartados.filter((a) => !yaAnotados.has(String(a.r?.id)));
+  if (S.fallo && !yaAnotados.has("#fallo")) { yaAnotados.add("#fallo"); logEvent("error", { error: "Modo seguro: no se pueden calcular los datos (" + String(S.fallo.message).slice(0, 200) + ")" }); }
+  if (!nuevos.length) return; nuevos.forEach((a) => yaAnotados.add(String(a.r?.id)));
+  logEvent("error", { error: `Modo seguro: se han apartado ${nuevos.length} registro(s) dañado(s) de este dispositivo: ${nuevos.slice(0, 5).map((a) => `${String(a.r?.id).slice(0, 60)} (${a.motivo})`).join("; ")}` });
+}
+const resumenApartados = () => S.apartados.slice(0, 50).map((a) => `<li><b>${esc(String(a.r?.id ?? "(sin identificador)").slice(0, 80))}</b> · ${esc(String(a.r?.tipo ?? "").slice(0, 20))}<small>${esc(String(a.motivo).slice(0, 200))}</small></li>`).join("")
+  + (S.apartados.length > 50 ? `<li><small>… y ${S.apartados.length - 50} más</small></li>` : "");
+function exportarTodo() {   // copia de seguridad con todo, incluidos los registros apartados (tal como están)
+  const blob = new Blob([JSON.stringify({ exportado: new Date().toISOString(), version: CONFIG.VERSION, registros: [...S.recs, ...S.apartados.map((a) => a.r)] }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `centro-financiero-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// Descartar: cada registro apartado se sustituye por una anulación (id y tipo, sin datos), que se sincroniza y sustituye
+// también la versión dañada en los demás dispositivos. Los que ni siquiera tienen un id o un tipo válidos se borran de este dispositivo.
+async function descartarApartados() {
+  const xs = S.apartados.map((a) => a.r); if (!xs.length) return;
+  if (!confirm(`Se descartarán ${xs.length} registro(s) dañado(s): se anulan aquí y en sus demás dispositivos. Si los necesita, descargue antes la copia de seguridad.\n\n¿Descartarlos?`)) return;
+  const anul = [], borrar = [];
+  for (const r of xs) { const t = r && { id: r.id, tipo: r.tipo, anulado: true, ...(r.tipo === "diario" ? { items: [] } : {}) }; if (t && !motivoInvalido(t)) anul.push(t); else if (r && r.id != null) borrar.push(r.id); }
+  for (const id of borrar) { try { await store.del(id); await store.dequeue(id); } catch {} }
+  logEvent("actividad", { accion: "Registros dañados descartados", desc: `${xs.length}: ${xs.slice(0, 10).map((r) => String(r?.id).slice(0, 60)).join(", ")}` });
+  yaAnotados.clear();
+  if (anul.length) await save(anul, { log: false }); else { await reload(); render(); }
+  toast(`${xs.length} registro(s) descartado(s)`);
+}
+function verApartados() {
+  modal("Registros apartados (modo seguro)", `<p>Estos registros de este dispositivo están dañados y no se usan en ningún cálculo. El resto de sus datos funciona con normalidad. No se ha borrado nada.</p>
+    <ul class="rows">${resumenApartados()}</ul>
+    <p class="hint">Puede descargar una copia de seguridad con todo (incluidos estos registros) y después descartarlos. Si se los ha traído la sincronización, revise también Ajustes › Sincronización y el Diario.</p>
+    <div class="btns"><button id="sg-exp">Descargar copia de seguridad</button><button class="pri" id="sg-desc">Descartar los registros apartados</button><a class="btn ghost" href="#/ajustes/sincronizacion" id="sg-sync">Ajustes › Sincronización</a></div>`,
+  { onMount: (d) => { d.querySelector("#sg-exp").onclick = exportarTodo; d.querySelector("#sg-desc").onclick = async () => { closeModal(); await descartarApartados(); }; d.querySelector("#sg-sync").onclick = () => closeModal(); } });
+}
+// Franja de aviso encima de la pantalla mientras haya registros apartados
+function pintarAvisoSeguro() {
+  let b = document.getElementById("cf-seguro");
+  if (!S.apartados.length || S.fallo) { b?.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "cf-seguro"; b.className = "banner warn"; b.setAttribute("role", "alert"); view().before(b); }
+  b.innerHTML = `<b>Modo seguro:</b> se ha${S.apartados.length === 1 ? "" : "n"} apartado ${S.apartados.length} registro${S.apartados.length === 1 ? "" : "s"} dañado${S.apartados.length === 1 ? "" : "s"} que no se usa${S.apartados.length === 1 ? "" : "n"} en los cálculos. <button class="mini" id="cf-seguro-ver">Ver y resolver</button>`;
+  b.querySelector("#cf-seguro-ver").onclick = verApartados;
+}
+// Pantalla completa de modo seguro: los datos no se pueden calcular ni apartando registros
+function renderSeguro(v) {
+  v.innerHTML = card("Modo seguro", `<p>La aplicación no ha podido calcular sus datos y ha arrancado en modo seguro para no quedarse en blanco. No se ha borrado nada.</p>
+    <p class="hint">Error: ${esc(String(S.fallo?.message || S.fallo || "").slice(0, 300))}</p>
+    ${S.apartados.length ? `<p>Registros apartados por estar dañados:</p><ul class="rows">${resumenApartados()}</ul>` : ""}
+    <div class="btns"><button id="sg-exp">Descargar copia de seguridad</button>${S.apartados.length ? `<button class="pri" id="sg-desc">Descartar los registros apartados</button>` : ""}<button id="sg-re">Reintentar</button><a class="btn ghost" href="#/ajustes/sincronizacion">Ajustes › Sincronización</a></div>
+    <p class="hint">Si el problema ha llegado con la sincronización, en Ajustes › Sincronización puede cerrar la sesión o restablecer la conexión. La copia de seguridad incluye todos los registros, también los dañados.</p>`);
+  $("#sg-exp").onclick = exportarTodo; $("#sg-re").onclick = async () => { await reload(); render(); };
+  $("#sg-desc") && ($("#sg-desc").onclick = descartarApartados);
 }
 const NOMBRE = { registro: "Movimiento", operacion: "Operación de inversión", valoracion: "Valoración", cuenta: "Cuenta", concepto: "Concepto", clasif: "Clasificación", suscripcion: "Suscripción", activo: "Activo", ajuste: "Ajustes", cierre: "Cierre de ejercicio" };
 const CAMPOS = { titulo: "título", fecha: "fecha", hora: "hora", cuenta: "cuenta", concepto: "concepto", importe: "importe", notas: "notas", activo: "activo", operacion: "operación", comisiones: "comisiones", valor: "valor", nombre: "nombre",
@@ -65,22 +153,35 @@ function activity(recs) {
     logEvent("actividad", { accion: `${accion} · ${NOMBRE[r.tipo] || r.tipo}`, tipo: r.tipo, ref: r.id, desc: describe(r), cambios });
   }
 }
-async function save(recs, { log = true } = {}) {
-  const now = new Date().toISOString(), dev = (await store.getMeta("device")) || "dispositivo";
-  recs = [].concat(recs).map((r) => ({ ...r, mod: now, dev, creado: r.creado || now }));
-  if (log) activity(recs);
-  await store.putMany(recs); if (!S.demo) await store.queue(recs.map((r) => r.id));
-  const cerr = cerrados(S.recs), ys = [...new Set(recs.map((r) => r.tipo !== "cierre" && fechaDe(r)).filter(Boolean).map((f) => Number(f.slice(0, 4))).filter((y) => cerr.has(y)))];
-  if (ys.length) toast(`El ejercicio ${ys.join(", ")} está cerrado: el cambio se guarda y se incorporará a su archivo en la próxima compactación.`);
-  await reloadLocal(recs); render(); scheduleSync();
+// conservarMod: al restaurar una copia se mantiene la fecha de modificación de cada registro (si no, lo restaurado pasaría
+// a ser «lo más reciente» y pisaría en la fusión los cambios posteriores hechos en otros dispositivos)
+async function save(recs, { log = true, conservarMod = false } = {}) {
+  try {
+    const now = new Date().toISOString(), dev = (await store.getMeta("device")) || "dispositivo";
+    recs = [].concat(recs).map((r) => ({ ...r, mod: conservarMod && typeof r.mod === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(r.mod) && Date.parse(r.mod) <= Date.now() ? r.mod : now, dev, creado: r.creado || now }));
+    // Nada sale de aquí hacia OneDrive sin superar la misma validación que se exige a lo que llega
+    for (const r of recs) { const m = motivoInvalido(r); if (m) throw new Error(`registro ${String(r.id).slice(0, 60)} no válido (${m})`); }
+    if (log) activity(recs);
+    await store.putMany(recs); if (!S.demo) await store.queue(recs.map((r) => r.id));
+    const cerr = cerrados(S.recs), ys = [...new Set(recs.map((r) => r.tipo !== "cierre" && fechaDe(r)).filter(Boolean).map((f) => Number(f.slice(0, 4))).filter((y) => cerr.has(y)))];
+    if (ys.length) toast(`El ejercicio ${ys.join(", ")} está cerrado: el cambio se guarda y se incorporará a su archivo en la próxima compactación.`);
+    await reloadLocal(recs);
+  } catch (e) {
+    console.error(e); toast("No se ha podido guardar: " + e.message); logEvent("error", { error: "No se ha podido guardar: " + String(e.message).slice(0, 300) });
+    e.avisado = true; throw e;
+  }
+  render(); scheduleSync();
 }
 // Tras guardar, no hace falta releer toda la base de datos del dispositivo: se actualiza la copia en memoria con lo guardado
-// (con 80.000 movimientos, releerla costaba más de un segundo en cada anotación)
+// (con 80.000 movimientos, releerla costaba más de un segundo en cada anotación). Lo guardado ya está validado.
 async function reloadLocal(recs) {
+  const ids = new Set(recs.map((r) => r.id));
+  if (S.apartados.length) S.apartados = S.apartados.filter((a) => !ids.has(a.r?.id));
   const idx = new Map(S.recs.map((r, i) => [r.id, i]));
   for (const r of recs) { const i = idx.get(r.id); if (i == null) S.recs.push(r); else S.recs[i] = r; }
   S.pending = new Set((await store.outbox()).map((o) => o.id));
-  S.cat = buildCatalog(S.recs); S.E = engine(S.recs, S.cat); S.kpiCache.clear();
+  try { const res = construir(S.recs); S.cat = res.cat; S.E = res.E; S.fallo = null; S.kpiCache.clear(); }
+  catch (e) { console.error(e); calcular([...S.recs, ...S.apartados.map((a) => a.r)]); }
 }
 // Cierre de ejercicio: anota los saldos a 31/12 y funde los seis paquetes bimestrales del año en uno solo
 async function cerrarEjercicio(y) {
@@ -104,6 +205,8 @@ async function saveItem(tipo, rec) {
 async function saveAjuste(clave, o) { const { id, tipo, creado, mod, dev, ...rest } = o; await save([{ ...rest, id: `aj-${clave}`, tipo: "ajuste", clave, anulado: false, creado: S.recs.find((r) => r.id === `aj-${clave}`)?.creado }]); }
 let syncT; function scheduleSync(ms = 800) { clearTimeout(syncT); syncT = setTimeout(() => syncNow().then(afterSync), ms); }
 async function afterSync(r) {
+  // Lo anotado mientras se sincronizaba se envía enseguida, sin esperar al temporizador de 2 minutos
+  if (r?.ok && (await store.outbox()).some((o) => !o.id.startsWith("log-"))) scheduleSync(1000);
   if (!(r && (r.got || r.sent))) return paintSync();
   await reload();
   // Con una ventana emergente abierta o escribiendo en un formulario no se redibuja (se perdería lo escrito); se hará al cerrarla
@@ -176,7 +279,7 @@ function shell() {
   $("#bellbtn").onclick = () => { location.hash = "#/avisos"; };
   ojo(); $("#eyebtn").onclick = () => { window.cfPrefs?.setDiscreto(!window.cfPrefs.discreto()); ojo(); toast(window.cfPrefs.discreto() ? "Importes ocultos. Pulse el ojo para mostrarlos." : "Importes visibles"); };
   window.addEventListener("cf-prefs", ojo);
-  $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout" || (auth.caducado() && !testToken())) auth.login(auth.account()?.user); else syncNow().then(afterSync); });
+  $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout") auth.login(auth.account()?.user); else syncNow().then(afterSync); });
   // Solo se vuelve a dibujar el registro si cambia entre vista de tabla y de lista (no con cada cambio de tamaño)
   let rt, ancho = window.innerWidth >= 760; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const w = window.innerWidth >= 760; if (w !== ancho) { ancho = w; if (route().r === "movimientos") render(); } }, 300); });
   // «Anotar» de la barra inferior del móvil abre la ventana emergente
@@ -186,7 +289,7 @@ function paintSync() {
   const b = $("#syncbtn"); if (!b) return; const n = [...S.pending].filter((id) => !id.startsWith("log-")).length;
   let cls = "ok", txt = "Sincronizado";
   const renovar = "Volver a entrar";
-  if (S.demo) { cls = "demo"; txt = "Demostración"; } else if (auth.configured() && auth.caducado() && !testToken()) { cls = "warn"; txt = n ? `${renovar} · ${n} pendiente${n > 1 ? "s" : ""}` : renovar; }
+  if (S.demo) { cls = "demo"; txt = "Demostración"; }
   else if (!auth.configured() || (!auth.signedIn() && !testToken())) { cls = "off"; txt = n ? `Sin conectar · ${n}` : "Sin conectar"; }
   else if (!navigator.onLine) { cls = "off"; txt = n ? `Sin conexión · ${n} pendiente${n > 1 ? "s" : ""}` : "Sin conexión"; }
   else if (S.sync.state === "syncing") { cls = "busy"; txt = "Sincronizando…"; } else if (S.sync.state === "signedout") { cls = "warn"; txt = renovar; }
@@ -202,9 +305,12 @@ function paintFoot(cls, txt) {
   f.innerHTML = `<i class="${cls}"></i><b>${who}</b>${S.demo ? " · Datos de ejemplo, sin sincronizar" : `${ses ? ` · ${ses}` : ""} · ${esc(txt)}`}`; f.title = S.sync.error || "";
   $("#f-ver").textContent = "Versión " + CONFIG.VERSION;
 }
-function tick() { const el = $("#f-clock"); if (!el) return; const d = new Date();
+// El reloj cambia el dato de su nodo de texto (mutación characterData): así no despierta cada segundo a los observadores
+// de childList (accesibilidad y gráficos), y no trabaja con la aplicación en segundo plano.
+function tick() { const el = $("#f-clock"); if (!el || document.hidden) return; const d = new Date();
   const fecha = d.toLocaleDateString("es-ES", { weekday: innerWidth < 700 ? undefined : "long", day: "numeric", month: innerWidth < 700 ? "2-digit" : "long", year: "numeric" });
-  el.textContent = `${fecha} · ${d.toLocaleTimeString("es-ES")}`; }
+  const txt = `${fecha} · ${d.toLocaleTimeString("es-ES")}`, tn = el.firstChild;
+  if (tn && tn.nodeType === 3 && !tn.nextSibling) { if (tn.data !== txt) tn.data = txt; } else el.textContent = txt; }
 setInterval(tick, 1000); tick();
 function render() {
   const { r, a, b } = route(); const R = r === "editar" ? "anotar" : r;
@@ -217,7 +323,9 @@ function render() {
   document.body.classList.toggle("menu-on", R === "menu" && !!S.cat && !S.cat.vacio);
   document.body.classList.toggle("info-on", R === "info");
   const v = view();
+  pintarAvisoSeguro();
   if (R === "info") { renderInfo(v, a); scrollTo(0, 0); return; }
+  if (S.fallo && r !== "ajustes") return renderSeguro(v);
   if (!S.cat || S.cat.vacio) { if (r === "ajustes") return renderAjustes(v, a || "general");
     // tras «Empezar desde cero» (ya hay clasificaciones) se deja entrar en la base de datos para crear cuentas y conceptos
     if (r === "datos" && S.recs.some((x) => x.tipo === "clasif" && !x.anulado)) return renderDatos(v, a || "cuentas", b);
@@ -286,7 +394,8 @@ async function importExcel(file, historico) {
 // ------------------------------------------------------------------ accesibilidad con teclado
 // Toda fila o tarjeta pulsable (.item, cabeceras de grupo, mosaicos) se puede alcanzar con el tabulador y abrir con Intro o Espacio.
 const PULSABLE = "li.item, tr.item, tr.grp, .mn-tile:not(a), .adj-th";
-new MutationObserver(() => { for (const el of document.querySelectorAll(PULSABLE)) if (!el.hasAttribute("tabindex")) { el.tabIndex = 0; if (el.tagName === "LI") el.setAttribute("role", "button"); } })
+const hacerPulsable = (el) => { if (!el.hasAttribute("tabindex")) { el.tabIndex = 0; if (el.tagName === "LI") el.setAttribute("role", "button"); } };
+new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches(PULSABLE)) hacerPulsable(n); n.querySelectorAll(PULSABLE).forEach(hacerPulsable); } })
   .observe(document.body, { childList: true, subtree: true });
 document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(PULSABLE) && !e.target.closest("input, select, textarea")) { e.preventDefault(); e.target.click(); }
@@ -301,6 +410,10 @@ const continuidad = { MAX: 30 * 60000,
   marcar() { if (this.parado) return; try { localStorage.setItem("cf-activo", String(Date.now())); localStorage.setItem("cf-ruta", location.hash || ""); localStorage.setItem("cf-scroll", String(Math.round(window.scrollY))); } catch {} },
   vigilar() { const m = () => this.marcar(); document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && m()); window.addEventListener("pagehide", m);
     window.addEventListener("hashchange", m); setInterval(() => document.visibilityState === "visible" && m(), 15000); m(); } };
+// ------------------------------------------------------------------ errores no capturados
+// Un fallo que nadie captura (p. ej., IndexedDB rechaza una escritura) se avisa y se anota en el diario, en lugar de perderse.
+window.addEventListener("unhandledrejection", (ev) => { const e = ev.reason; if (e?.avisado) { ev.preventDefault(); return; } if (e?.cancelled) return;
+  const msg = String(e?.message || e || "error desconocido").slice(0, 300); toast("Se ha producido un error: " + msg); try { logEvent("error", { error: msg }); } catch {} });
 // ------------------------------------------------------------------ arranque
 (async function boot() {
   shell();
@@ -310,7 +423,7 @@ const continuidad = { MAX: 30 * 60000,
       const owner = await store.getMeta("owner"), me = t.account?.id || loggedIn;
       if (owner && owner !== me) { const guardar = {}; for (const k of ["token"]) guardar[k] = await store.getMeta(k); await store.clearAll(); for (const [k, v] of Object.entries(guardar)) if (v != null) await store.setMeta(k, v); toast("Se ha cambiado de cuenta: se han cargado los datos de la nueva cuenta."); }
       await store.setMeta("owner", me); if (!(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); } }
-  catch (e) { toast("Inicio de sesión: " + e.message); }
+  catch (e) { toast("Inicio de sesión: " + String(e.message).slice(0, 300)); }
   await store.delMeta("catalog"); await store.delMeta("excel");
   // Al abrir la aplicación (o al volver de iniciar sesión) sin una sección concreta, se entra por el menú
   // Continuidad: si el sistema cerró la aplicación en segundo plano hace poco (menos de 30 minutos), se vuelve a la
@@ -318,22 +431,24 @@ const continuidad = { MAX: 30 * 60000,
   const C = continuidad.leer(), sinRuta = !location.hash || location.hash === "#" || location.hash === "#/";
   if (sinRuta && C.reciente && C.ruta && !/^#\/(editar|anotar)/.test(C.ruta)) history.replaceState(null, "", C.ruta);
   else if (sinRuta && (await store.getMeta("abrirMenu")) !== false) history.replaceState(null, "", "#/menu");
-  await reload(); render(); window.cfSplash?.fin();   // la bienvenida animada se cierra cuando ya hay algo que mostrar
+  // Pase lo que pase al leer los datos, la bienvenida animada se cierra y se muestra algo (en el peor caso, el modo seguro)
+  try { await reload(); } catch (e) { console.error(e); S.fallo = e; if (!S.cat) try { const r0 = construir([]); S.cat = r0.cat; S.E = r0.E; } catch {} }
+  try { render(); } catch (e) { console.error(e); } window.cfSplash?.fin();
   if (sinRuta && C.reciente && C.scroll) requestAnimationFrame(() => window.scrollTo(0, C.scroll));
   // Una anotación que se estaba escribiendo cuando se cerró la aplicación se vuelve a abrir con lo escrito
-  const Bo = leerBorrador(); if (Bo?.modal && Date.now() - Bo.at < continuidad.MAX && S.cat && !S.cat.vacio) (Bo.id ? editar(Bo.id) : anotar(Bo.tab));
+  const Bo = leerBorrador(); if (!S.fallo && Bo?.modal && Date.now() - Bo.at < continuidad.MAX && S.cat && !S.cat.vacio) (Bo.id ? editar(Bo.id) : anotar(Bo.tab));
   continuidad.vigilar();
   await initLog(persistLog); if (loggedIn != null) logEvent("login", { cuenta: loggedIn });
   if (!S.demo && auth.configured() && auth.signedIn() && !auth.account()?.name)   // nombre de la cuenta para el pie y Ajustes
     nube.me().then((me) => auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user })).then(paintSync).catch(() => {});
   if (!S.demo && auth.configured() && (auth.signedIn() || testToken())) {
-    if (S.cat.vacio) view().innerHTML = card("", `<p>Conectando con ${auth.nube()} y descargando sus datos…</p>`);
-    const r = await syncNow(); await reload(); render();
-    if (!r.ok && S.cat.vacio) view().innerHTML = card("No se pudo conectar", `<p>${esc(r.error || r.state)}</p><div class="btns"><button class="pri" id="reintentar">Reintentar</button></div>`), $("#reintentar") && ($("#reintentar").onclick = () => location.reload());
+    if (S.cat?.vacio) view().innerHTML = card("", `<p>Conectando con ${auth.nube()} y descargando sus datos…</p>`);
+    const r = await syncNow(); await reload(); render(); if (r?.ok) afterSync({ ok: true });
+    if (!r.ok && S.cat?.vacio) view().innerHTML = card("No se pudo conectar", `<p>${esc(r.error || r.state)}</p><div class="btns"><button class="pri" id="reintentar">Reintentar</button></div>`), $("#reintentar") && ($("#reintentar").onclick = () => location.reload());
   }
   // Si se acaba de conceder el permiso de correo, se completa el envío que lo pidió
   const cp = await store.getMeta("correoPendiente");
-  if (cp) { await store.delMeta("correoPendiente"); if (loggedIn != null && Date.now() - cp.at < 15 * 60000 && !S.cat.vacio) enviarCorreo(cp); }
+  if (cp) { await store.delMeta("correoPendiente"); if (loggedIn != null && Date.now() - cp.at < 15 * 60000 && S.cat && !S.cat.vacio) enviarCorreo(cp); }
   setInterval(() => { if (document.visibilityState === "visible") syncNow().then(afterSync); }, 120000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(300); });
   if ("serviceWorker" in navigator && !testToken() && (location.protocol === "https:" || location.hostname === "localhost")) {
@@ -343,6 +458,7 @@ const continuidad = { MAX: 30 * 60000,
       if (Date.now() - t0 < 8000) { recargada = true; location.reload(); return; }
       const b = document.createElement("div"); b.className = "banner"; b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:120px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.2)";
       b.innerHTML = 'Hay una versión nueva de la aplicación. <button class="pri" style="margin-left:8px;padding:6px 12px">Actualizar ahora</button>'; b.querySelector("button").onclick = () => location.reload(); document.body.appendChild(b); });
-    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => { reg.update(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reg.update()); });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => { if (!reg) return; reg.update().catch(() => {}); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reg.update().catch(() => {})); })
+      .catch((e) => console.warn("Service worker no registrado:", e));   // sin service worker la aplicación funciona igual (solo no abre sin conexión)
   }
 })();

@@ -3,7 +3,7 @@ import { CONFIG } from "./config.js";
 import { store } from "./store.js";
 import { nube } from "./nube.js";
 import { auth } from "./auth.js";
-import { fetchT, hash, testToken } from "./util.js";
+import { fetchT, hash, testToken, compararMod } from "./util.js";
 import { claveDe, cerrados, elegible, etiqueta } from "./archivo.js";
 import { sincronizarAdjuntos } from "./adjuntos.js";
 import { motivoInvalido } from "./validar.js";
@@ -15,7 +15,6 @@ let gen = 0;
 // Paso en curso, visible en Ajustes › Sincronización mientras sincroniza
 function setStep(s, g) { if (g !== undefined && g !== gen) return; step = s; stepAt = Date.now(); emit({ state: "syncing", step, desde: t0 }); }
 let t0 = 0;
-export const syncStep = () => (step ? { step, desde: stepAt } : null);
 const listeners = new Set();
 export const onSync = (fn) => listeners.add(fn);
 const emit = (st) => listeners.forEach((f) => f(st));
@@ -39,8 +38,12 @@ export async function syncNow({ reason = "", compactar: forzar = false } = {}) {
       await store.setMeta("lastSync", new Date().toISOString()); await store.delMeta("lastError");
       emit({ state: "ok", ...res }); return { ok: true, state: "ok", ...res };
     } catch (e) {
-      const st = e.code === "login_required" ? "signedout" : !navigator.onLine || e instanceof TypeError ? "offline" : "error";
-      const msg = e instanceof TypeError && navigator.onLine ? `No se pudo contactar con ${auth.nube()} en el paso «${step}» (${e.message}). Puede deberse a la red, a un bloqueo del navegador o a una extensión.` : e.message;
+      // Solo un fallo de la red (marcado en fetchT) se presenta como «sin conexión»; un error de programación se muestra como tal
+      const interno = !e.red && !e.timeout && !e.status && !e.code && (e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError);
+      const st = e.code === "login_required" ? "signedout" : !navigator.onLine || e.red ? "offline" : "error";
+      const msg = e.red && navigator.onLine ? `No se pudo contactar con ${auth.nube()} en el paso «${step}» (${e.message}). Puede deberse a la red, a un bloqueo del navegador o a una extensión.`
+        : interno ? `Error interno de la aplicación en el paso «${step}»: ${e.message}` : e.message;
+      if (interno) { console.error(e); logEvent("error", { error: `Detalle técnico (sincronización): ${String(e.stack || e.message).slice(0, 500)}` }); }
       await store.setMeta("lastError", { at: new Date().toISOString(), msg, step });
       emit({ state: st === "offline" && navigator.onLine ? "error" : st, error: msg }); return { ok: false, state: st, error: msg };
     } finally { clearInterval(wd); step = ""; }
@@ -66,11 +69,14 @@ async function doSync(myGen) {
   await sincronizarAdjuntos(setStep, alive);
   // 1) subir lo pendiente (varias subidas a la vez)
   let sent = 0; const out = await store.outbox(); let k = 0;
-  await pool(out, 4, async ({ id }) => {
+  await pool(out, 4, async ({ id, v }) => {
     alive();
     const rec = await store.get(id);
-    if (rec) { const item = await nube.putJson(`${CONFIG.DATA_FOLDER}/${id}.json`, rec); tags[id] = item.cTag || item.eTag; if (!id.startsWith("log-")) sent++; }
-    await store.dequeue(id); setStep(`Subiendo ${++k} de ${out.length}`);
+    let item = null; if (rec) { item = await nube.putJson(`${CONFIG.DATA_FOLDER}/${id}.json`, rec); if (!id.startsWith("log-")) sent++; }
+    // Solo sale de la cola si nadie lo ha vuelto a guardar durante la subida; si no, se queda para subir la versión nueva
+    // (y sin la marca de «ya descargado», para que la consulta de cambios no dé por buena la versión anterior)
+    if (await store.dequeueSi(id, v)) { if (item) tags[id] = item.cTag || item.eTag; }
+    setStep(`Subiendo ${++k} de ${out.length}`);
     if (k % 50 === 0) await store.setMeta("ctags", tags);
   });
   await store.setMeta("ctags", tags);
@@ -79,6 +85,14 @@ async function doSync(myGen) {
   let link = (await store.getMeta("deltaLink")) || nube.deltaInicio(m);
   let got = 0, gotLog = 0, done = 0;
   const pending = new Set((await store.outbox()).map((o) => o.id));
+  // Versión local de cada registro: con pocos archivos se consulta uno a uno; si hay muchos (primera sincronización de un
+  // dispositivo nuevo, paquetes del archivo), se lee todo una vez en lugar de abrir una transacción por registro
+  let vistos = null, consultas = 0;
+  const localDe = async (id) => {
+    if (!vistos && ++consultas > 200) vistos = new Map((await store.all()).map((r) => [r.id, { mod: r.mod, dev: r.dev }]));
+    if (vistos) return vistos.get(id) || null;
+    return store.get(id);
+  };
   for (let guard = 0; guard < 500; guard++) {
     let page; setStep(guard ? `Consultando cambios (página ${guard + 1})` : `Consultando cambios en ${auth.nube()}`);
     if (link === "listado") page = null;
@@ -93,12 +107,14 @@ async function doSync(myGen) {
     const todo = (page.value || []).filter((it) => !it.deleted && it.file && it.name.endsWith(".json") &&
       ((it.parentReference?.id === m.dataId && tags[it.name.slice(0, -5)] !== (it.cTag || it.eTag)) || (esPaquete(it) && ptags[it.name.slice(0, -5)] !== (it.cTag || it.eTag))));
     const batch = [], rechazados = [];
-    // Último cambio gana: se guarda lo recibido si es igual o más reciente que lo local (salvo un cambio local aún sin subir)
+    // Último cambio gana: se guarda lo recibido si es más reciente que lo local (salvo un cambio local aún sin subir).
+    // Las fechas se comparan como instantes, no como texto; a igualdad, decide el nombre del dispositivo (resultado igual en todos).
     const merge = async (data) => {
       const mal = motivoInvalido(data); if (mal) { rechazados.push(`${String(data?.id).slice(0, 60)}: ${mal}`); return; }
-      const local = await store.get(data.id);
-      const keepLocal = pending.has(data.id) && local && (local.mod || "") >= (data.mod || "");
-      if (!keepLocal && (!local || (data.mod || "") > (local.mod || ""))) { batch.push(data); if (!data.id.startsWith("log-")) got++; else gotLog++; }
+      const local = await localDe(data.id);
+      const c = local ? compararMod(data, local) : 1;
+      const keepLocal = pending.has(data.id) && local && c <= 0;
+      if (!keepLocal && c > 0) { batch.push(data); vistos?.set(data.id, { mod: data.mod, dev: data.dev }); if (!data.id.startsWith("log-")) got++; else gotLog++; }
     };
     // Primero los paquetes, uno a uno; después los archivos sueltos (más recientes), que se comparan ya con lo archivado
     for (const it of todo.filter(esPaquete)) {
@@ -144,7 +160,7 @@ async function download(it) {
   const u = it["@microsoft.graph.downloadUrl"];
   if (u && directOk) {
     try { const { r, body } = await fetchT(u, {}, 30000, "json"); if (r.ok) return body; }
-    catch (e) { if (e instanceof TypeError) directOk = false; }   // el navegador no permite el enlace directo: se usa Graph en adelante
+    catch (e) { if (e.red) directOk = false; }   // el navegador no permite el enlace directo: se usa Graph en adelante
   }
   return nube.getJson(it.id);
 }
@@ -219,13 +235,22 @@ async function compactar(myGen, forzar) {
   } finally { await desbloquear(); }
 }
 // Aviso en OneDrive para que dos dispositivos no compacten a la vez (caduca a los 30 minutos)
-let lockId = "";
+// Tras escribirlo se vuelve a leer: solo se compacta si el aviso que hay es el propio (si dos dispositivos lo sobrescriben a la
+// vez, solo uno lo ve suyo). Si no se puede leer el aviso existente, no se toma (podría estar vigente).
+let lockId = "", lockItem = null;
 async function bloquear() {
-  lockId = Math.random().toString(36).slice(2);
+  lockId = Math.random().toString(36).slice(2); lockItem = null;
   const body = { dispositivo: (await store.getMeta("device")) || "", at: new Date().toISOString(), id: lockId };
-  try { await nube.putJson("archivo/bloqueo.json", body, { fail: true }); return true; } catch (e) { if (e.status !== 409) throw e; }
-  const cur = await nube.getPath("archivo/bloqueo.json").catch(() => null);
-  if (cur && Date.now() - Date.parse(cur.at) < 30 * 60000) return false;
-  await nube.putJson("archivo/bloqueo.json", body); return true;
+  let item = null;
+  try { item = await nube.putJson("archivo/bloqueo.json", body, { fail: true }); } catch (e) { if (e.status !== 409) throw e; }
+  if (!item) {
+    let cur; try { cur = await nube.getPath("archivo/bloqueo.json"); } catch (e) { if (e.status !== 404) return false; cur = null; }
+    if (cur && Date.now() - Date.parse(cur.at) < 30 * 60000) return false;
+    item = await nube.putJson("archivo/bloqueo.json", body);
+  }
+  const back = await nube.getPath("archivo/bloqueo.json").catch(() => null);
+  if (!back || back.id !== lockId) return false;
+  lockItem = item; return true;
 }
-async function desbloquear() { try { await nube.delPath("archivo/bloqueo.json"); } catch {} }
+// Se borra solo si sigue siendo el propio aviso (If-Match con su eTag)
+async function desbloquear() { try { if (lockItem?.id) await nube.delItem(lockItem.id, lockItem.eTag); } catch {} lockItem = null; }

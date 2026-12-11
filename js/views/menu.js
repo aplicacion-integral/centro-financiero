@@ -101,17 +101,17 @@ function datos() {
   const cats = [...gasCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, v]) => [n, v / totG]);
   const resto = 1 - cats.reduce((s, c) => s + c[1], 0); if (resto > 0.01) cats.push(["Resto", resto]);
   const maxG = Math.max(1, ...mt.map((m) => m.gas));
-  const ev = (S.recs.filter((r) => r.tipo === "diario").sort((a, b) => (a.id < b.id ? 1 : -1))[0]?.items || []).slice(-5).reverse();
+  const ev0 = S.recs.filter((r) => r.tipo === "diario").sort((a, b) => (a.id < b.id ? 1 : -1))[0]?.items, ev = (Array.isArray(ev0) ? ev0 : []).filter((e) => e && typeof e === "object").slice(-5).reverse();
   return {
     mesTxt: MESES[now.getMonth()].toUpperCase() + " · GASTOS " + eur(mt[mt.length - 1]?.gas || 0),
     pat: eur(E.patrimonioDay(E.today)), aho: eur(mt.reduce((s, m) => s + m.aho, 0)),
     cats: cats.length ? cats : [["", 1]], ent: [...new Set(S.cat.cuentas.map((c) => c.entidad || c.nombre))].filter(Boolean),
     serie: mt.map((m) => m.pfin).filter((v) => v != null), bars: mt.map((m) => m.gas / maxG),
     salud: (() => { try { return Math.max(0, Math.min(1, S.kpiCache?.get(`${y}`)?.salud ?? 0.6)); } catch { return 0.6; } })(),
-    eur: (S.cat.ajustes.hipotecas?.euribor?.valor ?? 3.314).toFixed(3).replace(".", ",") + " %",
-    ctas: E.cuentas.filter((c) => c.estado !== "Baja").map((c) => [c.nombre.slice(0, 22), eur(c.saldo)]),
-    conc: S.cat.conceptos.map((c) => c.nombre), subs: (E.subsActivas || []).map((s) => [s.nombre.slice(0, 22), eur(s.mensual || 0) + "/mes"]),
-    log: ev.map((e) => `${(e.t || "").slice(11, 16)} ${e.k}${e.desc ? " · " + e.desc : ""}`),
+    eur: (() => { const v = Number(S.cat.ajustes.hipotecas?.euribor?.valor ?? 3.314); return (Number.isFinite(v) ? v : 3.314).toFixed(3).replace(".", ",") + " %"; })(),
+    ctas: E.cuentas.filter((c) => c.estado !== "Baja").map((c) => [String(c.nombre ?? "").slice(0, 22), eur(c.saldo)]),
+    conc: S.cat.conceptos.map((c) => c.nombre), subs: (E.subsActivas || []).map((s) => [String(s.nombre ?? "").slice(0, 22), eur(s.mensual || 0) + "/mes"]),
+    log: ev.map((e) => `${String(e.t || "").slice(11, 16)} ${e.k}${e.desc ? " · " + e.desc : ""}`),
   };
 }
 
@@ -144,7 +144,8 @@ export function renderMenu(view) {
     t.style.setProperty("--dx", `${(((e.clientX - r.left) / r.width) - 0.5) * 28}px`); t.style.setProperty("--dy", `${(((e.clientY - r.top) / r.height) - 0.5) * 20}px`); });
   grid.addEventListener("pointerout", (e) => { const t = e.target.closest(".mn-tile"); if (t && !t.contains(e.relatedTarget)) { t.style.removeProperty("--dx"); t.style.removeProperty("--dy"); } });
   // «Anotar» y la última anotación se abren en ventana emergente, sin salir del menú
-  view.addEventListener("click", (e) => { const a = e.target.closest('a[href="#anotar"], a[data-edit]'); if (!a) return; e.preventDefault(); a.dataset.edit ? ctx.editar(a.dataset.edit) : ctx.anotar(); });
+  // (#view es persistente: el oyente se pone una sola vez y solo actúa sobre los enlaces del menú)
+  if (!view._mnClick) { view._mnClick = true; view.addEventListener("click", (e) => { const a = e.target.closest('.mn a[href="#anotar"], .mn a[data-edit], .mn-gridwrap a[href="#anotar"]'); if (!a) return; e.preventDefault(); a.dataset.edit ? ctx.editar(a.dataset.edit) : ctx.anotar(); }); }
   $("#mn-q").addEventListener("input", (e) => { filtro = e.target.value; pinta(); });
   $("#mn-sort").onclick = () => { orden = orden === "seccion" ? "alfa" : "seccion"; pinta(); $("#mn-sort").title = orden === "seccion" ? "Ordenar alfabéticamente" : "Ordenar por sección"; };
 }

@@ -9,11 +9,13 @@ const cache = new WeakMap();
 const huellaTxt = (t) => [...t].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7).toString(36);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const f2 = (s) => s.split("-").reverse().join("/");
-const e = (n) => (Math.round(n * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const e = (n) => round2(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const mediana = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
 
 export function descartados() { try { const o = JSON.parse(localStorage.getItem("cf-avisos-desc") || "{}"), hoy = iso(new Date()); return new Set(Object.keys(o).filter((k) => o[k] >= hoy)); } catch { return new Set(); } }
-export function descartar(id, dias = 30) { try { const o = JSON.parse(localStorage.getItem("cf-avisos-desc") || "{}"); const d = new Date(); d.setDate(d.getDate() + dias); o[id] = iso(d); localStorage.setItem("cf-avisos-desc", JSON.stringify(o)); } catch {} }
+// Al descartar uno se olvidan los descartes ya caducados (antes se acumulaban para siempre)
+export function descartar(id, dias = 30) { try { const o0 = JSON.parse(localStorage.getItem("cf-avisos-desc") || "{}"), hoy = iso(new Date()), o = Object.create(null);
+  for (const [k, v] of Object.entries(o0 && typeof o0 === "object" ? o0 : {})) if (typeof v === "string" && v >= hoy) o[k] = v; const d = new Date(); d.setDate(d.getDate() + dias); o[id] = iso(d); localStorage.setItem("cf-avisos-desc", JSON.stringify(o)); } catch {} }
 export function restaurarDescartados() { try { localStorage.removeItem("cf-avisos-desc"); } catch {} }
 
 export function avisos(E, now = new Date()) {

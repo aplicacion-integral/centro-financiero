@@ -20,7 +20,6 @@ export const ESTADOS_SUSCRIPCION = ["Activa", "Suspendida", "Baja"];
 export const PAGOS = { Mensual: 1, Bimestral: 2, Trimestral: 3, Semestral: 6, Anual: 12 };
 export const BLOQUES = ["Necesidad", "Deseo"];
 export const OPERACIONES = ["Compra", "Venta parcial", "Venta total", "Dividendo"];
-export const CATALOG_TIPOS = ["cuenta", "concepto", "clasif", "suscripcion", "activo", "ajuste"];
 
 const DEF_CLASIF = {
   transaccion: [["Gasto", "Disminuye la cuenta afectada y el patrimonio total.", "Resta", "Resta"], ["Ingreso", "Aumenta la cuenta afectada y el patrimonio total.", "Suma", "Suma"],
@@ -55,7 +54,7 @@ async function mkClasif(lista, o, dev) { return { id: await sid("clasif", lista 
 // ------------------------------------------------------------------ catálogo a partir de los registros
 export function buildCatalog(recs) {
   const live = recs.filter((r) => !r.anulado);
-  const by = (t) => live.filter((r) => r.tipo === t).sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre, "es"));
+  const by = (t) => live.filter((r) => r.tipo === t).sort((a, b) => (Number(a.orden ?? 1e9) || 0) - (Number(b.orden ?? 1e9) || 0) || String(a.nombre ?? "").localeCompare(String(b.nombre ?? ""), "es"));
   const clasif = {}; for (const k of Object.keys(LISTAS)) clasif[k] = by("clasif").filter((c) => c.lista === k);
   const ajustes = {}; for (const [k, d] of Object.entries(AJUSTES_DEF)) ajustes[k] = { ...d, ...(live.find((r) => r.tipo === "ajuste" && r.clave === k) || {}) };
   const cat = { cuentas: by("cuenta"), conceptos: by("concepto"), clasif, suscripciones: by("suscripcion"), activos: by("activo"), ajustes };

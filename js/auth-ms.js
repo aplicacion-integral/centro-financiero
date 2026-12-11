@@ -25,9 +25,15 @@ export const authMs = {
     const q = new URLSearchParams(location.search);
     if (!q.has("code") && !q.has("error")) return null;
     history.replaceState(null, "", redirectUri());
-    if (q.has("error")) throw new Error(q.get("error_description") || q.get("error"));
-    const saved = JSON.parse(sessionStorage.getItem("pkce") || "{}"); sessionStorage.removeItem("pkce");
-    if (!saved.state || saved.state !== q.get("state")) throw new Error("Respuesta de inicio de sesión no válida (estado).");
+    // Primero el «state»: una respuesta (también de error) que no corresponde a un inicio de sesión empezado aquí se ignora
+    // sin mostrar nada; así nadie puede hacer que la aplicación muestre un mensaje suyo con un enlace (RFC 6749 §4.1.2.1).
+    let saved = {}; try { saved = JSON.parse(sessionStorage.getItem("pkce") || "{}") || {}; } catch {} sessionStorage.removeItem("pkce");
+    if (!saved.state || saved.state !== q.get("state")) { if (q.has("error")) return null; throw new Error("Respuesta de inicio de sesión no válida (estado)."); }
+    if (q.has("error")) {
+      const cod = String(q.get("error") || "").slice(0, 40), desc = String(q.get("error_description") || "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 200);
+      const txt = { access_denied: "Ha cancelado el inicio de sesión o no ha concedido el permiso.", consent_required: "Hace falta conceder el permiso a la aplicación.", interaction_required: "Hace falta volver a iniciar sesión.", login_required: "Hace falta volver a iniciar sesión.", temporarily_unavailable: "El servicio de inicio de sesión de Microsoft no está disponible ahora mismo.", server_error: "El servicio de inicio de sesión de Microsoft ha fallado." }[cod] || "No se ha podido iniciar sesión con Microsoft.";
+      throw new Error(desc ? `${txt} (${desc})` : txt);
+    }
     await this._token({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: redirectUri(), code_verifier: saved.verifier });
     return tok;
   },
@@ -49,8 +55,14 @@ export const authMs = {
     if (testToken()) return testToken();
     if (tok?.access_token && tok.exp > Date.now()) return tok.access_token;
     if (!tok?.refresh_token) { const e = new Error("Sesión no iniciada"); e.code = "login_required"; throw e; }
-    try { await this._token({ grant_type: "refresh_token", refresh_token: tok.refresh_token }); }
-    catch (e) { if (e.code === "invalid_grant" || e.code === "interaction_required") { tok.refresh_token = null; await store.setMeta("token", tok); e.code = "login_required"; } throw e; }
+    // Una sola renovación a la vez: las peticiones paralelas de la sincronización esperan a la misma (si cada una renovase
+    // por su cuenta, un «invalid_grant» tardío podía anular el token que otra acababa de obtener)
+    if (!this._ref) this._ref = (async () => {
+      const usado = tok.refresh_token;
+      try { await this._token({ grant_type: "refresh_token", refresh_token: usado }); }
+      catch (e) { if ((e.code === "invalid_grant" || e.code === "interaction_required") && tok?.refresh_token === usado) { tok.refresh_token = null; await store.setMeta("token", tok); } if (e.code === "invalid_grant" || e.code === "interaction_required") e.code = "login_required"; throw e; }
+    })().finally(() => { this._ref = null; });
+    await this._ref;
     return tok.access_token;
   },
   // Token para un permiso adicional (p. ej. Mail.Send) sin tocar el de la sincronización. Si el usuario aún no lo ha

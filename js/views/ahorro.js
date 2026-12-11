@@ -15,6 +15,7 @@ const fd = (f) => f.slice(8, 10) + "/" + f.slice(5, 7) + "/" + f.slice(2, 4);
 function cfg() {
   const { id, tipo, creado, mod, dev, clave, anulado, ...g } = S.cat.ajustes.planAhorro || {};
   const c = { ...PLAN_DEF, ...g };
+  if (!(Number.isFinite(c.horizonte) && c.horizonte >= 1)) c.horizonte = PLAN_DEF.horizonte;   // nunca un texto ni un cero
   c.principal ||= g.origen || ""; c.gastos ||= g.destino || "";   // nombres de la versión anterior
   if (!c.principal || !c.gastos) { const s = sugerirCuentas(S.E); c.principal ||= s.principal; c.gastos ||= s.gastos; c.sugeridas = true; }
   return c;
@@ -103,7 +104,7 @@ function refrescar(view) {
   const Sm = simular(S.E, { V, h: c.horizonte, consumoActual: C.consumoMes, consumoObjetivo: tObj, transfActual, transfNueva: tr, saldoGastos: C.saldo });
   const fin = Sm.filas[Sm.filas.length - 1];
   const aviso = Sm.deficit > 0.004
-    ? `<div class="reco bad"><div><b>Con ${e2(tr)} al mes no llega:</b> los gastos objetivo son ${e2(tObj)}, así que la cuenta de gastos pierde ${e2(Sm.deficit)} cada mes. ${Sm.mesesHastaCero != null && Sm.mesesHastaCero < c.horizonte ? `Con su saldo actual (${e2(C.saldo)}) aguantaría unos ${Sm.mesesHastaCero} mes${Sm.mesesHastaCero === 1 ? "" : "es"}; después harían falta transferencias de apoyo.` : `Su saldo actual (${e2(C.saldo)}) lo cubre durante ${c.horizonte} meses, pero no indefinidamente.`} Para no necesitar apoyos, recorte ${e2(Sm.deficit)} más al mes o suba la transferencia a ${e2(tObj)}.</div></div>`
+    ? `<div class="reco bad"><div><b>Con ${e2(tr)} al mes no llega:</b> los gastos objetivo son ${e2(tObj)}, así que la cuenta de gastos pierde ${e2(Sm.deficit)} cada mes. ${Sm.mesesHastaCero != null && Sm.mesesHastaCero < c.horizonte ? `Con su saldo actual (${e2(C.saldo)}) aguantaría unos ${Sm.mesesHastaCero} mes${Sm.mesesHastaCero === 1 ? "" : "es"}; después harían falta transferencias de apoyo.` : `Su saldo actual (${e2(C.saldo)}) lo cubre durante ${esc(c.horizonte)} meses, pero no indefinidamente.`} Para no necesitar apoyos, recorte ${e2(Sm.deficit)} más al mes o suba la transferencia a ${e2(tObj)}.</div></div>`
     : tr - tObj > 5 ? `<div class="reco warn"><div>Con ${e2(tr)} al mes y unos gastos de ${e2(tObj)}, sobran ${e2(tr - tObj)} cada mes en la cuenta de gastos: puede bajar la transferencia hasta ${e2(tObj)}.</div></div>`
     : `<div class="reco"><div><b>La transferencia cubre justo los gastos objetivo.</b></div></div>`;
   const ch = combo({ key: "plan-sim", height: 240, sinCero: true, labels: Sm.filas.map((f) => f.et), lines: [
@@ -117,9 +118,9 @@ function refrescar(view) {
       ${kpi("Gastos objetivo", e2(tObj) + "/mes", `Ahora ${e2(C.consumoMes)} · recorte ${sg(Sm.recorte)}`, Sm.recorte > 0 ? OK : Sm.recorte < 0 ? RED : "")}
       ${kpi("Ahorro medio al mes", e2(Sm.ahorro), "Ingresos − gastos de los últimos meses")}
       ${kpi("Patrimonio hoy", e0(Sm.P0))}
-      ${kpi(`En ${c.horizonte} meses, como ahora`, e0(fin.base), `${sg(Sm.ahorro * c.horizonte)}`)}
-      ${kpi(`En ${c.horizonte} meses, con los recortes`, e0(fin.escenario), `${sg((Sm.ahorro + Sm.recorte) * c.horizonte)}`, "", "#003C32")}
-      ${kpi("Diferencia a favor", e0(Sm.ganancia), `${e2(Sm.recorte)} al mes × ${c.horizonte} meses`, Sm.ganancia > 0 ? OK : Sm.ganancia < 0 ? RED : "")}</div>
+      ${kpi(`En ${esc(c.horizonte)} meses, como ahora`, e0(fin.base), `${sg(Sm.ahorro * c.horizonte)}`)}
+      ${kpi(`En ${esc(c.horizonte)} meses, con los recortes`, e0(fin.escenario), `${sg((Sm.ahorro + Sm.recorte) * c.horizonte)}`, "", "#003C32")}
+      ${kpi("Diferencia a favor", e0(Sm.ganancia), `${e2(Sm.recorte)} al mes × ${esc(c.horizonte)} meses`, Sm.ganancia > 0 ? OK : Sm.ganancia < 0 ? RED : "")}</div>
     ${aviso}${ch}${ch2}
     <details class="mt"><summary>Mes a mes</summary><div class="tbl"><table><thead><tr><th>Mes</th><th class="num">Patrimonio como ahora</th><th class="num">Con los recortes</th><th class="num">Saldo de «${esc(c.gastos)}»</th><th class="num">Se queda en «${esc(c.principal)}»</th></tr></thead><tbody>
       ${Sm.filas.map((f) => `<tr><td>${f.et}</td><td class="num">${e0(f.base)}</td><td class="num"><b>${e0(f.escenario)}</b></td><td class="num" style="color:${f.saldoGastos < 0 ? RED : "inherit"}">${e2(f.saldoGastos)}</td><td class="num">${sg(f.quedaPrincipal)}</td></tr>`).join("")}</tbody></table></div></details>

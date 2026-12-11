@@ -1,5 +1,14 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.24.0", f: "11/12/2026", t: "Auditoría completa: seguridad, programación y diseño renovado", items: [
+    "Diseño renovado: tarjetas e indicadores más limpios, cifras alineadas, jerarquía de títulos clara, controles coherentes con anillo de foco, gráficas con rejilla suave, estados vacíos con icono y transiciones que respetan «reducir movimiento».",
+    "Móvil: filtros del Registro en un panel plegable (los datos se ven desde la primera pantalla), tablas con la primera columna fija, pestañas en una fila y opción activa destacada en la barra inferior.",
+    "Seguridad: validación del contenido de ajustes y del diario, protección de todas las cifras mostradas, mensajes de inicio de sesión solo si son auténticos.",
+    "Modo seguro: si llega un registro dañado, se aparta y la aplicación sigue funcionando, con opción de descargar una copia, descartarlo o reintentar.",
+    "Sincronización: las ediciones hechas durante una subida ya no se pierden; restaurar una copia no pisa cambios más recientes de otros dispositivos; una sola renovación de sesión; bloqueo de compactación seguro; errores internos distinguidos de la falta de conexión.",
+    "Cálculos: importes como «0.125», regla de los dos meses con compras el mismo día, indicadores de años pasados con los saldos de su cierre, medias de principios de año, redondeo exacto al céntimo.",
+    "Rendimiento y estabilidad: sin fugas de memoria en gráficos y menú, aviso cuando algo no se puede guardar, CSV con comillas sueltas, Excel sin referencias de celda, totales y duplicados más rápidos.",
+  ] },
   { v: "2.23.0", f: "11/12/2026", t: "Correcciones de la auditoría de seguridad y funcionamiento", items: [
     "Seguridad: todos los datos se muestran protegidos (hora, identificadores y ajustes incluidos); lo que llega de OneDrive se valida antes de usarlo; el informe por correo lleva su propia política de seguridad; cierre de sesión completo; adjuntos solo como imagen o PDF; límites frente a archivos de Excel manipulados; la app no se deja incrustar en otras páginas.",
     "«Empezar desde cero» lleva a la base de datos para crear la primera cuenta.",

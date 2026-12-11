@@ -1,11 +1,10 @@
-import { $, esc, today } from "../util.js";
+import { $, esc, today, compararMod, testToken } from "../util.js";
 import { motivoInvalido } from "../validar.js";
 import { reglasHtml, bindReglas } from "./importar.js";
 import { S, ctx } from "../ctx.js";
 import { CONFIG } from "../config.js";
 import { store } from "../store.js";
 import { auth } from "../auth.js";
-import { nube } from "../nube.js";
 import { syncNow } from "../sync.js";
 import { card, field, opt, toast, subtabs } from "../ui.js";
 import { APP_VERSIONS, EXCEL_VERSIONS } from "../versions.js";
@@ -43,7 +42,7 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-real", async () => { if (!confirm("Se borrarán los datos de ejemplo de este dispositivo y volverá a la pantalla de bienvenida para conectar con OneDrive. ¿Continuar?")) return; await store.clearAll(); location.hash = "#/inicio"; location.reload(); });
   on("#s-sync", async () => { await syncNow(); await ctx.reload(); renderAjustes(view); });
   on("#s-out", () => ctx.logout());
-  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await nube.reiniciar(); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
+  on("#s-in", () => auth.login());
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
   bindReglas($("#s-reglas"));
@@ -56,16 +55,23 @@ export async function renderAjustes(view, sub = "general") {
     if (f.size > 100 * 1024 * 1024) return toast("El archivo pasa de 100 MB: no parece una copia de esta aplicación.");
     let data; try { data = JSON.parse(await f.text()); } catch { return toast("El archivo no es un JSON válido."); }
     const regs = Array.isArray(data?.registros) ? data.registros : null; if (!regs) return toast("El archivo no es una copia de seguridad del Centro Financiero.");
-    const loc = new Map(S.recs.map((r) => [r.id, r])), malos = [], nuevos = [], masRecientes = []; let iguales = 0;
+    // Antes de comparar, se trae lo último de OneDrive: así no se restaura encima de un cambio posterior hecho en otro dispositivo
+    if (!S.demo && auth.configured() && (auth.signedIn() || testToken())) {
+      if (navigator.onLine) { toast("Comprobando primero los cambios de OneDrive…"); const r0 = await syncNow(); if (r0?.ok) await ctx.reload(); else if (!confirm(`No se ha podido sincronizar antes de restaurar (${r0?.error || r0?.state || "sin conexión"}). Si otro dispositivo cambió algo después de hacerse la copia y aún no ha llegado aquí, podría quedar oculto por lo restaurado. ¿Continuar igualmente?`)) return; }
+      else if (!confirm("Está sin conexión: no se puede comprobar si hay cambios más recientes en OneDrive. ¿Restaurar igualmente?")) return;
+    }
+    const loc = new Map([...S.recs, ...S.apartados.map((a) => a.r)].filter((r) => r && r.id != null).map((r) => [r.id, r])), malos = [], nuevos = [], masRecientes = []; let iguales = 0;
     for (const r of regs) { const m = motivoInvalido(r); if (m) { malos.push(m); continue; } const l = loc.get(r.id);
-      if (!l) nuevos.push(r); else if ((r.mod || "") > (l.mod || "")) masRecientes.push(r); else iguales++; }
+      if (!l) nuevos.push(r); else if (compararMod(r, l) > 0 || motivoInvalido(l)) masRecientes.push(r); else iguales++; }
     if (!nuevos.length && !masRecientes.length) return toast(`Nada que restaurar: ${iguales} registros ya están igual o más actualizados aquí${malos.length ? `; ${malos.length} descartados por formato no válido` : ""}.`);
     if (!confirm(`Copia del ${data.exportado ? new Date(data.exportado).toLocaleString("es-ES") : "(fecha desconocida)"}${data.version ? ` · versión ${data.version}` : ""}\n\n· ${nuevos.length} registros nuevos se añadirán\n· ${masRecientes.length} registros se actualizarán (en la copia son más recientes)\n· ${iguales} se dejan como están${malos.length ? `\n· ${malos.length} se descartan por formato no válido` : ""}\n\nNo se borra nada. ¿Restaurar?`)) return;
     logEvent("actividad", { accion: "Restauración de copia", desc: `${nuevos.length} nuevos, ${masRecientes.length} actualizados${malos.length ? `, ${malos.length} descartados` : ""}` });
-    await ctx.save([...nuevos, ...masRecientes], { log: false }); toast(`Copia restaurada: ${nuevos.length + masRecientes.length} registros`);
+    // Se conserva la fecha de modificación de la copia: lo restaurado no pasa por delante de cambios posteriores de otros dispositivos
+    await ctx.save([...nuevos, ...masRecientes], { log: false, conservarMod: true }); toast(`Copia restaurada: ${nuevos.length + masRecientes.length} registros`);
   };
-  on("#s-export", () => { const blob = new Blob([JSON.stringify({ exportado: new Date().toISOString(), version: CONFIG.VERSION, registros: S.recs }, null, 1)], { type: "application/json" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `centro-financiero-${today()}.json`; a.click(); });
+  // La copia lleva también los registros apartados por el modo seguro (tal como están), y la URL temporal se libera después
+  on("#s-export", () => { const blob = new Blob([JSON.stringify({ exportado: new Date().toISOString(), version: CONFIG.VERSION, registros: [...S.recs, ...S.apartados.map((x) => x.r)] }, null, 1)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `centro-financiero-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
 }
 const block = (title, list) => `<h1 class="sec">${title}</h1>` + list.map((x) => card(`<span class="ver">${x.v}</span> ${esc(x.t)}`, `<p class="hint">${x.f}</p><ul class="vl">${x.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`)).join("");
 const versiones = () => block("Aplicación", APP_VERSIONS) + block("Libro de Excel", EXCEL_VERSIONS);
@@ -73,7 +79,9 @@ const versiones = () => block("Aplicación", APP_VERSIONS) + block("Libro de Exc
 async function sincro(view, head) {
   const acc = auth.account(), drive = (await store.getMeta("drive")) || {}, last = await store.getMeta("lastSync"), files = await store.getMeta("files"), mode = await store.getMeta("mode");
   const lastErrMeta = await store.getMeta("lastError");
-  const ev = journalEvents(), lastErr = ev.find((e) => e.k === "sync-error") || (lastErrMeta ? { t: lastErrMeta.at, error: lastErrMeta.msg, devName: "" } : null), lastOk = ev.find((e) => e.k === "sync");
+  // Un diario dañado no debe impedir llegar a «Cerrar sesión» ni a «Restablecer conexión»
+  let ev = []; try { ev = journalEvents(); } catch (e) { console.error(e); }
+  const lastErr = ev.find((e) => e.k === "sync-error") || (lastErrMeta ? { t: lastErrMeta.at, error: lastErrMeta.msg, devName: "" } : null), lastOk = ev.find((e) => e.k === "sync");
   const ex = ev.filter((e) => e.k === "excel" || e.k === "excel-error"), base = ev.find((e) => e.k === "excel");
   const devs = [...new Map(ev.filter((e) => e.k === "sesion").map((e) => [e.devId, e])).values()];
   const st = S.sync.state, stTxt = { ok: "Sincronizado", syncing: "Sincronizando…", error: "Con errores", signedout: "Sesión caducada: vuelva a entrar", offline: "Sin conexión", demo: "Modo demostración", idle: "En espera" }[st] || st;
@@ -82,9 +90,9 @@ async function sincro(view, head) {
   ${card("Cuenta vinculada", S.demo ? `<p>Modo demostración: no hay ninguna cuenta vinculada.</p>` : acc ? `<div class="grid kpis k4">${kpi("Cuenta de Microsoft", esc(acc.name || "—"), esc(acc.user || ""))}${kpi("Estado de la sesión", auth.signedIn() ? "Iniciada" : "Caducada", auth.signedIn() ? "" : "Pulse «Volver a entrar» arriba", auth.signedIn() ? "#003C32" : "#D92D20")}${kpi("Este dispositivo", esc(dv?.name || "Sin nombre"), esc(dv?.label || ""))}</div>
      <div class="btns"><button id="s-out">Cerrar sesión en este dispositivo</button></div>` : `<p>No hay ninguna cuenta vinculada en este dispositivo.</p><div class="btns"><button class="pri" id="s-in">Iniciar sesión con Microsoft</button></div>`)}
   ${card(`Sincronización con ${auth.nube()}`, `<div class="grid kpis k4">${kpi("Estado", stTxt, st === "syncing" && S.sync.step ? esc(S.sync.step) + (S.sync.desde ? ` · desde las ${new Date(S.sync.desde).toLocaleTimeString("es-ES")}` : "") : S.sync.error ? esc(S.sync.error) : "", st === "ok" ? "#003C32" : st === "error" || st === "signedout" ? "#D92D20" : "")}${kpi("Última sincronización", last ? new Date(last).toLocaleString("es-ES") : "Nunca")}
-     ${kpi("Pendientes de enviar", S.pending.size, S.pending.size ? "Se enviarán al recuperar la conexión" : "Todo enviado")}${kpi(`Archivos en ${auth.nube()}`, files ?? "—", mode ? "Modo: " + mode : "")}</div>
+     ${kpi("Pendientes de enviar", esc(S.pending.size), S.pending.size ? "Se enviarán al recuperar la conexión" : "Todo enviado")}${kpi(`Archivos en ${auth.nube()}`, esc(files ?? "—"), mode ? "Modo: " + mode : "")}</div>
      <ul class="rows"><li><div><b>Carpeta de la aplicación</b><small>OneDrive › Aplicaciones › ${esc(drive.rootName || "Centro Financiero")} › ${CONFIG.DATA_FOLDER}</small></div>${drive.webUrl ? `<a class="btn ghost" href="${esc(drive.webUrl)}" target="_blank" rel="noopener">Abrir en OneDrive</a>` : ""}</li>
-       <li><div><b>Último cambio sincronizado</b><small>${lastOk ? `${new Date(lastOk.t).toLocaleString("es-ES")} · ${lastOk.sent || 0} enviados, ${lastOk.got || 0} recibidos · ${esc(lastOk.devName)}` : "—"}</small></div></li>
+       <li><div><b>Último cambio sincronizado</b><small>${lastOk ? `${new Date(lastOk.t).toLocaleString("es-ES")} · ${esc(lastOk.sent ?? 0)} enviados, ${esc(lastOk.got ?? 0)} recibidos · ${esc(lastOk.devName)}` : "—"}</small></div></li>
        <li><div><b>Último error</b><small>${lastErr ? `${new Date(lastErr.t).toLocaleString("es-ES")} · ${esc(lastErr.error)} · ${esc(lastErr.devName)}` : "Ninguno"}</small></div></li></ul>
      <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button><button id="s-reset">Restablecer conexión</button><a class="btn ghost" href="#/diario">Ver el diario</a></div>
      <p class="hint">«Restablecer conexión» vuelve a localizar la carpeta en ${auth.nube()} y la recorre entera, sin tocar sus datos. Úselo si la sincronización falla de forma repetida.</p>`)}
@@ -97,7 +105,7 @@ async function sincro(view, head) {
   on("#s-sync", async () => { await syncNow(); await ctx.reload(); });
   on("#s-comp", async () => { await syncNow({ compactar: true }); await ctx.reload(); });
   document.querySelectorAll("[data-cierre]").forEach((b) => b.addEventListener("click", () => ctx.cerrarEjercicio(Number(b.dataset.cierre)))); on("#s-out", () => ctx.logout());
-  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await nube.reiniciar(); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
+  on("#s-reset", async () => { for (const k of ["drive", "deltaLink", "lastError"]) await store.delMeta(k); await syncNow(); await ctx.reload(); }); on("#s-in", () => auth.login());
   if ($("#s-ex")) mountTable($("#s-ex"), { rows: ex, cols: [{ k: "t", t: "Fecha", f: (v) => new Date(v).toLocaleString("es-ES") }, { k: "archivo", t: "Archivo" }, { k: "k", t: "Resultado", f: (v, e) => (v === "excel" ? chip("Correcto", "i") + " " + esc(e.resumen || "") : chip("Error", "g") + " " + esc(e.error)) }, { k: "devName", t: "Dispositivo" }] });
 }
 
