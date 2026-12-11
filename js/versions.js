@@ -1,5 +1,10 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.26.0", f: "11/12/2026", t: "Menú en paneles, animado, y búsqueda global", items: [
+    "Menú principal en cinco paneles (tres arriba y dos abajo, centrados y de igual altura en el ordenador): verdes en modo oscuro y grises sobre fondo blanco en modo claro.",
+    "Vuelven las ilustraciones animadas con datos reales en la cabecera de cada panel; los iconos de cada sección tienen su propio movimiento al pasar el ratón o pulsar, y el menú aparece de forma escalonada (sin animaciones si el sistema pide reducir movimiento).",
+    "Búsqueda global en el menú: secciones, cuentas y bancos con su saldo, inversiones con su valor, conceptos y categorías, suscripciones, metas, movimientos (por texto o por importe, como «12,50» o «-30») y apartados del manual; sin distinguir tildes ni mayúsculas.",
+  ] },
   { v: "2.25.0", f: "11/12/2026", t: "Menú y navegación renovados; sin barra fija inferior", items: [
     "Menú principal como lista agrupada por áreas (Día a día, Análisis, Planificación, Inversión y vivienda, Datos y ajustes), con icono, título, descripción breve y «Nueva anotación» destacada.",
     "El mismo estilo en la barra lateral, la hoja «Más» (ahora sube desde abajo), las pestañas y los selectores de opción.",

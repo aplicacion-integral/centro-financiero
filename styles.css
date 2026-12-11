@@ -886,3 +886,223 @@ button,.btn{gap:8px}
 button.pri:hover:not(:disabled),a.btn:hover,.btn.pri:hover{box-shadow:0 4px 14px rgba(255,106,19,.3)}
 @media (max-width:699px){.brand-info,#f-ver{display:inline-flex;align-items:center;justify-content:center;min-height:24px;min-width:24px}}
 body.navopen #bottom{z-index:41}
+
+/* =====================================================================================================
+   2.26.0 · MENÚ EN PANELES (3 arriba y 2 abajo, centrados, todos de la misma altura) e iconos animados
+   Claro: página blanca, paneles grises y filas blancas. Oscuro: paneles del verde de la cabecera y filas algo más claras.
+   ===================================================================================================== */
+:root{--mn-bg:#fff;--mn-panel:#F0F1F3;--mn-panel-borde:#E4E7EA;--mn-fila:#fff;--mn-fila-hover:#fff;--mn-fila-borde:rgba(16,24,40,.06)}
+html.dark{--mn-bg:var(--offw);--mn-panel:#0B2A24;--mn-panel-borde:rgba(140,209,189,.16);--mn-fila:rgba(255,255,255,.045);--mn-fila-hover:rgba(140,209,189,.1);--mn-fila-borde:rgba(255,255,255,.05)}
+body.menu-on{background:var(--mn-bg)}
+.mn{max-width:1360px}
+/* Cabecera del menú, buscador y tarjetas rápidas con la misma estética de panel */
+.mn-search,html.dark .mn-search{background:var(--mn-panel);border-color:var(--mn-panel-borde);min-height:46px}
+.mn-search:focus-within{border-color:var(--verde);box-shadow:var(--anillo)}
+.mn-round,html.dark .mn-round{background:var(--mn-panel);border-color:var(--mn-panel-borde);color:var(--verde)}
+.mn-round:hover{background:var(--verde-10);border-color:var(--verde-25)}
+.mn-card,html.dark .mn-card{background:var(--mn-panel);border-color:var(--mn-panel-borde);box-shadow:none}
+.mn-card:hover{border-color:var(--verde-25)}
+.mn-quick{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:760px){.mn-quick{grid-template-columns:1fr}}
+
+/* Rejilla de paneles: 6 columnas; cada panel ocupa 2. Los dos de abajo empiezan en la 2.ª y la 4.ª columna (centrados).
+   grid-auto-rows:1fr iguala la altura de TODAS las filas de la rejilla a la del panel más alto (Día a día, 6 filas). */
+.mn-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:1fr;gap:20px;align-items:stretch}
+.mn-sec{grid-column:span 2;display:flex;flex-direction:column;padding:14px 12px 12px;border-radius:22px;background:var(--mn-panel);border:1px solid var(--mn-panel-borde)}
+.mn-grid>.mn-sec:nth-child(4){grid-column:2 / span 2}
+.mn-grid>.mn-sec:nth-child(5){grid-column:4 / span 2}
+.mn-sec:only-child{grid-column:1 / -1}
+.mn-gh,html .mn-gh{display:flex;align-items:center;gap:8px;margin:0 6px 10px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--verde)}
+.mn-gdot{width:10px;height:10px;border-radius:50%;background:var(--gdot,var(--naranja));flex:0 0 auto}
+.mn-sec.g-analisis{--gdot:var(--verde)}.mn-sec.g-plan{--gdot:#73948E}.mn-sec.g-inv{--gdot:#003C32}.mn-sec.g-datos{--gdot:#9A9FA5}
+html.dark .mn-sec.g-inv{--gdot:#8CD1BD}
+.mn-gn{margin-left:auto;min-width:24px;height:22px;padding:0 8px;border-radius:999px;display:inline-grid;place-items:center;font-size:12px;letter-spacing:0;color:var(--muted);background:var(--mn-fila)}
+/* Las filas no se estiran: van arriba y el espacio sobrante del panel queda vacío */
+.mn-gg,html.dark .mn-gg{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+.mn-tile,.mn-tile:last-child{min-height:62px;padding:9px 12px;border:1px solid var(--mn-fila-borde);border-radius:14px;background:var(--mn-fila);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+html.dark .mn-tile{background:var(--mn-fila);box-shadow:none}
+.mn-tile:hover,html.dark .mn-tile:hover{background:var(--mn-fila-hover);border-color:var(--verde-25);box-shadow:var(--sh-1)}
+.mn-tile:active{background:var(--verde-10)}
+.mn-tile:focus-visible{outline:3px solid var(--verde);outline-offset:1px;border-radius:14px}
+.mn-sub{color:var(--muted)}
+html.dark .mn-lab{color:#E7ECEA}html.dark .mn-tile:hover .mn-lab{color:var(--verde)}
+html.dark .mn-sub{color:#A9B6B2}
+/* Tableta: 2 columnas (2 + 2 + 1 centrado), la misma altura para todos */
+@media (max-width:1099px){.mn-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .mn-grid>.mn-sec:nth-child(4){grid-column:auto / span 2}.mn-grid>.mn-sec:nth-child(5){grid-column:2 / span 2}}
+/* Móvil: una columna; cada panel con su propia altura (igualarlas solo dejaría huecos al desplazar) */
+@media (max-width:699px){.mn-grid{grid-template-columns:1fr;grid-auto-rows:auto;gap:14px}
+  .mn-sec,.mn-grid>.mn-sec:nth-child(4),.mn-grid>.mn-sec:nth-child(5){grid-column:1 / -1;padding:12px 10px 10px;border-radius:18px}
+  .mn-tile,.mn-tile:last-child{min-height:58px;padding:8px 10px}}
+
+/* ---- Entrada escalonada al abrir el menú (paneles y filas) ---- */
+@keyframes mnEntra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.mn-sec{animation:mnEntra .42s var(--ease) backwards;animation-delay:calc(var(--s,0) * 70ms)}
+.mn-tile{animation:mnEntra .36s var(--ease) backwards;animation-delay:calc(var(--s,0) * 70ms + 120ms + var(--i,0) * 35ms)}
+
+/* ---- Microanimaciones de los iconos (una por tipo, ~0,6 s, sin bucles) al pasar el ratón, enfocar o pulsar ---- */
+.mn-ico svg{transform-box:fill-box;transform-origin:50% 50%;overflow:visible}
+@keyframes icSalta{0%,100%{transform:none}35%{transform:translateY(-4px)}60%{transform:translateY(0) scale(1.06,.92)}80%{transform:translateY(-1px)}}
+@keyframes icGira90{from{transform:rotate(0)}to{transform:rotate(90deg)}}
+@keyframes icGira{from{transform:rotate(0)}to{transform:rotate(180deg)}}
+@keyframes icHoja{0%,100%{transform:none}40%{transform:perspective(60px) rotateX(55deg) translateY(-1px)}70%{transform:perspective(60px) rotateX(-10deg)}}
+@keyframes icBaja{0%,100%{transform:none}45%{transform:translateY(4px)}70%{transform:translateY(-1px)}}
+@keyframes icSube{0%,100%{transform:none}45%{transform:translateY(-4px)}70%{transform:translateY(1px)}}
+@keyframes icCampana{0%,100%{transform:rotate(0)}20%{transform:rotate(16deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(7deg)}80%{transform:rotate(-3deg)}}
+@keyframes icTarta{0%{transform:rotate(0)}60%{transform:rotate(-40deg)}100%{transform:rotate(0)}}
+@keyframes icDibuja{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes icAguja{0%,100%{transform:rotate(0)}35%{transform:rotate(-30deg)}70%{transform:rotate(12deg)}}
+@keyframes icLate{0%,100%{transform:none}40%{transform:scale(1.18)}70%{transform:scale(.96)}}
+@keyframes icDiana{0%,100%{transform:none}30%{transform:scale(.8)}60%{transform:scale(1.15)}}
+@keyframes icCrece{0%{transform:scaleY(.35)}60%{transform:scaleY(1.1)}100%{transform:none}}
+@keyframes icDesliza{0%,100%{transform:none}40%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
+@keyframes icBalancea{0%,100%{transform:rotate(0)}30%{transform:rotate(-14deg)}65%{transform:rotate(8deg)}}
+.mn-tile:is(:hover,:focus-visible,:active) .mn-ico svg{animation:.6s var(--ease) both}
+.mn-tile:is(:hover,:focus-visible,:active) .a-salta svg{animation-name:icSalta}
+.mn-tile:is(:hover,:focus-visible,:active) .a-gira90 svg{animation-name:icGira90;animation-duration:.45s}
+.mn-tile:is(:hover,:focus-visible,:active) .a-gira svg{animation-name:icGira;animation-duration:.7s}
+.mn-tile:is(:hover,:focus-visible,:active) .a-hoja svg{animation-name:icHoja;transform-origin:50% 0}
+.mn-tile:is(:hover,:focus-visible,:active) .a-baja svg{animation-name:icBaja}
+.mn-tile:is(:hover,:focus-visible,:active) .a-sube svg{animation-name:icSube}
+.mn-tile:is(:hover,:focus-visible,:active) .a-campana svg{animation-name:icCampana;animation-duration:.8s;transform-origin:50% 8%}
+.mn-tile:is(:hover,:focus-visible,:active) .a-tarta svg{animation-name:icTarta;animation-duration:.7s}
+.mn-tile:is(:hover,:focus-visible,:active) .a-dibuja svg{animation:none}
+.mn-tile:is(:hover,:focus-visible,:active) .a-dibuja path{stroke-dasharray:1;animation:icDibuja .8s var(--ease) both}
+.mn-tile:is(:hover,:focus-visible,:active) .a-aguja svg{animation-name:icAguja;animation-duration:.75s}
+.mn-tile:is(:hover,:focus-visible,:active) .a-late svg{animation-name:icLate}
+.mn-tile:is(:hover,:focus-visible,:active) .a-diana svg{animation-name:icDiana}
+.mn-tile:is(:hover,:focus-visible,:active) .a-crece svg{animation-name:icCrece;transform-origin:50% 100%}
+.mn-tile:is(:hover,:focus-visible,:active) .a-desliza svg{animation-name:icDesliza}
+.mn-tile:is(:hover,:focus-visible,:active) .a-balancea svg{animation-name:icBalancea;transform-origin:20% 20%}
+/* Sin animaciones si el sistema pide reducir el movimiento (además de la regla global de la 2.24.0) */
+@media (prefers-reduced-motion:reduce){.mn-sec,.mn-tile{animation:none!important}.mn-ico svg,.mn-ico path{animation:none!important;stroke-dasharray:none!important}}
+/* Modo discreto: los iconos siguen difuminados (regla de .mn-prev de la 2.21.0) */
+
+/* =====================================================================================================
+   2.26.0 · RESULTADOS DE LA BÚSQUEDA GLOBAL (marcado del módulo js/buscar.js), con el lenguaje de paneles del menú
+   ===================================================================================================== */
+.bs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:18px;align-items:start}
+.bs-tot{grid-column:1/-1;margin:0 4px;font-size:14px;color:var(--muted)}
+.bs-g{padding:14px 12px 10px;border-radius:22px;background:var(--mn-panel);border:1px solid var(--mn-panel-borde);min-width:0}
+.bs-gh{display:flex;align-items:center;gap:8px;margin:0 6px 10px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--verde)}
+.bs-n{margin-left:auto;min-width:24px;height:22px;padding:0 8px;border-radius:999px;display:inline-grid;place-items:center;font-size:12px;letter-spacing:0;color:var(--muted);background:var(--mn-fila)}
+.bs-list{display:flex;flex-direction:column;gap:6px}
+.bs-it{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 12px;border:1px solid var(--mn-fila-borde);border-radius:14px;background:var(--mn-fila);color:var(--offb);text-decoration:none;
+  box-shadow:0 1px 2px rgba(16,24,40,.04);transition:background-color var(--tr),border-color var(--tr),box-shadow var(--tr)}
+html.dark .bs-it{box-shadow:none}
+.bs-it:hover{background:var(--mn-fila-hover);border-color:var(--verde-25);box-shadow:var(--sh-1)}
+.bs-it:focus-visible{outline:3px solid var(--verde);outline-offset:1px}
+.bs-ico{flex:0 0 38px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--verde-10);color:var(--verde)}
+.bs-ico svg{width:20px;height:20px}
+.bs-txt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.bs-txt b{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bs-txt small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.dark .bs-txt b{color:#E7ECEA}html.dark .bs-txt small{color:#A9B6B2}
+.bs-meta{flex:0 0 auto;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--offb);text-align:right}
+/* Coincidencia: subrayado de color suave, sin amarillo; mismo color de texto */
+.bs mark{background:rgba(255,106,19,.16);color:inherit;border-radius:3px;padding:0 1px;box-shadow:inset 0 -2px 0 rgba(255,106,19,.55)}
+html.dark .bs mark{background:rgba(255,159,102,.22);color:#fff;box-shadow:inset 0 -2px 0 rgba(255,159,102,.7)}
+.bs-mas{margin:8px 8px 2px;font-size:13px;color:var(--muted);font-style:italic}
+.bs-vacio{position:relative;margin:8px 0;padding:36px 16px 24px;border-radius:22px;background:var(--mn-panel);border:1px solid var(--mn-panel-borde);text-align:center;color:var(--muted)}
+.bs-vacio::before{content:"";display:block;width:44px;height:44px;margin:0 auto 10px;border-radius:50%;background:var(--mn-fila) no-repeat center/22px 22px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2373948E' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E")}
+html.discreto .bs-meta{filter:blur(7px);user-select:none}
+@media (max-width:699px){.bs{grid-template-columns:1fr;gap:14px}.bs-g{padding:12px 10px 8px;border-radius:18px}.bs-it{min-height:56px;padding:8px 10px}}
+@media print{.bs-it{box-shadow:none}}
+
+/* =====================================================================================================
+   2.26.0 · CARÁCTER ANIMADO: ilustraciones con datos en la cabecera de cada panel y en la tarjeta de patrimonio
+   (dibujos de la 2.24.0). Se animan al abrir el menú, escalonadas por panel, y se repiten al pasar el ratón por el panel
+   (menu.js pone la clase .rep al entrar el puntero; las reglas .rep usan copias «…B»: cambiar de nombre reinicia la animación,
+   y al salir no cambia nada, así que no se repite ni parpadea). Todas terminan: nada queda en bucle.
+   ===================================================================================================== */
+@keyframes mnDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes mnDrawB{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes mnGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes mnGrowB{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mnPop{0%{transform:scale(0);opacity:0}65%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}@keyframes mnPopB{0%{transform:scale(0);opacity:0}65%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}
+@keyframes mnSlide{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}@keyframes mnSlideB{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes mnSlideR{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}@keyframes mnSlideRB{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes mnRise{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}@keyframes mnRiseB{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}
+@keyframes mnFade{from{opacity:0}to{opacity:1}}@keyframes mnFadeB{from{opacity:0}to{opacity:1}}
+@keyframes mnSpin{from{transform:rotate(-120deg) scale(.85)}to{transform:none}}@keyframes mnSpinB{from{transform:rotate(-120deg) scale(.85)}to{transform:none}}
+@keyframes mnSpinSlow{from{transform:rotate(0)}to{transform:rotate(360deg)}}@keyframes mnSpinSlowB{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes mnPulse{0%,100%{opacity:.35}50%{opacity:1}}@keyframes mnPulseB{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes mnType{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes mnTypeB{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.mn-deco [class^="a-"],.mn-deco [class*=" a-"]{transform-box:fill-box}
+.mn-deco .a-grow{transform-origin:50% 100%}.mn-deco .a-pop{transform-origin:50% 50%}
+.mn-deco .a-spin,.mn-deco .a-spin-slow{transform-box:view-box!important;transform-origin:140px 85px}
+.mn-deco .a-draw{stroke-dasharray:1}
+.mn-deco .a-draw{animation:mnDraw .9s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(var(--s,0) * 90ms + 200ms + var(--i,0) * 110ms)}
+.mn-sec.rep .mn-deco .a-draw,.mn-card-pat.rep .mn-deco .a-draw{animation-name:mnDrawB;animation-delay:calc(var(--i,0) * 110ms)}
+.mn-deco .a-grow{animation:mnGrow .6s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(var(--s,0) * 90ms + 200ms + var(--i,0) * 45ms)}
+.mn-sec.rep .mn-deco .a-grow,.mn-card-pat.rep .mn-deco .a-grow{animation-name:mnGrowB;animation-delay:calc(var(--i,0) * 45ms)}
+.mn-deco .a-pop{animation:mnPop .55s ease-out both;animation-delay:calc(var(--s,0) * 90ms + 200ms + var(--i,0) * 80ms)}
+.mn-sec.rep .mn-deco .a-pop,.mn-card-pat.rep .mn-deco .a-pop{animation-name:mnPopB;animation-delay:calc(var(--i,0) * 80ms)}
+.mn-deco .a-slide{animation:mnSlide .5s ease-out both;animation-delay:calc(var(--s,0) * 90ms + 200ms + var(--i,0) * 90ms)}
+.mn-sec.rep .mn-deco .a-slide,.mn-card-pat.rep .mn-deco .a-slide{animation-name:mnSlideB;animation-delay:calc(var(--i,0) * 90ms)}
+.mn-deco .a-slide-r{animation:mnSlideR .5s ease-out both;animation-delay:calc(var(--s,0) * 90ms + 200ms + var(--i,0) * 90ms)}
+.mn-sec.rep .mn-deco .a-slide-r,.mn-card-pat.rep .mn-deco .a-slide-r{animation-name:mnSlideRB;animation-delay:calc(var(--i,0) * 90ms)}
+.mn-deco .a-rise{animation:mnRise .55s ease-out both;animation-delay:calc(var(--s,0) * 90ms + 200ms + var(--i,0) * 90ms)}
+.mn-sec.rep .mn-deco .a-rise,.mn-card-pat.rep .mn-deco .a-rise{animation-name:mnRiseB;animation-delay:calc(var(--i,0) * 90ms)}
+.mn-deco .a-fade{animation:mnFade .5s ease-out both;animation-delay:calc(var(--s,0) * 90ms + 200ms + 300ms + var(--i,0) * 70ms)}
+.mn-sec.rep .mn-deco .a-fade,.mn-card-pat.rep .mn-deco .a-fade{animation-name:mnFadeB;animation-delay:calc(300ms + var(--i,0) * 70ms)}
+.mn-deco .a-spin{animation:mnSpin .9s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(var(--s,0) * 90ms + 200ms + 0ms)}
+.mn-sec.rep .mn-deco .a-spin,.mn-card-pat.rep .mn-deco .a-spin{animation-name:mnSpinB;animation-delay:calc(0ms)}
+.mn-deco .a-spin-slow{animation:mnSpinSlow 2.4s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(var(--s,0) * 90ms + 200ms + 0ms)}
+.mn-sec.rep .mn-deco .a-spin-slow,.mn-card-pat.rep .mn-deco .a-spin-slow{animation-name:mnSpinSlowB;animation-delay:calc(0ms)}
+.mn-deco .a-pulse{animation:mnPulse 1.4s ease-in-out 2 both;animation-delay:calc(var(--s,0) * 90ms + 200ms + var(--i,0) * 110ms)}
+.mn-sec.rep .mn-deco .a-pulse,.mn-card-pat.rep .mn-deco .a-pulse{animation-name:mnPulseB;animation-delay:calc(var(--i,0) * 110ms)}
+.mn-deco .a-type{animation:mnType .7s steps(24) both;animation-delay:calc(var(--s,0) * 90ms + 200ms + var(--i,0) * 160ms)}
+.mn-sec.rep .mn-deco .a-type,.mn-card-pat.rep .mn-deco .a-type{animation-name:mnTypeB;animation-delay:calc(var(--i,0) * 160ms)}
+/* Cabecera del panel: título y número a la izquierda, ilustración a la derecha (misma altura en todos los paneles) */
+.mn-shead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:78px;margin:-4px -2px 8px 0}
+.mn-shead .mn-gh{margin:0 6px;flex:1 1 auto;min-width:0}
+.mn-shead .mn-gn{margin-left:8px}
+.mn-deco{flex:0 0 132px;width:132px;height:80px;border-radius:14px;overflow:hidden;background:var(--mn-fila);border:1px solid var(--mn-fila-borde)}
+.mn-deco svg{display:block;width:100%;height:100%}
+html.dark .mn-deco svg{filter:invert(1) hue-rotate(180deg) brightness(1.15)}
+html.dark .mn-deco{background:rgba(255,255,255,.04)}
+/* Tarjeta de patrimonio: su línea de evolución de fondo, a la derecha */
+.mn-card-pat{position:relative;overflow:hidden}
+.mn-card-pat>:not(.mn-deco){position:relative;z-index:1}
+.mn-deco-pat{position:absolute;right:0;top:0;bottom:0;width:48%;height:auto;border:0;border-radius:0;background:none!important;opacity:.55;
+  -webkit-mask:linear-gradient(90deg,transparent,#000 45%);mask:linear-gradient(90deg,transparent,#000 45%)}
+/* Respuesta táctil al pulsar una fila o una tarjeta */
+.mn-tile,.mn-new,.mn-card{transition:transform 120ms ease-out,background-color var(--tr),border-color var(--tr),box-shadow var(--tr)}
+.mn-tile:active,.mn-new:active,.mn-card:active{transform:scale(.975)}
+@media (max-width:699px){.mn-shead{min-height:66px}.mn-deco{flex-basis:112px;width:112px;height:66px}}
+/* Modo discreto: las ilustraciones llevan datos (porcentajes, gastos), así que se difuminan enteras */
+html.discreto .mn-deco{filter:blur(6px);-webkit-filter:blur(6px)}
+/* Sin movimiento: ilustraciones quietas y completas */
+@media (prefers-reduced-motion:reduce){.mn-deco *{animation:none!important;stroke-dasharray:none!important}.mn-tile:active,.mn-new:active,.mn-card:active{transform:none}}
+/* Los resultados de búsqueda (o el aviso sin resultados) ocupan todo el ancho de la rejilla del menú */
+.mn-grid:has(>.bs,>.bs-vacio,>.mn-empty){display:block}
+/* El campo del buscador va integrado en su pastilla: sin borde, fondo ni anillo propios */
+.mn-search input,.mn-search input:hover,.mn-search input:focus,html.dark .mn-search input{border:0!important;background:none!important;box-shadow:none!important;outline:0!important;min-height:0;padding:11px 0}
+
+/* =====================================================================================================
+   2.26.0 · revisión 1 (QA): Q-01 desborde a 360 px, Q-02/Q-06 búsqueda en el móvil, Q-04 textos cortados, Q-05 ilustraciones
+   ===================================================================================================== */
+/* Q-01: las columnas no respetan el ancho mínimo del contenido; la cabecera del panel y su ilustración se encogen */
+.mn-grid,.mn-quick{min-width:0}
+.mn-sec,.mn-shead,.mn-gg,.mn-tile,.mn-txt{min-width:0}
+.mn-shead .mn-gh{flex:1 1 auto;min-width:0;flex-wrap:wrap;row-gap:2px;line-height:1.25}
+.mn-shead .mn-deco{flex:0 1 132px;min-width:64px}
+@media (max-width:699px){.mn-grid{grid-template-columns:minmax(0,1fr)}.mn-quick{grid-template-columns:minmax(0,1fr)}.mn-shead .mn-deco{flex-basis:112px}}
+@media (max-width:379px){.mn{padding:0 12px}.mn-sec,.mn-grid>.mn-sec:nth-child(4),.mn-grid>.mn-sec:nth-child(5){padding:10px 8px 8px}
+  .mn-shead .mn-deco{flex-basis:84px;height:56px}.mn-shead{min-height:58px}.mn-gh{font-size:12px;letter-spacing:.04em}
+  .mn-tile,.mn-tile:last-child{gap:10px;padding:8px}.mn-prev{flex-basis:38px;width:38px;height:38px}}
+/* Q-04: título y descripción de cada fila pueden ocupar dos líneas en vez de cortarse (la altura igual de los paneles se mantiene) */
+.mn-lab{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.mn-sub{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35}
+/* Q-05: las ilustraciones pequeñas de los paneles son solo gráficas (sus rótulos quedaban a unos 5 px) */
+.mn-shead .mn-deco text{display:none}
+/* Q-02 / Q-06: mientras hay búsqueda, los resultados van justo bajo el buscador (sin tarjetas rápidas ni botón de orden,
+   que además salen del orden de tabulación) y el subtítulo de cada resultado puede ocupar dos líneas */
+.mn-buscando .mn-quick,.mn-buscando #mn-sort{display:none}
+.mn-buscando .mn-head{margin-bottom:12px}
+.bs-txt small{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;line-height:1.35}
+.bs-it{align-items:center}
+@media (max-width:699px){.mn-buscando .mn-head{gap:10px}.mn-buscando .mn-head>div:first-child p{display:none}.bs-meta{font-size:13px}}
+/* Cabecera en móviles de 320–349 px: logotipo, botones y textos algo menores para que la hora no choque con la campana */
+@media (max-width:349px){.top{padding-left:10px;padding-right:8px;gap:6px}.brand{gap:7px}.brand>svg{width:22px;height:22px}#f-clock{font-size:14px}
+  .top-btns{gap:4px}button.eye{width:32px;height:32px}button.sync{height:32px;padding:5px 8px;font-size:11.5px;gap:6px}.top-user{max-width:58vw}}
