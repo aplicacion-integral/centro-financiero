@@ -1,6 +1,6 @@
 import { $, esc, eur, seur, pct, pc, num, round2 } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, mountTable, opt, sgn, chip, toast, estadoChip } from "../ui.js";
+import { card, kpi, mountTable, opt, sgn, chip, toast, estadoChip, cabecera } from "../ui.js";
 import { donut } from "../charts.js";
 import { LISTAS, PRESUP_LISTAS } from "../db.js";
 import { editConcepto } from "./basedatos.js";
@@ -11,7 +11,7 @@ export function renderPresupuesto(view) {
   const vp = p.verPor || "categoria", campo = LISTAS[vp].campo;
   const cls = Object.entries(B.factors[vp]).map(([k, o]) => ({ k, ...o, id: o.item.id, ajuste: o.item.ajuste, objetivo: o.item.objetivo, n: B.rows.filter((r) => r[campo] === k).length })).filter((r) => r.n || r.ajuste != null || r.objetivo != null);
   const sinClas = B.rows.filter((r) => !r[campo]); if (sinClas.length) cls.push({ k: "(sin clasificar)", baseConceptos: round2(sinClas.reduce((s, r) => s + r.base, 0)), resultante: round2(sinClas.reduce((s, r) => s + r.final, 0)), real: round2(sinClas.reduce((s, r) => s + r.real, 0)), factor: 1, n: sinClas.length, fixed: true });
-  view.innerHTML = `<div class="pagehead"><h1>Presupuesto ${esc(B.para)}</h1></div>
+  view.innerHTML = `${cabecera(`Presupuesto ${esc(B.para)}`, `<p class="hint" style="margin:0">Presupuesto para el año ${esc(B.para)}</p>`)}
   <div class="card"><div class="filters f5">
     <label class="sel">Año base (cálculo) <select id="pp-y">${opt(years.map((y) => [y, y]), B.yb)}</select></label>
     <label class="sel">Margen «por si acaso» <input id="pp-m" inputmode="decimal" value="${String(round2((p.margen || 0) * 100)).replace(".", ",")}"> </label>
@@ -28,7 +28,7 @@ export function renderPresupuesto(view) {
     ${kpi("Ahorro previsto", seur(B.ahorroPrev), B.tasaPrev != null ? "Tasa de ahorro " + pc(B.tasaPrev) : "", sgn(B.ahorroPrev), "#73948E")}
     ${kpi("Gasto mensual previsto", eur(B.total / 12))}${kpi("Conceptos incluidos", B.rows.length)}
   </div>
-  <div class="grid two">${card(`Por ${LISTAS[vp].t.toLowerCase()}`, `<div id="pp-c"></div><p class="hint">«Ajuste %» sube o baja todo lo de esa clasificación; «Objetivo €» fija la cifra y reparte en proporción. Se guarda en Base de datos › Clasificaciones.</p>`)}
+  <div class="grid two">${card(`Por ${LISTAS[vp].t.toLowerCase()}`, `<div id="pp-c"></div><p class="hint">«Ajuste %» sube o baja todo lo de esa clasificación; «Objetivo €» fija la cifra y reparte en proporción. Se guarda en Ajustes › Clasificaciones.</p>`)}
     ${card("Reparto del presupuesto", donut(cls.map((c) => ({ k: c.k, v: c.resultante })), { center: String(B.para) }))}</div>
   ${card("Detalle por concepto", `<div id="pp-d"></div><p class="hint">Escriba un «Presupuesto manual» para fijar la cifra de un concepto; déjelo vacío para usar la proyección. Pulse el nombre para editar el concepto.</p>`)}`;
   const saveP = async (patch) => { await ctx.saveAjuste("presupuesto", { ...p, ...patch }); };

@@ -9,7 +9,8 @@ import { nube } from "./nube.js";
 import { S, ctx } from "./ctx.js";
 import { buildCatalog, recordsFromExcel, defaultRecords, cascadeRename, IMPORT_TABLES } from "./db.js";
 import { engine } from "./engine.js";
-import { card, toast, modal, closeModal } from "./ui.js";
+import { card, toast, modal, closeModal, fijarEntrada, entradaActual, cabEntrada } from "./ui.js";
+import { ENTRADAS, ENTRADA, redirigir } from "./nav.js";
 import { motivoInvalido } from "./validar.js";
 import { renderHome } from "./views/home.js";
 import { renderForm, leerBorrador } from "./views/anotar.js";
@@ -107,8 +108,8 @@ async function descartarApartados() {
 function verApartados() {
   modal("Registros apartados (modo seguro)", `<p>Estos registros de este dispositivo están dañados y no se usan en ningún cálculo. El resto de sus datos funciona con normalidad. No se ha borrado nada.</p>
     <ul class="rows">${resumenApartados()}</ul>
-    <p class="hint">Puede descargar una copia de seguridad con todo (incluidos estos registros) y después descartarlos. Si se los ha traído la sincronización, revise también Ajustes › Sincronización y el Diario.</p>
-    <div class="btns"><button id="sg-exp">Descargar copia de seguridad</button><button class="pri" id="sg-desc">Descartar los registros apartados</button><a class="btn ghost" href="#/ajustes/sincronizacion" id="sg-sync">Ajustes › Sincronización</a></div>`,
+    <p class="hint">Puede descargar una copia de seguridad con todo (incluidos estos registros) y después descartarlos. Si se los ha traído la sincronización, revise también Ajustes › Sincronización y diario.</p>
+    <div class="btns"><button id="sg-exp">Descargar copia de seguridad</button><button class="pri" id="sg-desc">Descartar los registros apartados</button><a class="btn ghost" href="#/ajustes/sincronizacion" id="sg-sync">Ajustes › Sincronización y diario</a></div>`,
   { onMount: (d) => { d.querySelector("#sg-exp").onclick = exportarTodo; d.querySelector("#sg-desc").onclick = async () => { closeModal(); await descartarApartados(); }; d.querySelector("#sg-sync").onclick = () => closeModal(); } });
 }
 // Franja de aviso encima de la pantalla mientras haya registros apartados
@@ -124,8 +125,8 @@ function renderSeguro(v) {
   v.innerHTML = card("Modo seguro", `<p>La aplicación no ha podido calcular sus datos y ha arrancado en modo seguro para no quedarse en blanco. No se ha borrado nada.</p>
     <p class="hint">Error: ${esc(String(S.fallo?.message || S.fallo || "").slice(0, 300))}</p>
     ${S.apartados.length ? `<p>Registros apartados por estar dañados:</p><ul class="rows">${resumenApartados()}</ul>` : ""}
-    <div class="btns"><button id="sg-exp">Descargar copia de seguridad</button>${S.apartados.length ? `<button class="pri" id="sg-desc">Descartar los registros apartados</button>` : ""}<button id="sg-re">Reintentar</button><a class="btn ghost" href="#/ajustes/sincronizacion">Ajustes › Sincronización</a></div>
-    <p class="hint">Si el problema ha llegado con la sincronización, en Ajustes › Sincronización puede cerrar la sesión o restablecer la conexión. La copia de seguridad incluye todos los registros, también los dañados.</p>`);
+    <div class="btns"><button id="sg-exp">Descargar copia de seguridad</button>${S.apartados.length ? `<button class="pri" id="sg-desc">Descartar los registros apartados</button>` : ""}<button id="sg-re">Reintentar</button><a class="btn ghost" href="#/ajustes/sincronizacion">Ajustes › Sincronización y diario</a></div>
+    <p class="hint">Si el problema ha llegado con la sincronización, en Ajustes › Sincronización y diario puede cerrar la sesión o restablecer la conexión. La copia de seguridad incluye todos los registros, también los dañados.</p>`);
   $("#sg-exp").onclick = exportarTodo; $("#sg-re").onclick = async () => { await reload(); render(); };
   $("#sg-desc") && ($("#sg-desc").onclick = descartarApartados);
 }
@@ -256,17 +257,33 @@ async function logout() {
   else { location.hash = "#/inicio"; location.reload(); }
 }
 // ------------------------------------------------------------------ navegación
-const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", mes: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3", importar: "M12 3v12M7 10l5 5 5-5M4 19h16", prevision: "M3 17l5-5 4 3 8-8M15 7h5v5", metas: "M12 2a10 10 0 1 0 10 10M12 6a6 6 0 1 0 6 6M12 10a2 2 0 1 0 2 2M14 10l7-7", renta: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h4", avisos: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
-  inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11", ahorro: "M4 6h4v4h4v4h4v4h4M17 4h4v4", hipotecas: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", menu: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", indicadores: "M12 3a9 9 0 1 0 9 9M12 12l6-6M12 3v3", datos: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
-  ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 12a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", mas: "M5 12h.01M12 12h.01M19 12h.01", diario: "M6 3h12v18H6zM9 7h6M9 11h6M9 15h4" };
-const NAV = [["menu", "Menú"], ["inicio", "Inicio"], ["movimientos", "Registro contable"], ["mes", "Vista mensual"], ["importar", "Importar extracto"], ["analisis", "Análisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]]],
-  ["inversion", "Inversión"], ["presupuesto", "Presupuesto"], ["ahorro", "Plan de ahorro"], ["metas", "Metas de ahorro"], ["prevision", "Previsión y periódicos", [["saldo", "Previsión de saldo"], ["periodicos", "Pagos periódicos"]]], ["indicadores", "Indicadores"], ["hipotecas", "Gestiones Hipotecarias"], ["renta", "Resumen para la Renta"], ["avisos", "Avisos"], ["datos", "Base de datos", [["cuentas", "Cuentas"], ["conceptos", "Conceptos"], ["clasificaciones", "Clasificaciones"], ["suscripciones", "Suscripciones"], ["activos", "Activos"]]],
-  ["diario", "Diario"], ["ajustes", "Ajustes", [["general", "General"], ["sincronizacion", "Sincronización"], ["versiones", "Historial de versiones"]]]];
+const I = { inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", anotar: "M12 5v14M5 12h14", movimientos: "M4 6h16M4 12h16M4 18h10", analisis: "M3 3v18h18M7 15l4-4 3 3 5-6",
+  planificar: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13", inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2", menu: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  ayuda: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
+  ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 12a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", mas: "M5 12h.01M12 12h.01M19 12h.01" };
+// Navegación 2.27.0 (js/nav.js): seis entradas con sus pestañas. Barra inferior del móvil: Inicio · Movimientos · ＋ · Análisis · Más;
+// la hoja «Más» muestra solo lo que no está en la barra inferior (Menú principal, Planificar, Inversión, Ajustes y Ayuda).
+const EN_BARRA = new Set(["inicio", "movimientos", "analisis"]);
 const icon = (d) => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-function route() { const h = location.hash.replace(/^#\/?/, "") || "inicio"; const [r, a, ...rest] = h.split("/"); return { r, a: decodeURIComponent(a || ""), b: decodeURIComponent(rest.join("/")) }; }
+// Las direcciones antiguas se traducen aquí, antes que nada (también antes de la comprobación de base de datos vacía):
+// se sustituye la dirección con replaceState (sin entrada nueva en el historial, así «Atrás» no entra en bucle) y se pinta el destino.
+function route() {
+  let h = location.hash.replace(/^#\/?/, "") || "inicio";
+  const nuevo = redirigir(h); if (nuevo != null) { h = nuevo; history.replaceState(null, "", "#/" + h); }
+  const [r, a, ...rest] = h.split("/"); return { r, a: decodeURIComponent(a || ""), b: decodeURIComponent(rest.join("/")) }; }
+// Pestaña activa de una entrada (la primera si no se indica o no existe)
+const pestanaDe = (r, a) => { const e = ENTRADA[r]; return !e ? "" : e.tabs.some(([k]) => k === a) ? a : e.tabs[0][0]; };
 function shell() {
-  $("#nav").innerHTML = NAV.map(([k, t, subs]) => `<a href="#/${k}" data-k="${k}">${icon(I[k])}<span>${t}</span></a>${subs ? `<div class="subnav" data-k="${k}">${subs.map(([s, st]) => `<a href="#/${k}/${s}" data-s="${k}/${s}">${st}</a>`).join("")}</div>` : ""}`).join("");
-  $("#bottom").innerHTML = [["inicio", "Inicio"], ["anotar", "Anotar"], ["movimientos", "Registro"], ["analisis", "Análisis"]].map(([k, t]) => `<a href="#/${k}" data-k="${k}">${icon(I[k])}<span>${t}</span></a>`).join("") + `<a href="#" id="more" data-k="mas" role="button" aria-expanded="false" aria-controls="nav">${icon(I.mas)}<span>Más</span></a>`;
+  // Barra lateral: «＋ Nueva anotación» y las seis entradas (las pestañas, solo bajo la activa). «Menú principal» y «Ayuda» solo
+  // aparecen en la hoja «Más» del móvil (clase nav-mas); las entradas de la barra inferior no se repiten en ella (nav-bb).
+  $("#nav").innerHTML = `<a href="#anotar" id="nav-new" class="nav-new" role="button">${icon(I.anotar)}<span>Nueva anotación</span></a>`
+    + `<a href="#/menu" data-k="menu" class="nav-mas">${icon(I.menu)}<span>Menú principal</span></a>`
+    + ENTRADAS.map((e) => `<a href="#/${e.k}" data-k="${e.k}"${EN_BARRA.has(e.k) ? ' class="nav-bb"' : ""} title="${esc(e.q)}">${icon(I[e.k])}<span>${esc(e.t)}</span></a><div class="subnav" data-k="${e.k}">${e.tabs.map(([s, st]) => `<a href="#/${e.k}/${s}" data-s="${e.k}/${s}">${esc(st)}</a>`).join("")}</div>`).join("")
+    + `<a href="#/ajustes/ayuda" data-k="ayuda" class="nav-mas">${icon(I.ayuda)}<span>Ayuda</span></a>`;
+  const bb = ([k, t]) => `<a href="#/${k}" data-k="${k}">${icon(I[k])}<span>${t}</span></a>`;
+  $("#bottom").innerHTML = [["inicio", "Inicio"], ["movimientos", "Movimientos"]].map(bb).join("")
+    + `<a href="#anotar" data-k="anotar" class="bb-new" role="button" aria-label="Nueva anotación">${icon(I.anotar)}<span>Anotar</span></a>` + bb(["analisis", "Análisis"])
+    + `<a href="#" id="more" data-k="mas" role="button" aria-expanded="false" aria-controls="nav">${icon(I.mas)}<span>Más</span></a>`;
   const br = document.querySelector(".brand"); br.style.cursor = "pointer"; br.title = "Menú"; br.onclick = (e) => { if (e.target.closest("a")) return; location.hash = "#/menu"; };
   $("#saltar") && ($("#saltar").onclick = (e) => { e.preventDefault(); $("#view").focus(); });
   $("#more").onclick = (e) => { e.preventDefault(); $("#more").setAttribute("aria-expanded", document.body.classList.toggle("navopen")); };
@@ -276,14 +293,14 @@ function shell() {
   // Ojo: modo discreto (difumina importes, gráficos y los dibujos del menú). Se recuerda en este dispositivo.
   const ojo = () => { const on = !!window.cfPrefs?.discreto(), e = $("#eyebtn"); e.setAttribute("aria-pressed", on); e.title = on ? "Mostrar importes" : "Ocultar importes";
     e.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${on ? '<path d="M3 3l18 18"/>' : ""}</svg>`; };
-  $("#bellbtn").onclick = () => { location.hash = "#/avisos"; };
+  $("#bellbtn").onclick = () => { location.hash = "#/inicio/avisos"; };
   ojo(); $("#eyebtn").onclick = () => { window.cfPrefs?.setDiscreto(!window.cfPrefs.discreto()); ojo(); toast(window.cfPrefs.discreto() ? "Importes ocultos. Pulse el ojo para mostrarlos." : "Importes visibles"); };
   window.addEventListener("cf-prefs", ojo);
   $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout") auth.login(auth.account()?.user); else syncNow().then(afterSync); });
   // Solo se vuelve a dibujar el registro si cambia entre vista de tabla y de lista (no con cada cambio de tamaño)
-  let rt, ancho = window.innerWidth >= 760; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const w = window.innerWidth >= 760; if (w !== ancho) { ancho = w; if (route().r === "movimientos") render(); } }, 300); });
-  // «Anotar» de la barra inferior del móvil abre la ventana emergente
-  document.addEventListener("click", (e) => { const a = e.target.closest('#bottom a[data-k="anotar"]'); if (a) { e.preventDefault(); anotar(); } });
+  let rt, ancho = window.innerWidth >= 760; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const w = window.innerWidth >= 760; if (w !== ancho) { ancho = w; const q = route(); if (q.r === "movimientos" && pestanaDe(q.r, q.a) === "registro") render(); } }, 300); });
+  // «＋ Anotar» de la barra inferior del móvil y «＋ Nueva anotación» de la barra lateral abren la ventana emergente
+  document.addEventListener("click", (e) => { const a = e.target.closest('#bottom a[data-k="anotar"], #nav-new'); if (a) { e.preventDefault(); document.body.classList.remove("navopen"); anotar(); } });
 }
 function paintSync() {
   const b = $("#syncbtn"); if (!b) return; const n = [...S.pending].filter((id) => !id.startsWith("log-")).length;
@@ -314,30 +331,96 @@ function tick() { const el = $("#f-clock"); if (!el || document.hidden) return; 
   const txt = w < 700 ? `${d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" })} · ${hora}` : `${d.toLocaleDateString("es-ES", w < 1200 ? { day: "2-digit", month: "2-digit", year: "numeric" } : { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${hora}`, tn = el.firstChild;
   if (tn && tn.nodeType === 3 && !tn.nextSibling) { if (tn.data !== txt) tn.data = txt; } else el.textContent = txt; }
 setInterval(tick, 1000); tick();
+let anclaHecha = "";
+// Pantalla pintada la última vez («entrada/pestaña», o la ruta si no es una entrada) y si el pintado en curso es un repintado de esa misma
+let pantallaPintada = null, repintado = false, tipoNav = "";
+// Tipo de la última navegación (API Navigation, solo Chromium): en «Atrás» y «Adelante» el navegador restaura él la posición
+window.navigation?.addEventListener?.("navigate", (e) => { tipoNav = e.navigationType || ""; });
+// Baja a una sección de una pestaña larga y la deja justo bajo la cabecera de la aplicación
+function bajarA(el) { if (el.tagName === "DETAILS") el.open = true; const alto = document.querySelector("header.top")?.offsetHeight || 0; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - alto - 8); }
+// Índice «En esta página»: el clic baja a la sección sin volver a pintar la pestaña (también si se pulsa dos veces el mismo
+// enlace tras subir a mano, cuando no habría «hashchange»); la dirección se actualiza con el ancla (replaceState) para la continuidad.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("#view .sec-idx a[href^='#/']"); if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const href = a.getAttribute("href"), el = document.getElementById("sec-" + href.split("/").pop()); if (!el) return;
+  e.preventDefault(); if (location.hash !== href) history.replaceState(null, "", href); anclaHecha = href; continuidad.marcar(); bajarA(el);
+});
+// Carril de pestañas: la pestaña activa siempre a la vista (desplazamiento horizontal del carril, sin mover la página).
+// En Chromium ya lo hace scroll-initial-target (styles.css); Safari y Firefox lo necesitan aquí.
+function centrarPestana(c) { const a = c?.querySelector("a.on"); if (!a || c.scrollWidth <= c.clientWidth + 1) return;
+  const cr = c.getBoundingClientRect(), ar = a.getBoundingClientRect(); c.scrollLeft += ar.left + ar.width / 2 - (cr.left + cr.width / 2); }
 function render() {
   const { r, a, b } = route(); const R = r === "editar" ? "anotar" : r;
+  const ent = ENTRADA[r], tab = pestanaDe(r, a);
   $$("#nav > a, #bottom a").forEach((x) => { const on = x.dataset.k === R; x.classList.toggle("on", on); on ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"); });
   $("#more")?.setAttribute("aria-expanded", document.body.classList.contains("navopen"));
   $$("#nav .subnav").forEach((x) => x.classList.toggle("open", x.dataset.k === R));
-  $$("#nav .subnav a").forEach((x) => x.classList.toggle("on", x.dataset.s === `${R}/${a || { analisis: "general", datos: "cuentas", ajustes: "general", prevision: "saldo" }[R]}`));
-  if (!["inicio", "anotar", "movimientos", "analisis"].includes(R)) $("#more")?.classList.add("on");
+  $$("#nav .subnav a").forEach((x) => { const on = x.dataset.s === `${R}/${tab}`; x.classList.toggle("on", on); on ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"); });
+  if (!EN_BARRA.has(R) && R !== "anotar") $("#more")?.classList.add("on");
+  // Una pantalla, un nombre: el título de la ventana repite pestaña y entrada
+  document.title = ent ? `${ent.tabs.find(([k]) => k === tab)[1]} · ${ent.t} · Centro Financiero` : R === "menu" ? "Menú principal · Centro Financiero" : "Centro Financiero";
+  fijarEntrada(ent ? { k: r, titulo: ent.t, tab, tabs: ent.tabs, seccion: false } : null);
   paintSync();
   document.body.classList.toggle("menu-on", R === "menu" && !!S.cat && !S.cat.vacio);
   document.body.classList.toggle("info-on", R === "info");
   const v = view();
+  // Posición y foco: un repintado de la misma pantalla (datos nuevos, «Sincronizar ahora», cambio de estado…) conserva la posición;
+  // al ir a otra pantalla se empieza arriba (salvo ancla, que baja a su sección, y salvo «Atrás»/«Adelante», que restaura el navegador),
+  // y si el foco estaba en la pantalla anterior (p. ej., se cambió de pestaña con el teclado) pasa a la pestaña activa o al h1.
+  const pantalla = ent ? `${r}/${tab}` : R, y0 = window.scrollY, h0 = location.hash;
+  repintado = pantalla === pantallaPintada;
+  const focoEnVista = !repintado && v.contains(document.activeElement) && document.activeElement !== v;
+  if (!repintado && pantallaPintada != null && !b && tipoNav !== "traverse") window.scrollTo(0, 0);
+  pantallaPintada = pantalla; tipoNav = "";
   pintarAvisoSeguro();
   if (R === "info") { renderInfo(v, a); scrollTo(0, 0); return; }
   if (S.fallo && r !== "ajustes") return renderSeguro(v);
-  if (!S.cat || S.cat.vacio) { if (r === "ajustes") return renderAjustes(v, a || "general");
-    // tras «Empezar desde cero» (ya hay clasificaciones) se deja entrar en la base de datos para crear cuentas y conceptos
-    if (r === "datos" && S.recs.some((x) => x.tipo === "clasif" && !x.anulado)) return renderDatos(v, a || "cuentas", b);
-    return renderWelcome(v); }
+  if (!S.cat || S.cat.vacio) { if (r !== "ajustes") return renderWelcome(v);
+    // tras «Empezar desde cero» (ya hay clasificaciones) se deja entrar en Mis cuentas, Conceptos y Clasificaciones para darlos de alta
+    if (["cuentas", "conceptos", "clasificaciones"].includes(tab) && !S.recs.some((x) => x.tipo === "clasif" && !x.anulado)) return renderWelcome(v); }
+  let hecho;
   try {
-    ({ menu: () => renderMenu(v), inicio: () => renderHome(v), anotar: () => renderForm(v, null, a), editar: () => renderForm(v, a), movimientos: () => renderMovs(v), mes: () => renderMes(v), importar: () => renderImportar(v), prevision: () => renderPrevision(v, a || "saldo"), metas: () => renderMetas(v), renta: () => renderRenta(v), avisos: () => renderAvisos(v), analisis: () => renderAnalisis(v, a || "general"),
-       inversion: () => renderInv(v), presupuesto: () => renderPresupuesto(v), ahorro: () => renderAhorro(v), indicadores: () => renderIndicadores(v), hipotecas: () => renderHipotecas(v), datos: () => renderDatos(v, a || "cuentas", b), ajustes: () => renderAjustes(v, a || "general"), diario: () => renderDiario(v) }[r] || (() => renderHome(v)))();
+    hecho = ent ? pintarEntrada(v, r, tab, b) : ({ menu: () => renderMenu(v), anotar: () => renderForm(v, null, a), editar: () => renderForm(v, a) }[r] || (() => { fijarEntrada({ k: "inicio", titulo: "Inicio", tab: "resumen", tabs: ENTRADA.inicio.tabs, seccion: false }); renderHome(v); }))();
   } catch (e) { console.error(e); v.innerHTML = card("Se ha producido un error", `<p>${esc(e.message)}</p><pre class="hint">${esc(e.stack || "")}</pre>`); }
+  if (focoEnVista) { const t = v.querySelector(":scope > .tabs a.on"), h1 = v.querySelector("h1");
+    if (t) t.focus({ preventScroll: true }); else if (h1) { if (!h1.hasAttribute("tabindex")) h1.tabIndex = -1; h1.focus({ preventScroll: true }); } }
+  // Repintado con partes asíncronas (pestañas compuestas): al terminar se vuelve a la posición de partida si algo la ha movido
+  if (repintado && hecho && typeof hecho.then === "function") Promise.resolve(hecho).catch(() => {}).then(() => { if (location.hash === h0 && Math.abs(window.scrollY - y0) > 1) window.scrollTo(0, y0); });
+  // Ancla (tercer segmento: …/pagos/periodicos): se baja a esa sección una vez por dirección, cuando la pestaña ya está pintada
+  if (b && anclaHecha !== location.hash) { const h = location.hash; Promise.resolve(hecho).catch(() => {}).then(() => { if (location.hash !== h) return; const el = document.getElementById("sec-" + b); if (!el) return;
+    anclaHecha = h; bajarA(el); }); }
+  else if (!b) anclaHecha = "";
   // la campana se calcula después de pintar, para no retrasar la pantalla
   setTimeout(() => { try { actualizarCampana(); } catch (e) { console.error(e); } }, 0);
+}
+// Pestaña que reúne varias pantallas: la cabecera de la entrada y, debajo, una sección por pantalla (id «sec-…», que sirve de ancla);
+// cada pantalla pinta su título como h2 de su sección. Devuelve una promesa que se cumple cuando todas están pintadas.
+// Debajo del carril va un índice de la pestaña (maquetación 2.27.0): enlaces a las anclas de cada sección con la dirección de siempre
+// (…/pestaña/ancla), que el enrutado ya sabe bajar; es solo marcado, sin lógica nueva.
+const NOMBRE_SEC = { saldo: "Previsión de saldo", periodicos: "Recibos y pagos periódicos", suscripciones: "Mis suscripciones", metas: "Metas de ahorro", plan: "Plan de ahorro", sincronizacion: "Sincronización", diario: "Diario del sistema" };
+function compuesta(v, partes) {
+  const e = entradaActual(), idx = partes.length > 1 && e ? `<nav class="sec-idx" aria-label="Secciones de ${esc(e.tabs.find(([k]) => k === e.tab)?.[1] || e.titulo)}"><span class="sec-idx-t" aria-hidden="true">En esta página</span>${partes.map(([id], i) => `<a href="#/${e.k}/${e.tab}/${id}"><i aria-hidden="true">${i + 1}</i>${esc(NOMBRE_SEC[id] || id)}</a>`).join("")}</nav>` : "";
+  // En un repintado de la misma pestaña cada sección nueva reserva la altura que tenía hasta que termina de pintarse: si una sección
+  // asíncrona (Sincronización) quedara vacía un momento, el anclaje de desplazamiento del navegador movería la página (Q-01 de la 2.27.0)
+  const alto = Object.create(null); if (repintado) for (const [id] of partes) { const x = v.querySelector(":scope > #sec-" + id); if (x) alto[id] = x.offsetHeight; }
+  v.innerHTML = cabEntrada() + idx + partes.map(([id]) => `<section id="sec-${id}" class="seccion"></section>`).join("");
+  entradaActual().seccion = true;
+  return Promise.all(partes.map(([id, fn]) => { const el = v.querySelector("#sec-" + id); if (alto[id]) el.style.minHeight = alto[id] + "px";
+    const libera = () => { el.style.minHeight = ""; };
+    try { return Promise.resolve(fn(el)).catch((e) => console.error(e)).finally(libera); } catch (e) { console.error(e); libera(); } }));
+}
+function pintarEntrada(v, r, tab, b) {
+  const P = {
+    inicio: { resumen: () => renderHome(v), avisos: () => renderAvisos(v) },
+    movimientos: { registro: () => renderMovs(v), mes: () => renderMes(v), importar: () => renderImportar(v) },
+    analisis: { general: () => renderAnalisis(v, "general"), bancos: () => renderAnalisis(v, "bancos"), patrimonio: () => renderAnalisis(v, "patrimonio"), salud: () => renderIndicadores(v) },
+    planificar: { pagos: () => compuesta(v, [["saldo", (el) => renderPrevision(el, "saldo")], ["periodicos", (el) => renderPrevision(el, "periodicos")], ["suscripciones", (el) => renderDatos(el, "suscripciones")]]),
+      presupuesto: () => renderPresupuesto(v), ahorro: () => compuesta(v, [["metas", (el) => renderMetas(el)], ["plan", (el) => renderAhorro(el)]]), vivienda: () => renderHipotecas(v) },
+    inversion: { cartera: () => renderInv(v), activos: () => renderDatos(v, "activos"), renta: () => renderRenta(v) },
+    ajustes: { general: () => renderAjustes(v, "general"), cuentas: () => renderDatos(v, "cuentas", b), conceptos: () => renderDatos(v, "conceptos", b), clasificaciones: () => renderDatos(v, "clasificaciones", b),
+      sincronizacion: () => compuesta(v, [["sincronizacion", (el) => renderAjustes(el, "sincronizacion")], ["diario", (el) => renderDiario(el)]]), ayuda: () => renderAjustes(v, "ayuda") },
+  };
+  return P[r][tab]();
 }
 
 // ------------------------------------------------------------------ bienvenida, demostración e importación
@@ -357,7 +440,7 @@ function renderWelcome(v) {
   $("#w-login")?.addEventListener("click", () => auth.login());
   $("#w-demo").addEventListener("click", startDemo);
   $("#w-file").onchange = (e) => e.target.files[0] && importExcel(e.target.files[0], $("#w-h").checked);
-  $("#w-empty").onclick = async () => { const recs = (await defaultRecords((await store.getMeta("device")) || "")).filter((r) => !S.recs.some((x) => x.id === r.id)); await save(recs); location.hash = "#/datos/cuentas"; toast("Bases de datos creadas. Empiece por dar de alta sus cuentas."); };
+  $("#w-empty").onclick = async () => { const recs = (await defaultRecords((await store.getMeta("device")) || "")).filter((r) => !S.recs.some((x) => x.id === r.id)); await save(recs); location.hash = "#/ajustes/cuentas"; toast("Bases de datos creadas. Empiece por dar de alta sus cuentas."); };
 }
 // Los datos de ejemplo se desplazan meses enteros para que su último movimiento caiga lo más cerca posible de hoy (sin pasarse):
 // así la previsión, los pagos periódicos, los avisos y la vista del mes muestran algo, sea cual sea la fecha.
@@ -397,7 +480,8 @@ async function importExcel(file, historico) {
 // Toda fila o tarjeta pulsable (.item, cabeceras de grupo, mosaicos) se puede alcanzar con el tabulador y abrir con Intro o Espacio.
 const PULSABLE = "li.item, tr.item, tr.grp, .mn-tile:not(a), .adj-th";
 const hacerPulsable = (el) => { if (!el.hasAttribute("tabindex")) { el.tabIndex = 0; if (el.tagName === "LI") el.setAttribute("role", "button"); } };
-new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches(PULSABLE)) hacerPulsable(n); n.querySelectorAll(PULSABLE).forEach(hacerPulsable); } })
+new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches(PULSABLE)) hacerPulsable(n); n.querySelectorAll(PULSABLE).forEach(hacerPulsable);
+  if (n.matches(".tabs") && n.parentElement?.id === "view") requestAnimationFrame(() => centrarPestana(n)); } })
   .observe(document.body, { childList: true, subtree: true });
 document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(PULSABLE) && !e.target.closest("input, select, textarea")) { e.preventDefault(); e.target.click(); }

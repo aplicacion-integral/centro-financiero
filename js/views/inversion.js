@@ -2,7 +2,7 @@
 // cuentas y ganancias o pérdidas por la variación de los precios.
 import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, mountTable, sgn, MES3, estadoChip, opt, modal, closeModal } from "../ui.js";
+import { card, kpi, mountTable, sgn, MES3, estadoChip, opt, modal, closeModal, cabecera } from "../ui.js";
 import { combo, donut } from "../charts.js";
 
 const F = { broker: "", y: new Date().getFullYear(), por: "activo" };
@@ -11,7 +11,7 @@ const sumN = (xs) => (xs.every((x) => x == null) ? null : xs.reduce((s, x) => s 
 
 export function renderInv(view) {
   const E = S.E, todos = E.brokers(F.y), now = new Date();
-  if (!todos.length) { view.innerHTML = `<div class="pagehead"><h1>Inversión</h1></div>` + card("", `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/datos/cuentas">Base de datos › Cuentas</a>: es la cuenta del bróker desde la que comprará y venderá.</p>`); return; }
+  if (!todos.length) { view.innerHTML = cabecera("Cartera") + card("", `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/ajustes/cuentas">Ajustes › Mis cuentas</a>: es la cuenta del bróker desde la que comprará y venderá.</p>`); return; }
   if (F.broker && !todos.some((b) => b.cuenta === F.broker)) F.broker = "";
   const bs = F.broker ? todos.filter((b) => b.cuenta === F.broker) : todos;
   const years = [...new Set([...E.L.map((x) => x.y), ...E.ops.map((o) => Number(o.fecha.slice(0, 4))), now.getFullYear()])].sort((a, b) => b - a);
@@ -30,7 +30,7 @@ export function renderInv(view) {
     : (() => { const m = new Map(); for (const p of pos) { const k = F.por === "tipo" ? p.tipoActivo || "Otro" : p.nombre; m.set(k, (m.get(k) || 0) + p.valor); } if (T.efectivo > 0) m.set("Efectivo sin invertir", T.efectivo); return [...m].map(([k, v]) => ({ k, v })); })();
   const lab = F.broker ? esc(F.broker) : "todos los brókeres";
 
-  view.innerHTML = `<div class="pagehead"><h1>Inversión</h1><div class="btns" style="margin:0"><button class="pri" data-an="operacion">Comprar / vender</button><button data-an="valoracion">Anotar precio o valor</button></div></div>
+  view.innerHTML = `${cabecera("Cartera", `<div class="btns" style="margin:0"><button class="pri" data-an="operacion">Comprar / vender</button><button data-an="valoracion">Anotar precio o valor</button></div>`)}
   <div class="card"><div class="filters">
     <label class="sel">Bróker <select id="iv-b">${opt([["", "Todos juntos"], ...todos.map((b) => [b.cuenta, b.cuenta])], F.broker)}</select></label>
     <label class="sel">Año <select id="iv-y">${opt(years.map((y) => [y, y]), F.y)}</select></label>

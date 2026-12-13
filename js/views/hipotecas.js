@@ -2,7 +2,7 @@
 // sensibilidad al euríbor (±1 punto), ahorro necesario e ingresos netos mínimos.
 import { $, esc, eur, num, round2, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, chip, opt, modal, closeModal, toast, OK, RED } from "../ui.js";
+import { card, kpi, chip, opt, modal, closeModal, toast, OK, RED, cabecera } from "../ui.js";
 import { OFERTAS_BASE, EURIBOR_RESPALDO, FUENTES_IMPUESTOS, FUENTE_GASTOS, PROV_TERR, PROVINCIAS_HIP } from "../hipotecas-datos.js";
 import { analizar, territorio, calendario, costeCon } from "../hipoteca.js";
 import { combo } from "../charts.js";
@@ -82,7 +82,7 @@ export async function renderHipotecas(view) {
   const cercana = !best && R.length ? [...R].sort((a, b) => a.motivos.length - b.motivos.length || porCoste(a, b))[0] : null;
   const mesTxt = ([y, m]) => `${MESES[m].slice(0, 3).toLowerCase()} ${y}`;
 
-  view.innerHTML = `<div class="pagehead"><h1>Gestiones Hipotecarias</h1><div class="btns" style="margin:0"><button id="hp-of">Ofertas (${offs.length})</button></div></div>
+  view.innerHTML = `${cabecera("Gestiones hipotecarias", `<div class="btns" style="margin:0"><button id="hp-of">Ofertas (${offs.length})</button></div>`)}
   <div class="banner">Cálculo con las ofertas <b>publicadas</b> por las entidades (fuente y fecha en cada una) y con sus datos del registro contable. Es una estimación: el banco fija las condiciones finales según su perfil y su tasación.</div>
   ${card("1 · Euríbor a 12 meses", `<div class="grid kpis k4">${kpi("Valor usado", t3(e), `${esc(eurib.fuente || "")}${eurib.mes ? " · " + esc(eurib.mes) : ""}`, "", "#FF6A13")}${kpi("Escenario +1 punto", t3(e + 1))}${kpi("Escenario −1 punto", t3(Math.max(0, e - 1)))}${kpi("IRPH entidades", eurib.irph ? t3(eurib.irph.valor) : "—", eurib.irph ? `Banco de España · ${esc(eurib.irph.mes)}` : "Se obtiene al actualizar en línea")}${kpi("Origen", eurib.origen === "bde" ? "En línea (Banco de España)" : eurib.origen === "bce" ? "En línea (BCE)" : eurib.origen === "manual" ? "Indicado por usted" : "Dato de respaldo", eurib.consultado ? "Consultado el " + new Date(eurib.consultado).toLocaleString("es-ES") : "")}</div>
     <div class="btns"><button id="hp-eon">Actualizar en línea</button><button id="hp-eman">Indicar a mano</button></div><p class="hint" id="hp-emsg">Las revisiones de las hipotecas usan la media mensual oficial del euríbor a un año que publica el Banco de España en el BOE. El IRPH es el tipo medio de los préstamos hipotecarios a más de tres años del conjunto de entidades.</p>`)}

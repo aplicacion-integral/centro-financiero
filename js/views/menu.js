@@ -1,9 +1,10 @@
-// Menú de inicio: pantalla de entrada con accesos rápidos y un mosaico de secciones.
-// Las secciones se agrupan (Día a día, Análisis, Planificación, Inversión y vivienda, Datos y ajustes) en listas con icono, título y descripción.
+// Menú principal: portada de la aplicación con buscador global, accesos rápidos y el mapa de las seis entradas (js/nav.js):
+// un panel por entrada (Inicio, Movimientos, Análisis, Planificar, Inversión, Ajustes) con sus pestañas como filas.
 import { $, esc, eur, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { auth } from "../auth.js";
 import { buscar, htmlResultados } from "../buscar.js";
+import { ENTRADAS } from "../nav.js";
 
 const I = {   // iconos (trazo 24×24)
   inicio: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6",
@@ -29,40 +30,38 @@ const I = {   // iconos (trazo 24×24)
   renta: "M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h4",
   avisos: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0",
   sincro: "M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3M8 17l4-4 4 4M12 13v9",
+  activos: "M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5",
+  clasif: "M4 6h16M4 12h10M4 18h6M17 15l3 3-3 3",
+  ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+  ayuda: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
 };
 const ico = (k, s = 30) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="${I[k]}"/></svg>`;
 // Microanimación de cada icono al pasar el ratón, enfocar o pulsar la fila (clases a-* en styles.css; solo CSS)
 const ANIM = { inicio: "salta", anotar: "gira90", registro: "hoja", mes: "hoja", importar: "baja", avisos: "campana", general: "tarta", bancos: "salta", patrimonio: "dibuja",
   indicadores: "aguja", presupuesto: "late", ahorro: "dibuja", metas: "diana", prevision: "dibuja", periodicos: "gira", inversion: "crece", hipotecas: "salta", renta: "hoja",
-  cuentas: "desliza", conceptos: "balancea", suscripciones: "gira", diario: "hoja", sincro: "sube" };
+  cuentas: "desliza", conceptos: "balancea", suscripciones: "gira", diario: "hoja", sincro: "sube", activos: "crece", clasif: "balancea", ajustes: "gira", ayuda: "late" };
 
-const TILES = [
-  ["inicio", "Inicio", "Resumen", "#/inicio"], ["anotar", "Anotar", "Movimientos", "#anotar"], ["registro", "Registro contable", "", "#/movimientos"], ["mes", "Vista mensual", "", "#/mes"], ["importar", "Importar extracto", "", "#/importar"],
-  ["general", "Análisis", "General", "#/analisis/general"], ["bancos", "Análisis", "Bancos", "#/analisis/bancos"], ["patrimonio", "Análisis", "Patrimonio", "#/analisis/patrimonio"],
-  ["inversion", "Inversión", "", "#/inversion"], ["presupuesto", "Presupuesto", "", "#/presupuesto"], ["ahorro", "Plan de ahorro", "", "#/ahorro"], ["metas", "Metas de ahorro", "", "#/metas"], ["prevision", "Previsión de saldo", "", "#/prevision/saldo"], ["periodicos", "Pagos periódicos", "", "#/prevision/periodicos"], ["indicadores", "Indicadores", "", "#/indicadores"],
-  ["hipotecas", "Gestiones Hipotecarias", "", "#/hipotecas"], ["renta", "Resumen para la Renta", "", "#/renta"], ["avisos", "Avisos", "", "#/avisos"], ["cuentas", "Base de datos", "Cuentas", "#/datos/cuentas"], ["conceptos", "Base de datos", "Conceptos", "#/datos/conceptos"],
-  ["suscripciones", "Base de datos", "Suscripciones", "#/datos/suscripciones"], ["diario", "Diario", "", "#/diario"], ["sincro", "Ajustes", "Sincronización", "#/ajustes/sincronizacion"],
-];
-// Grupos del menú (en el orden por secciones) y una línea de descripción por sección
-const GRUPOS = [["dia", "Día a día", ["inicio", "anotar", "registro", "mes", "importar", "avisos"]], ["analisis", "Análisis", ["general", "bancos", "patrimonio", "indicadores"]],
-  ["plan", "Planificación", ["presupuesto", "ahorro", "metas", "prevision", "periodicos"]], ["inv", "Inversión y vivienda", ["inversion", "hipotecas", "renta"]], ["datos", "Datos y ajustes", ["cuentas", "conceptos", "suscripciones", "diario", "sincro"]]];
-const GRUPO = Object.fromEntries(GRUPOS.flatMap(([g, , ks]) => ks.map((k) => [k, g])));
-const DESC = { inicio: "Resumen del año y del mes", anotar: "Gasto, ingreso, traspaso o inversión", registro: "Todos los movimientos, con filtros", mes: "Gastos e ingresos de cada mes",
-  importar: "Extractos CSV, Excel o Norma 43", avisos: "Pagos próximos y alertas", general: "Gasto e ingreso por categoría", bancos: "Saldos y movimientos por cuenta",
-  patrimonio: "Evolución de su patrimonio", indicadores: "Su salud financiera en cifras", presupuesto: "Presupuesto del año próximo", ahorro: "Cuánto apartar cada mes",
-  metas: "Objetivos de ahorro", prevision: "Saldo de los próximos 90 días", periodicos: "Recibos y cargos que se repiten", inversion: "Cartera, aportaciones y resultados",
-  hipotecas: "Ofertas, euríbor y capacidad de compra", renta: "Datos para la declaración", cuentas: "Bancos, efectivo y brókeres", conceptos: "Conceptos y categorías",
-  suscripciones: "Pagos recurrentes", diario: "Actividad y sincronizaciones", sincro: "OneDrive y dispositivos" };
+// Filas de cada panel: una por pestaña de la entrada, con su icono (clave de I, que es también la de los sinónimos de buscar.js) y descripción
+const FILA = { "inicio/resumen": ["inicio", "Indicadores del año y del mes"], "inicio/avisos": ["avisos", "Pagos próximos y alertas"],
+  "movimientos/registro": ["registro", "Todos los movimientos, con filtros"], "movimientos/mes": ["mes", "Gastos e ingresos de cada mes"], "movimientos/importar": ["importar", "Extractos CSV, Excel o Norma 43, y sus reglas"],
+  "analisis/general": ["general", "Gasto e ingreso por categoría"], "analisis/bancos": ["bancos", "Saldos y movimientos por cuenta"], "analisis/patrimonio": ["patrimonio", "Evolución de su patrimonio"], "analisis/salud": ["indicadores", "Indicadores, tendencia y cuadro de mando"],
+  "planificar/pagos": ["prevision", "Saldo previsto, recibos y suscripciones"], "planificar/presupuesto": ["presupuesto", "Presupuesto del año próximo"], "planificar/ahorro": ["ahorro", "Metas y plan de ahorro mensual"], "planificar/vivienda": ["hipotecas", "Hipotecas, euríbor y capacidad de compra"],
+  "inversion/cartera": ["inversion", "Posiciones, aportaciones y resultados"], "inversion/activos": ["activos", "Acciones, fondos y otros activos"], "inversion/renta": ["renta", "Datos para la declaración"],
+  "ajustes/general": ["ajustes", "Apariencia, traspasos, Excel y copia"], "ajustes/cuentas": ["cuentas", "Bancos, efectivo y brókeres"], "ajustes/conceptos": ["conceptos", "Conceptos y su clasificación"], "ajustes/clasificaciones": ["clasif", "Categorías, naturalezas, grupos…"],
+  "ajustes/sincronizacion": ["sincro", "OneDrive, dispositivos y diario"], "ajustes/ayuda": ["ayuda", "Manual, versiones y más información"] };
+// Color e ilustración de fondo de cada panel (se reutilizan las cinco de la 2.26; Inicio estrena una aguja con el mismo trazo)
+const GRUPO_DE = { inicio: "ini", movimientos: "dia", analisis: "analisis", planificar: "plan", inversion: "inv", ajustes: "datos" };
+// [clave, entrada, pestaña, dirección, grupo, entrada (clave)]
+const TILES = ENTRADAS.flatMap((e) => e.tabs.map(([t, nombre]) => [FILA[`${e.k}/${t}`]?.[0] || "general", e.t, nombre, `#/${e.k}/${t}`, GRUPO_DE[e.k], e.k, FILA[`${e.k}/${t}`]?.[1] || ""]));
 const CHEV = `<svg class="mn-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
-// Ilustración de la cabecera de cada panel
-const DECO = { dia: "mes", analisis: "general", plan: "presupuesto", inv: "inversion", datos: "sincro" };
 let orden = "seccion", filtro = "";
 
-// ---- ilustraciones animadas (recuperadas de la 2.24.0): cada panel lleva la de su grupo en la cabecera, la tarjeta de patrimonio su línea
-const W = 280, H = 170, st = 'stroke="rgba(0,60,50,0.36)" fill="none" stroke-width="2.5"', tx = 'fill="rgba(178,74,13,0.8)" font-family="CF Sans, Arial, sans-serif" font-weight="700"';
+// ---- ilustraciones animadas. La tarjeta de patrimonio lleva su línea de evolución (dibujo de la 2.24.0) y cada panel del menú
+// una ilustración propia de su grupo que lo ocupa entero, detrás de las filas (fondo(); estilos en la capa 2.27.0 de styles.css).
+const W = 280, H = 170, st = 'stroke="rgba(0,60,50,0.36)" fill="none" stroke-width="2.5"';
 const svg = (inner) => `<svg class="deco" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`;
-// Animaciones al pasar el ratón (clases en styles.css): a-draw dibuja el trazo, a-grow hace crecer barras, a-pop hace aparecer
-// con rebote, a-slide desliza, a-rise sube, a-fade funde, a-spin gira el conjunto y a-pulse late. --i escalona los elementos.
+// Animaciones (clases en styles.css): a-draw dibuja el trazo, a-grow hace crecer barras, a-pop hace aparecer con rebote,
+// a-fade funde, a-spin gira el conjunto, a-spin-slow da una vuelta y a-pulse late. --i escalona los elementos.
 const ix = (i) => `style="--i:${i}"`, PL = 'pathLength="1"';
 function spark(vals, y0 = 30, y1 = 150) {
   if (vals.length < 2) return "";
@@ -70,43 +69,50 @@ function spark(vals, y0 = 30, y1 = 150) {
   const pts = vals.map((v, i) => [10 + (i * (W - 20)) / (vals.length - 1), y1 - ((v - mn) / sp) * (y1 - y0)]);
   return `<polyline class="a-draw" ${PL} points="${pts.map((p) => p.join(",")).join(" ")}" ${st}/>${pts.map(([x, y], i) => `<circle class="a-pop" ${ix(i + 3)} cx="${x}" cy="${y}" r="3.5" fill="rgba(0,60,50,0.6)"/>`).join("")}`;
 }
-function deco(k, D) {
-  const d = new Date();
-  switch (k) {
-    case "inicio": return svg(`<g class="a-rise" ${ix(0)}><text x="14" y="40" ${tx} font-size="12">PATRIMONIO</text><text x="14" y="62" ${tx} font-size="20">${esc(D.pat)}</text></g><g class="a-rise" ${ix(3)}><text x="190" y="140" ${tx} font-size="12">AHORRO</text><text x="190" y="160" ${tx} font-size="16">${esc(D.aho)}</text></g>
-      <path class="a-draw" ${PL} d="M14 128 L60 112 L96 120 L140 92" ${st}/>`);
-    case "anotar": return svg([40, 85, 130].map((y, i) => `<path class="a-draw" ${ix(i)} ${PL} d="M24 ${y - 12}l-8 14h8l-6 14" ${st}/><rect class="a-slide" ${ix(i + 1)} x="52" y="${y - 6}" width="${120 + (y % 70)}" height="12" rx="6" fill="rgba(0,60,50,0.21)"/>`).join(""));
-    case "registro": return svg([-1, 1].map((o, i) => `<g class="${i ? "a-slide-r" : "a-slide"}" ${ix(i)}><rect x="${i ? 196 : 4}" y="44" width="80" height="80" rx="14" fill="rgba(0,60,50,0.16)"/><text x="${i ? 236 : 44}" y="98" text-anchor="middle" ${tx} font-size="28">${new Date(d.getFullYear(), d.getMonth(), d.getDate() + o).getDate()}</text></g>`).join("") + `<text class="a-fade" x="140" y="26" text-anchor="middle" ${tx} font-size="18">${MESES[d.getMonth()].slice(0, 3).toLowerCase()}</text>`);
-    case "general": { let a0 = -Math.PI / 2; const cx = 140, cy = 85, r = 70; const arcos = [], labs = [];
-      D.cats.forEach(([n, p], i) => { const a1 = a0 + p * 2 * Math.PI; const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1 - 0.04), y1 = cy + r * Math.sin(a1 - 0.04);
-        arcos.push(`<path class="a-draw" ${ix(i)} ${PL} d="M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}" stroke="rgba(0,60,50,${0.22 + i * 0.1})" stroke-width="22" fill="none"/>`);
-        labs.push(`<text class="a-fade" ${ix(i + 4)} x="${cx + (r + 22) * Math.cos((a0 + a1) / 2)}" y="${cy + (r + 22) * Math.sin((a0 + a1) / 2)}" text-anchor="middle" ${tx} font-size="11">${Math.round(p * 100)}%</text>`); a0 = a1; });
-      return svg(`<g class="a-spin">${arcos.join("")}</g>${labs.join("")}`); }
-    case "bancos": if (!D.ent.length) return svg([0, 1, 2, 3, 4].map((i) => `<path class="a-draw" ${ix(i)} ${PL} d="M${18 + i * 52} 70l22-14 22 14M${22 + i * 52} 74v40M${36 + i * 52} 74v40M${50 + i * 52} 74v40M${16 + i * 52} 118h48" ${st}/>`).join(""));
-      return svg(D.ent.slice(0, 5).map((e, i) => `<g class="a-pop" ${ix(i)}><circle cx="${30 + i * 55}" cy="85" r="22" fill="rgba(0,60,50,${i === 2 ? 0 : 0.18})"/><text x="${30 + i * 55}" y="91" text-anchor="middle" ${tx} font-size="15">${esc(e.slice(0, 2).toUpperCase())}</text></g>`).join(""));
-    case "patrimonio": return svg(spark(D.serie.length > 1 ? D.serie : [3, 4, 3.6, 5, 5.4, 6.2, 6, 7.4]));
-    case "inversion": return svg(`<path class="a-draw" ${ix(0)} ${PL} d="M0 150 C 70 140, 120 40, 280 20" ${st}/><path class="a-draw" ${ix(2)} ${PL} d="M0 120 C 90 120, 150 90, 280 60" ${st}/><path class="a-draw" ${ix(4)} ${PL} d="M0 160 L 280 90" ${st} stroke-width="1.5"/>
-      ${[[60, 128, 18], [110, 96, 26], [160, 84, 22], [210, 60, 30]].map(([x, y, h], i) => `<g class="a-grow" ${ix(i + 2)}><path d="M${x} ${y - 12}v${h + 24}" ${st} stroke-width="1.5"/><rect x="${x - 6}" y="${y}" width="12" height="${h}" rx="2" fill="rgba(0,60,50,0.3)"/></g>`).join("")}`);
-    case "presupuesto": return svg((D.bars.length ? D.bars : [0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.55, 0.75, 0.65, 0.85, 0.5, 0.7]).map((v, i) => `<rect class="a-grow" ${ix(i)} x="${16 + i * 22}" y="${150 - v * 110}" width="14" height="${v * 110}" rx="3" fill="rgba(0,60,50,0.26)"/>`).join("") + `<path class="a-draw" ${ix(6)} ${PL} d="M10 62 H272" ${st} stroke-dasharray="1" stroke-width="2"/>`);
-    case "ahorro": return svg([0, 1, 2, 3, 4, 5].map((i) => `<rect class="a-grow" ${ix(i)} x="${22 + i * 40}" y="${40 + i * 16}" width="26" height="${110 - i * 16}" rx="3" fill="rgba(0,60,50,${0.3 - i * 0.03})"/>`).join("")
-      + `<path class="a-draw" ${ix(3)} ${PL} d="M20 30 L250 112" ${st} stroke-dasharray="1"/><g class="a-pop" ${ix(6)}><circle cx="236" cy="52" r="20" ${st}/><text x="236" y="58" text-anchor="middle" ${tx} font-size="16">€</text></g>`);
-    case "indicadores": { const ax = 140 + 90 * Math.cos(Math.PI * (1 - D.salud)), ay = 140 - 90 * Math.sin(Math.PI * (1 - D.salud));
-      return svg(`<path class="a-draw" ${PL} d="M50 140 A 90 90 0 0 1 230 140" ${st} stroke-width="14"/><path class="a-draw" ${ix(3)} ${PL} d="M50 140 A 90 90 0 0 1 ${ax} ${ay}" stroke="rgba(255,106,19,.8)" stroke-width="14" fill="none"/>`); }
-    case "mes": { const c = [0, 1, 2, 3, 4, 5, 6]; return svg(c.map((i) => c.slice(0, 4).map((j) => `<rect class="a-pop" ${ix(i + j)} x="${22 + i * 34}" y="${30 + j * 30}" width="26" height="22" rx="5" fill="rgba(0,60,50,${0.1 + ((i * 7 + j * 3) % 5) * 0.06})"/>`).join("")).join("") + `<text class="a-fade" ${ix(8)} x="140" y="160" text-anchor="middle" ${tx} font-size="13">${esc(D.mesTxt)}</text>`); }
-    case "importar": return svg([0, 1, 2, 3, 4].map((i) => `<line class="a-draw" ${ix(i)} x1="40" y1="${40 + i * 22}" x2="${150 + (i % 3) * 30}" y2="${40 + i * 22}" ${st}/>`).join("") + `<path class="a-draw" ${ix(5)} d="M220 40v70M200 92l20 20 20-20" ${st}/>`);
-    case "prevision": return svg(`<path class="a-draw" ${ix(0)} d="M20 120 L80 100 L130 110 L180 80" ${st}/><path class="a-draw" ${ix(1)} d="M180 80 L260 50" ${st} stroke-dasharray="6 6"/><line x1="180" y1="30" x2="180" y2="150" stroke="rgba(178,74,13,0.5)" stroke-width="1.5" stroke-dasharray="3 5"/>`);
-    case "periodicos": return svg([0, 1, 2, 3, 4, 5].map((i) => `<rect class="a-grow" ${ix(i)} x="${30 + i * 38}" y="80" width="22" height="50" rx="4" fill="rgba(0,60,50,${i === 5 ? 0.42 : 0.18})"/>`).join(""));
-    case "metas": return svg(`<circle class="a-draw" ${ix(0)} cx="140" cy="85" r="60" ${st}/><circle class="a-draw" ${ix(1)} cx="140" cy="85" r="38" ${st}/><circle class="a-pop" ${ix(2)} cx="140" cy="85" r="14" fill="rgba(178,74,13,0.55)"/>`);
-    case "renta": return svg([0, 1, 2, 3].map((i) => `<line class="a-draw" ${ix(i)} x1="70" y1="${45 + i * 25}" x2="${210 - (i % 2) * 40}" y2="${45 + i * 25}" ${st}/>`).join("") + `<text class="a-fade" ${ix(5)} x="140" y="160" text-anchor="middle" ${tx} font-size="13">IRPF</text>`);
-    case "avisos": return svg(`<circle class="a-pop" ${ix(0)} cx="140" cy="80" r="46" fill="rgba(0,60,50,0.1)"/><circle class="a-pop" ${ix(1)} cx="140" cy="80" r="26" fill="rgba(178,74,13,0.25)"/>`);
-    case "hipotecas": return svg([0, 1, 2, 3, 4].map((i) => `<path class="a-rise" ${ix(i)} d="M${10 + i * 58} 120l26-22 26 22v34h-52z" ${st}/>`).join("") + `<text class="a-fade" ${ix(5)} x="140" y="44" text-anchor="middle" ${tx} font-size="14">EURÍBOR ${esc(D.eur)}</text>`);
-    case "cuentas": if (!D.ctas.length) return svg([0, 1].map((i) => `<g class="a-slide" ${ix(i)}><rect x="${24 + i * 130}" y="${40 + i * 14}" width="110" height="70" rx="10" ${st}/><path d="M${24 + i * 130} ${62 + i * 14}h110" ${st}/></g>`).join(""));
-      return svg(D.ctas.slice(0, 4).map((c, i) => `<g class="a-slide" ${ix(i)}><text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(c[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(c[1])}</text></g>`).join(""));
-    case "conceptos": return svg((D.conc.length ? D.conc : ["Supermercado", "Nómina", "Restaurantes", "Transporte", "Ocio", "Hogar"]).slice(0, 6).map((c, i) => `<g class="a-pop" ${ix(i)}><rect x="${(i % 2) * 140 + 10}" y="${20 + Math.floor(i / 2) * 48}" width="${Math.min(124, 20 + c.length * 7)}" height="28" rx="14" fill="rgba(0,60,50,0.21)"/><text x="${(i % 2) * 140 + 22}" y="${39 + Math.floor(i / 2) * 48}" ${tx} font-size="12">${esc(c.slice(0, 15))}</text></g>`).join(""));
-    case "suscripciones": if (!D.subs.length) return svg(`<g class="a-spin"><circle cx="70" cy="85" r="40" ${st}/><path d="M70 45a40 40 0 0 1 38 28" ${st} stroke-width="6"/></g><g class="a-spin"><circle cx="210" cy="85" r="40" ${st}/><path d="M210 45a40 40 0 0 1 38 28" ${st} stroke-width="6"/></g>`);
-      return svg(D.subs.slice(0, 4).map((s, i) => `<g class="a-slide" ${ix(i)}><text x="16" y="${38 + i * 34}" ${tx} font-size="13">${esc(s[0])}</text><text x="264" y="${38 + i * 34}" text-anchor="end" ${tx} font-size="13">${esc(s[1])}</text></g>`).join(""));
-    case "diario": return svg((D.log.length ? D.log : ["09:12 sesion · Ordenador", "09:13 sync · 2 enviados", "12:40 actividad · Alta", "18:05 sync · 1 recibido", "21:30 sesion · Móvil"]).slice(0, 5).map((l, i) => `<text class="a-type" ${ix(i)} x="12" y="${30 + i * 30}" fill="rgba(0,60,50,0.47)" font-family="ui-monospace,monospace" font-size="13">${esc(l.slice(0, 34))}</text>`).join(""));
-    case "sincro": { let s = ""; for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 6 * Math.sqrt(i); s += `<circle class="a-pulse" style="--i:${i % 12}" cx="${140 + r * Math.cos(a) * 1.6}" cy="${85 + r * Math.sin(a)}" r="2" fill="rgba(0,60,50,${0.18 + (i % 5) * 0.08})"/>`; } return svg(`<g class="a-spin-slow">${s}</g>`); }
+// Ilustración de fondo de cada panel: lienzo vertical de 400×480 anclado abajo (xMidYMax slice), dibujado con currentColor
+// (el color lo pone styles.css según el grupo y el tema) y trazos finos que no engordan al ampliarse.
+const FW = 400, FH = 480, n1 = (v) => Math.round(v * 10) / 10;
+const lienzo = (inner) => `<svg viewBox="0 0 ${FW} ${FH}" preserveAspectRatio="xMidYMax slice" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+function fondo(g, D) {
+  switch (g) {
+    case "ini": { // indicador de aguja: por fuera, la tasa de ahorro del año; por dentro, la del último mes con ingresos (escala de 0 a 40 %).
+      // Maquetación 2.27.0: más grande y asentada abajo, para que ocupe el hueco del panel (Inicio solo tiene dos filas).
+      const tt = (v) => Math.max(0, Math.min(1, (v ?? 0) / 0.4)), t = tt(D.tasa), tm = tt(D.tasaMes), cx = 200, cy = 446, r = 142, ri = 104;
+      const pt = (a, rr) => `${n1(cx + rr * Math.cos(a))} ${n1(cy + rr * Math.sin(a))}`, ang = (f) => Math.PI * (1 + f), arco = (rr, f) => `M${pt(Math.PI, rr)}A${rr} ${rr} 0 0 1 ${pt(ang(f), rr)}`;
+      let marcas = ""; for (let i = 0; i <= 20; i++) { const a = ang(i / 20), larga = i % 5 === 0; marcas += `<path class="a-pop" ${ix(i / 2)} d="M${pt(a, r + 18)}L${pt(a, r + (larga ? 38 : 27))}" stroke-opacity="${larga ? 0.5 : 0.3}" stroke-width="${larga ? 2.5 : 1.5}"/>`; }
+      return lienzo(`<circle class="a-draw" ${ix(0)} ${PL} cx="${cx}" cy="${cy}" r="${r + 52}" stroke-opacity=".2" stroke-dasharray="2 7"/>
+        <path d="${arco(r, 1)}" stroke-opacity=".14" stroke-width="26" stroke-linecap="butt"/>
+        ${t > 0.005 ? `<path class="a-draw" ${ix(1)} ${PL} d="${arco(r, t)}" stroke-opacity=".42" stroke-width="26" stroke-linecap="butt"/>` : ""}
+        <path d="${arco(ri, 1)}" stroke-opacity=".12" stroke-width="8" stroke-linecap="butt"/>
+        ${tm > 0.005 ? `<path class="a-draw" ${ix(3)} ${PL} d="${arco(ri, tm)}" stroke-opacity=".4" stroke-width="8" stroke-linecap="butt"/>` : ""}${marcas}
+        <path d="M${cx - r - 60} ${cy + 1}H${cx + r + 60}" stroke-opacity=".22"/>
+        <path class="a-fade" ${ix(5)} d="M${cx} ${cy}L${pt(ang(t), r - 22)}" stroke-opacity=".62" stroke-width="3.5"/><circle class="a-pop" ${ix(6)} cx="${cx}" cy="${cy}" r="11" fill="currentColor" fill-opacity=".5" stroke="none"/>
+        <circle cx="${cx}" cy="${cy}" r="4" fill="currentColor" fill-opacity=".9" stroke="none"/>`); }
+    case "dia": { // calendario del mes: una casilla por día, más intensa cuanto más se gastó ese día
+      const { y, m, dias } = D.cal, ini = (new Date(y, m, 1).getDay() + 6) % 7, nd = dias.length, mx = Math.max(1, ...dias), hoy = new Date();
+      let s = ""; for (let d = 0; d < nd; d++) { const k = ini + d, c = k % 7, f = Math.floor(k / 7), x = 15 + c * 54, yy = 136 + f * 56;
+        const es = hoy.getFullYear() === y && hoy.getMonth() === m && hoy.getDate() === d + 1;
+        s += `<rect class="a-pop" ${ix(c + f)} x="${x}" y="${yy}" width="46" height="46" rx="10" fill="currentColor" fill-opacity="${n1(0.05 + 0.5 * Math.max(0, dias[d] / mx))}" stroke-opacity="${es ? 0.9 : 0.28}" stroke-width="${es ? 2 : 1}"/>`; }
+      return lienzo(s); }
+    case "analisis": { // anillo de gasto por categoría con su proporción real
+      let a0 = -Math.PI / 2; const cx = 200, cy = 300, r = 132; const arcos = D.cats.map(([, p], i) => { const a1 = a0 + p * 2 * Math.PI, e = Math.min(0.05, (a1 - a0) / 3);
+        const d = `M${n1(cx + r * Math.cos(a0 + e))} ${n1(cy + r * Math.sin(a0 + e))}A${r} ${r} 0 ${a1 - a0 - 2 * e > Math.PI ? 1 : 0} 1 ${n1(cx + r * Math.cos(a1 - e))} ${n1(cy + r * Math.sin(a1 - e))}`; a0 = a1;
+        return `<path class="a-draw" ${ix(i)} ${PL} d="${d}" stroke-opacity="${n1(0.5 - i * 0.08)}" stroke-width="44" stroke-linecap="butt"/>`; }).join("");
+      return lienzo(`<g class="a-spin">${arcos}</g><circle class="a-draw" ${ix(2)} ${PL} cx="${cx}" cy="${cy}" r="178" stroke-opacity=".3" stroke-dasharray="2 7"/><circle cx="${cx}" cy="${cy}" r="88" stroke-opacity=".25"/>`); }
+    case "plan": { // gasto de cada mes del año en barras, con la línea de la media
+      const v = D.bars.length ? D.bars : [0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.55, 0.75, 0.65, 0.85, 0.5, 0.7], med = v.reduce((a, b) => a + b, 0) / v.length, bw = 360 / 12;
+      return lienzo(v.map((h, i) => `<rect class="a-grow" ${ix(i)} x="${n1(22 + i * bw)}" y="${n1(466 - h * 300)}" width="${n1(bw - 9)}" height="${n1(h * 300)}" rx="5" fill="currentColor" fill-opacity="${i === v.length - 1 ? 0.42 : 0.2}" stroke-opacity=".3"/>`).join("")
+        + `<path class="a-draw" ${ix(4)} ${PL} d="M14 ${n1(466 - med * 300)}H386" stroke-opacity=".55" stroke-dasharray="1"/><path d="M14 467H386" stroke-opacity=".35"/>`); }
+    case "inv": { // curvas de evolución que suben, con velas
+      const vel = [[70, 380, 34], [120, 350, 46], [170, 330, 30], [220, 284, 52], [270, 262, 40], [320, 216, 50], [366, 196, 36]];
+      return lienzo(`<path d="M0 460 C 110 450, 190 330, 400 170 V480 H0Z" fill="currentColor" fill-opacity=".07" stroke="none"/>
+        <path class="a-draw" ${ix(0)} ${PL} d="M0 460 C 110 450, 190 330, 400 170" stroke-opacity=".6" stroke-width="2"/><path class="a-draw" ${ix(2)} ${PL} d="M0 420 C 120 410, 220 340, 400 270" stroke-opacity=".35"/>
+        <path class="a-draw" ${ix(4)} ${PL} d="M0 470 L400 330" stroke-opacity=".25" stroke-dasharray="4 8"/>
+        ${vel.map(([x, y, h], i) => `<g class="a-grow" ${ix(i + 1)}><path d="M${x} ${y - 16}v${h + 32}" stroke-opacity=".45"/><rect x="${x - 8}" y="${y}" width="16" height="${h}" rx="3" fill="currentColor" fill-opacity="${i % 3 === 1 ? 0.12 : 0.3}" stroke-opacity=".45"/></g>`).join("")}`); }
+    case "datos": { // espiral de sincronización con dos flechas circulares
+      let s = ""; for (let i = 0; i < 120; i++) { const a = i * 2.4, r = 16 * Math.sqrt(i); s += `<circle class="a-pulse" ${ix(i % 12)} cx="${n1(200 + r * Math.cos(a))}" cy="${n1(300 + r * Math.sin(a))}" r="${i % 7 ? 2.6 : 4}" fill="currentColor" fill-opacity="${n1(0.25 + (i % 5) * 0.1)}" stroke="none"/>`; }
+      return lienzo(`<g class="a-spin-slow">${s}</g><path class="a-draw" ${ix(1)} ${PL} d="M80 300a120 120 0 0 1 205-85M320 300a120 120 0 0 1-205 85" stroke-opacity=".45" stroke-width="2"/>
+        <path class="a-fade" ${ix(4)} d="M268 196l18 19-26 4M132 404l-18-19 26-4" stroke-opacity=".55" stroke-width="2"/>`); }
   }
   return "";
 }
@@ -119,18 +125,30 @@ function datos() {
   const cats = [...gasCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, v]) => [n, v / totG]);
   const resto = 1 - cats.reduce((s, c) => s + c[1], 0); if (resto > 0.01) cats.push(["Resto", resto]);
   const maxG = Math.max(1, ...mt.map((m) => m.gas));
-  const ev0 = S.recs.filter((r) => r.tipo === "diario").sort((a, b) => (a.id < b.id ? 1 : -1))[0]?.items, ev = (Array.isArray(ev0) ? ev0 : []).filter((e) => e && typeof e === "object").slice(-5).reverse();
+  // Calendario del panel «Día a día»: gasto de cada día del mes en curso (o del último mes con gastos de este año)
+  let cm = now.getMonth(); if (!(mt[cm]?.gas > 0)) for (let k = mt.length - 1; k >= 0; k--) if (mt[k].gas > 0) { cm = k; break; }
+  const dias = Array(new Date(y, cm + 1, 0).getDate()).fill(0); for (const x of E.L) if (x.y === y && x.m === cm && E.isGas(x)) dias[+x.fecha.slice(8, 10) - 1] += x.imp;
   return {
-    mesTxt: MESES[now.getMonth()].toUpperCase() + " · GASTOS " + eur(mt[mt.length - 1]?.gas || 0),
-    pat: eur(E.patrimonioDay(E.today)), aho: eur(mt.reduce((s, m) => s + m.aho, 0)),
-    cats: cats.length ? cats : [["", 1]], ent: [...new Set(S.cat.cuentas.map((c) => c.entidad || c.nombre))].filter(Boolean),
-    serie: mt.map((m) => m.pfin).filter((v) => v != null), bars: mt.map((m) => m.gas / maxG),
-    salud: (() => { try { return Math.max(0, Math.min(1, S.kpiCache?.get(`${y}`)?.salud ?? 0.6)); } catch { return 0.6; } })(),
-    eur: (() => { const v = Number(S.cat.ajustes.hipotecas?.euribor?.valor ?? 3.314); return (Number.isFinite(v) ? v : 3.314).toFixed(3).replace(".", ",") + " %"; })(),
-    ctas: E.cuentas.filter((c) => c.estado !== "Baja").map((c) => [String(c.nombre ?? "").slice(0, 22), eur(c.saldo)]),
-    conc: S.cat.conceptos.map((c) => c.nombre), subs: (E.subsActivas || []).map((s) => [String(s.nombre ?? "").slice(0, 22), eur(s.mensual || 0) + "/mes"]),
-    log: ev.map((e) => `${String(e.t || "").slice(11, 16)} ${e.k}${e.desc ? " · " + e.desc : ""}`),
+    pat: eur(E.patrimonioDay(E.today)), aho: eur(mt.reduce((s, m) => s + m.aho, 0)), tasa: Y.tasa, tasaMes: [...mt].reverse().find((m) => m.tasa != null)?.tasa ?? null,
+    cats: cats.length ? cats : [["", 1]], serie: mt.map((m) => m.pfin).filter((v) => v != null), bars: mt.map((m) => m.gas / maxG), cal: { y, m: cm, dias },
   };
+}
+
+// ---- fondo del menú: gráficas lineales que se desplazan muy despacio (capas SVG que solo se mueven con transform, en su propia capa de composición).
+// Cada capa animada mide el doble del ancho y su dibujo se repite a mitad de camino (periodo de 1440), así el desplazamiento es continuo y sin saltos.
+function fondoMenu() {
+  const Wf = 2880, Hf = 500, curva = (base, amp, fases, paso = 24) => { let d = "";
+    for (let x = 0; x <= Wf; x += paso) { const t = (x / 1440) * 2 * Math.PI; const y = base - amp * fases.reduce((s, [k, a, f]) => s + a * Math.sin(k * t + f), 0); d += `${x ? "L" : "M"}${x} ${y.toFixed(1)}`; } return d; };
+  const yc = (base, amp, fases, x) => { const t = (x / 1440) * 2 * Math.PI; return (base - amp * fases.reduce((s, [k, a, f]) => s + a * Math.sin(k * t + f), 0)).toFixed(1); };
+  const capa = (cls, inner) => `<svg class="mn-fx ${cls}" viewBox="0 0 ${Wf} ${Hf}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
+  const barras = Array.from({ length: 96 }, (_, i) => { const x = i * 30 + 8, h = 40 + 60 * (0.5 + 0.5 * Math.sin((i % 48) / 48 * 2 * Math.PI * 3 + 1)) + 30 * (0.5 + 0.5 * Math.sin((i % 48) / 48 * 2 * Math.PI * 7)); return `<rect x="${x}" y="${Hf - h}" width="6" height="${h.toFixed(1)}" rx="2"/>`; }).join("");
+  const rejilla = [100, 200, 300, 400].map((y) => `<path d="M0 ${y}H1440"/>`).join("") + Array.from({ length: 13 }, (_, i) => `<path d="M${i * 120} 0V${Hf}" stroke-dasharray="2 10"/>`).join("");
+  const F1 = [[1, 1, 0.3], [3, 0.45, 1.2], [5, 0.2, 2.1]], F2 = [[2, 1, 2.2], [4, 0.4, 0.4], [7, 0.15, 1]], F3 = [[1, 0.8, 4], [6, 0.3, 0.8]];
+  const puntos = Array.from({ length: 24 }, (_, i) => { const x = i * 120 + 60; return `<circle cx="${x}" cy="${yc(250, 70, F1, x)}" r="${i % 3 ? 3 : 4.5}"/>`; }).join("");
+  // Tres capas: la rejilla quieta, y dos capas que se desplazan en sentidos opuestos y a distinta velocidad (paralaje)
+  return `<div class="mn-bgfx" aria-hidden="true"><svg class="mn-fx fx-rej" viewBox="0 0 1440 ${Hf}" preserveAspectRatio="none" aria-hidden="true">${rejilla}</svg>
+    ${capa("fx-a", `<g class="fx-bar">${barras}</g><path class="fx-l1" d="${curva(250, 70, F1)}"/><g class="fx-pt">${puntos}</g>`)}
+    ${capa("fx-b", `<path class="fx-l2" d="${curva(330, 55, F2)}"/><path class="fx-l3" d="${curva(170, 40, F3)}" stroke-dasharray="6 10"/>`)}</div>`;
 }
 
 export function renderMenu(view) {
@@ -138,7 +156,7 @@ export function renderMenu(view) {
   const ult = S.recs.filter((r) => r.tipo === "registro" && !r.anulado).sort((a, b) => (`${b.fecha} ${esc(b.hora || "")}` > `${a.fecha} ${esc(a.hora || "")}` ? 1 : -1))[0];
   const h = new Date().getHours(), saludo = h < 7 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
   const fecha = (f) => { const [yy, mm, dd] = f.split("-"); return `${Number(dd)} ${MESES[Number(mm) - 1].slice(0, 3).toLowerCase()} '${yy.slice(2)}`; };
-  view.innerHTML = `<div class="mn">
+  view.innerHTML = `${fondoMenu()}<div class="mn">
     <div class="mn-head"><div><h1>Menú principal</h1><p>${saludo}${nombre ? ", " + esc(nombre) : ""}. ¿Qué quiere consultar?</p></div>
       <div class="mn-tools"><label class="mn-search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="mn-q" placeholder="Búsqueda" value="${esc(filtro)}" autocomplete="off"></label>
       <button id="mn-sort" class="mn-round" title="${orden === "seccion" ? "Ordenar alfabéticamente" : "Ordenar por sección"}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 20V4M3 8l4-4 4 4M14 6h7M14 12h5M14 18h3"/></svg></button></div></div>
@@ -149,26 +167,35 @@ export function renderMenu(view) {
     </div></div>
   <div class="mn-band"></div>
   <div class="mn mn-gridwrap"><div class="mn-grid" id="mn-grid"></div></div>`;
+  const tactil = matchMedia("(hover: none)").matches; let vista = null;
+  const reanima = (s) => { s.classList.remove("rep"); void s.offsetWidth; s.classList.add("rep"); };
   const pinta = () => {
     const q = filtro.trim().toLowerCase();
     view.querySelector(".mn")?.classList.toggle("mn-buscando", !!q);   // con búsqueda se ocultan las tarjetas rápidas y el botón de orden (styles.css)
     // Con texto en el buscador: búsqueda global (secciones, cuentas, inversiones, conceptos, movimientos, ayuda…)
-    if (q) { const secciones = TILES.map(([k, titulo, sub, href]) => ({ k, titulo, sub, desc: DESC[k] || "", href }));
+    if (q) { const secciones = TILES.map(([k, titulo, sub, href, , , desc]) => ({ k, titulo, sub, desc, href }));
       $("#mn-grid").innerHTML = htmlResultados(buscar(filtro, { secciones }), filtro, ico); return; }
     let list = TILES.filter(([, a, b]) => !q || `${a} ${b}`.toLowerCase().includes(q));
     if (orden === "alfa") list = [...list].sort((x, y) => `${x[1]} ${x[2]}`.localeCompare(`${y[1]} ${y[2]}`, "es"));
-    const tile = ([k, a, b, href], i = 0) => `<a class="mn-tile g-${GRUPO[k] || "dia"}" data-k="${k}" href="${href}" style="--i:${i}"><div class="mn-prev" aria-hidden="true"><span class="mn-ico a-${ANIM[k] || "late"}">${ico(k, 22)}</span></div><div class="mn-txt"><div class="mn-lab">${esc(a)}${b ? ` <em>·</em> ${esc(b)}` : ""}</div><div class="mn-sub">${esc(DESC[k] || "")}</div></div>${CHEV}</a>`;
-    // Por secciones y sin búsqueda: agrupado con su título; si no, una sola lista
+    // En su panel, cada fila lleva el nombre de la pestaña; en la lista alfabética, «Entrada · Pestaña»
+    const tile = ([k, a, b, href, g, , desc], i = 0, solo = false) => `<a class="mn-tile g-${g}" data-k="${k}" href="${href}" style="--i:${i}"><div class="mn-prev" aria-hidden="true"><span class="mn-ico a-${ANIM[k] || "late"}">${ico(k, 22)}</span></div><div class="mn-txt"><div class="mn-lab">${solo ? esc(b) : `${esc(a)} <em>·</em> ${esc(b)}`}</div><div class="mn-sub">${esc(desc)}</div></div>${CHEV}</a>`;
+    // Por entradas y sin búsqueda: un panel por entrada con su título y su pregunta; si no, una sola lista
     $("#mn-grid").innerHTML = !list.length ? `<p class="mn-empty">Ninguna sección coincide con «${esc(filtro)}».</p>`
-      : orden === "seccion" && !q ? GRUPOS.map(([g, t, ks], n) => { const xs = list.filter((x) => ks.includes(x[0])); return xs.length ? `<section class="mn-sec g-${g}" style="--s:${n}"><div class="mn-shead"><h2 class="mn-gh"><span class="mn-gdot" aria-hidden="true"></span>${t}<span class="mn-gn">${xs.length}</span></h2><div class="mn-deco" aria-hidden="true">${deco(DECO[g], D)}</div></div><div class="mn-gg">${xs.map(tile).join("")}</div></section>` : ""; }).join("")
-      : `<section class="mn-sec"><div class="mn-gg">${list.map(tile).join("")}</div></section>`;
+      : orden === "seccion" && !q ? ENTRADAS.map((e, n) => { const g = GRUPO_DE[e.k], xs = list.filter((x) => x[5] === e.k); return xs.length ? `<section class="mn-sec g-${g}" data-entrada="${e.k}" style="--s:${n}"><div class="mn-deco mn-sbg" aria-hidden="true">${fondo(g, D)}</div><div class="mn-shead"><h2 class="mn-gh"><span class="mn-gdot" aria-hidden="true"></span>${esc(e.t)}<span class="mn-gn">${xs.length}</span></h2><small class="mn-gq">${esc(e.q)}</small></div><div class="mn-gg">${xs.map((x, i) => tile(x, i, true)).join("")}</div></section>` : ""; }).join("")
+      : `<section class="mn-sec"><div class="mn-gg">${list.map((x, i) => tile(x, i)).join("")}</div></section>`;
+    // En pantallas táctiles (sin ratón) cada ilustración se anima una vez al aparecer el panel en pantalla
+    if (tactil && "IntersectionObserver" in window) { vista?.disconnect(); vista = new IntersectionObserver((es) => { for (const x of es) if (x.isIntersecting) { vista.unobserve(x.target); reanima(x.target); } }, { threshold: 0.35 });
+      view.querySelectorAll(".mn-sec:has(>.mn-sbg)").forEach((s) => vista.observe(s)); }
   };
   pinta();
   // «Anotar» y la última anotación se abren en ventana emergente, sin salir del menú
   // (#view es persistente: el oyente se pone una sola vez y solo actúa sobre los enlaces del menú)
   // Al entrar el puntero en un panel (o en la tarjeta de patrimonio) su ilustración se vuelve a animar una vez (clase .rep; ver styles.css)
-  if (!view._mnRep) { view._mnRep = true; view.addEventListener("pointerover", (e) => { const s = e.target.closest?.(".mn-sec, .mn-card-pat"); if (!s || s.contains(e.relatedTarget)) return;
-    s.classList.remove("rep"); void s.offsetWidth; s.classList.add("rep"); }); }
+  // También al enfocar con el teclado una fila del panel. En táctil, el toque genera «pointerover» y la anima igual.
+  if (!view._mnRep) { view._mnRep = true; view.addEventListener("pointerover", (e) => { const s = e.target.closest?.(".mn-sec, .mn-card-pat"); if (!s || s.contains(e.relatedTarget)) return; reanima(s); });
+    view.addEventListener("focusin", (e) => { const s = e.target.closest?.(".mn-sec"); if (s && !s.contains(e.relatedTarget)) reanima(s); });
+    // El fondo animado se detiene con la aplicación en segundo plano
+    document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("mn-pausa", document.hidden)); }
   if (!view._mnClick) { view._mnClick = true; view.addEventListener("click", (e) => { const a = e.target.closest('.mn a[href="#anotar"], .mn a[data-edit], .mn-gridwrap a[href="#anotar"], .bs a[data-edit]'); if (!a) return; e.preventDefault(); a.dataset.edit ? ctx.editar(a.dataset.edit) : ctx.anotar(); }); }
   $("#mn-q").addEventListener("input", (e) => { filtro = e.target.value; pinta(); });
   // Intro en el buscador abre el primer resultado (como un clic: los movimientos se abren en su ventana de edición)

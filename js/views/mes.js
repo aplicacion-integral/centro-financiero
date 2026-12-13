@@ -2,7 +2,7 @@
 // y tabla de gastos con búsqueda y filtros. Solo cuenta gastos e ingresos reales (sin traspasos ni ajustes).
 import { $, esc, eur, seur, pc, fdate, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, opt, sgn, OK, RED, mountTable, chip } from "../ui.js";
+import { card, kpi, opt, sgn, OK, RED, mountTable, chip, cabEntrada } from "../ui.js";
 import { donut } from "../charts.js";
 import { fvChip } from "./movimientos.js";
 
@@ -33,7 +33,7 @@ export function renderMes(view) {
   const filas = D.gas.filter((x) => (!MS.fv || x.fv === MS.fv) && (!MS.cat || (x.categoria || "(sin categoría)") === MS.cat))
     .map((x) => ({ id: x.id, dia: +x.fecha.slice(8, 10), st: x.st, fecha: x.fecha, hora: x.hora, fv: x.fv, fvAuto: x.fvAuto, categoria: x.categoria || "(sin categoría)", concepto: x.concepto, titulo: x.r.titulo || x.concepto, cuenta: x.cuenta, imp: x.imp, notas: x.r.notas || "" }));
   const totF = r2(filas.reduce((s, r) => s + r.imp, 0));
-  view.innerHTML = `<div class="pagehead ms-head"><div class="ms-nav"><button class="mn-round" id="ms-prev" title="Mes anterior" aria-label="Mes anterior">‹</button>
+  view.innerHTML = `${cabEntrada()}<div class="pagehead ms-head"><div class="ms-nav"><button class="mn-round" id="ms-prev" title="Mes anterior" aria-label="Mes anterior">‹</button>
       <select id="ms-sel" aria-label="Mes">${opt(meses.map((k) => [k, `${MESES[+k.slice(5) - 1]} ${k.slice(0, 4)}`]), cur)}</select>
       <button class="mn-round" id="ms-next" title="Mes siguiente" aria-label="Mes siguiente">›</button>${cur !== `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}` ? `<button class="mini" id="ms-hoy">Mes actual</button>` : ""}</div>
       <div class="btns" style="margin:0"><button class="pri" id="ms-new">+ Anotar</button></div></div>

@@ -25,11 +25,11 @@ export function avisos(E, now = new Date()) {
   // 1) saldo negativo previsto
   for (const c of P.cuentas.filter((c) => c.negativo)) {
     const d = Math.round((Date.parse(c.negativo.fecha) - Date.parse(hoy)) / 86400000);
-    add({ id: `neg|${c.cuenta}|${c.negativo.fecha}`, nivel: d <= 30 ? "alto" : "medio", titulo: `${c.cuenta} puede quedar en negativo`, texto: `Con los cargos previstos y el gasto variable habitual, el saldo bajaría a ${e(c.negativo.saldo)} el ${f2(c.negativo.fecha)} (en ${d} día${d === 1 ? "" : "s"}). El mínimo previsto es ${e(c.min.saldo)} el ${f2(c.min.fecha)}.`, enlace: "#/prevision/saldo" });
+    add({ id: `neg|${c.cuenta}|${c.negativo.fecha}`, nivel: d <= 30 ? "alto" : "medio", titulo: `${c.cuenta} puede quedar en negativo`, texto: `Con los cargos previstos y el gasto variable habitual, el saldo bajaría a ${e(c.negativo.saldo)} el ${f2(c.negativo.fecha)} (en ${d} día${d === 1 ? "" : "s"}). El mínimo previsto es ${e(c.min.saldo)} el ${f2(c.min.fecha)}.`, enlace: "#/planificar/pagos" });
   }
   // 2) pagos de los próximos 7 días
   const lim = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7)), prox = P.eventos.filter((x) => x.importe < 0 && x.fecha <= lim && x.origen !== "Traspaso periódico");
-  if (prox.length) add({ id: `prox|${hoy}|${prox.length}`, nivel: "info", titulo: `${prox.length} pago${prox.length === 1 ? "" : "s"} en los próximos 7 días`, texto: `Total ${e(-prox.reduce((s, x) => s + x.importe, 0))}: ${prox.slice(0, 6).map((x) => `${x.texto} (${e(-x.importe)}, ${f2(x.fecha).slice(0, 5)})`).join("; ")}${prox.length > 6 ? "…" : ""}.`, enlace: "#/prevision/saldo" });
+  if (prox.length) add({ id: `prox|${hoy}|${prox.length}`, nivel: "info", titulo: `${prox.length} pago${prox.length === 1 ? "" : "s"} en los próximos 7 días`, texto: `Total ${e(-prox.reduce((s, x) => s + x.importe, 0))}: ${prox.slice(0, 6).map((x) => `${x.texto} (${e(-x.importe)}, ${f2(x.fecha).slice(0, 5)})`).join("; ")}${prox.length > 6 ? "…" : ""}.`, enlace: "#/planificar/pagos" });
   // 3) gastos inusuales en los últimos 30 días: más del triple de la mediana de su concepto en los 12 meses anteriores
   const d30 = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30)), d395 = iso(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate() - 30));
   const hist = new Map(); for (const x of E.L) if (E.isGas(x) && x.fecha > d395 && x.fecha <= d30) { if (!hist.has(x.concepto)) hist.set(x.concepto, []); hist.get(x.concepto).push(x.imp); }
@@ -44,7 +44,7 @@ export function avisos(E, now = new Date()) {
   for (const x of E.L) { if (!E.isGas(x) || !x.categoria) continue; if (x.fecha >= ini12 && x.fecha < iniMes) prev[x.categoria] = (prev[x.categoria] || 0) + x.imp; else if (x.fecha >= iniMes && x.fecha <= hoy) mes[x.categoria] = (mes[x.categoria] || 0) + x.imp; }
   const mesesHist = Math.min(12, Math.max(1, (() => { const p = E.L[0]; if (!p) return 12; const [py, pm] = [p.y, p.m]; return (y - py) * 12 + (mo - pm); })()));
   for (const [k, v] of Object.entries(mes)) { const media = (prev[k] || 0) / mesesHist; if (media >= 30 && v > media * 1.3 && v - media >= 30)
-    add({ id: `cat|${k}|${iniMes}|${Math.floor(v / 50)}`, nivel: "info", titulo: `${k}: por encima de lo habitual este mes`, texto: `Lleva ${e(v)} este mes, frente a una media de ${e(media)} al mes en los ${mesesHist} meses anteriores (+${Math.round((v / media - 1) * 100)} %).`, enlace: "#/mes" }); }
+    add({ id: `cat|${k}|${iniMes}|${Math.floor(v / 50)}`, nivel: "info", titulo: `${k}: por encima de lo habitual este mes`, texto: `Lleva ${e(v)} este mes, frente a una media de ${e(media)} al mes en los ${mesesHist} meses anteriores (+${Math.round((v / media - 1) * 100)} %).`, enlace: "#/movimientos/mes" }); }
   // 5) presupuesto del año en curso (si el presupuesto vigente se hizo con el año anterior como base)
   const pp = E.cat.ajustes.presupuesto;
   if (pp?.anoBase === y - 1) {
@@ -52,20 +52,20 @@ export function avisos(E, now = new Date()) {
     const pres = Object.create(null); for (const r of B.rows) pres[r.categoria || "(sin categoría)"] = (pres[r.categoria || "(sin categoría)"] || 0) + r.final;
     const frac = E.mesesDe(y) / 12;   // mismo criterio de meses transcurridos que el resto de la app
     for (const [k, p] of Object.entries(pres)) { const r = round2(real[k] || 0); if (p <= 0) continue;
-      if (r > p) add({ id: `pres|${k}|${y}|${Math.floor(r / 50)}`, nivel: "medio", titulo: `Presupuesto superado: ${k}`, texto: `Lleva ${e(r)} en ${y} y el presupuesto del año es ${e(p)} (${Math.round((r / p - 1) * 100)} % por encima).`, enlace: "#/presupuesto" });
-      else if (frac > 0.15 && r > p * frac * 1.2 && r - p * frac >= 100) add({ id: `ritmo|${k}|${y}|${Math.floor(r / 100)}`, nivel: "info", titulo: `${k}: al ritmo actual se superará el presupuesto`, texto: `Lleva ${e(r)} (${Math.round((r / p) * 100)} % del presupuesto anual de ${e(p)}) con el ${Math.round(frac * 100)} % del año transcurrido.`, enlace: "#/presupuesto" }); }
+      if (r > p) add({ id: `pres|${k}|${y}|${Math.floor(r / 50)}`, nivel: "medio", titulo: `Presupuesto superado: ${k}`, texto: `Lleva ${e(r)} en ${y} y el presupuesto del año es ${e(p)} (${Math.round((r / p - 1) * 100)} % por encima).`, enlace: "#/planificar/presupuesto" });
+      else if (frac > 0.15 && r > p * frac * 1.2 && r - p * frac >= 100) add({ id: `ritmo|${k}|${y}|${Math.floor(r / 100)}`, nivel: "info", titulo: `${k}: al ritmo actual se superará el presupuesto`, texto: `Lleva ${e(r)} (${Math.round((r / p) * 100)} % del presupuesto anual de ${e(p)}) con el ${Math.round(frac * 100)} % del año transcurrido.`, enlace: "#/planificar/presupuesto" }); }
   }
   // 6) pagos periódicos sin dar de alta y subidas de precio recientes
   let ign = []; try { ign = JSON.parse(localStorage.getItem("cf-per-ign") || "[]"); } catch {}
   const nuevos = series.filter((s) => candidataSuscripcion(s) && !ign.includes(s.key));
-  if (nuevos.length) add({ id: `per|${huellaTxt(nuevos.map((s) => s.key).sort().join(","))}`, nivel: "info", titulo: `${nuevos.length} pago${nuevos.length === 1 ? "" : "s"} periódico${nuevos.length === 1 ? "" : "s"} sin dar de alta`, texto: `${nuevos.slice(0, 4).map((s) => `${s.titulo} (${e(s.importe)}, ${s.periodo.toLowerCase()})`).join("; ")}${nuevos.length > 4 ? "…" : ""}. Darlos de alta como suscripción mejora el presupuesto y la previsión.`, enlace: "#/prevision/periodicos" });
+  if (nuevos.length) add({ id: `per|${huellaTxt(nuevos.map((s) => s.key).sort().join(","))}`, nivel: "info", titulo: `${nuevos.length} pago${nuevos.length === 1 ? "" : "s"} periódico${nuevos.length === 1 ? "" : "s"} sin dar de alta`, texto: `${nuevos.slice(0, 4).map((s) => `${s.titulo} (${e(s.importe)}, ${s.periodo.toLowerCase()})`).join("; ")}${nuevos.length > 4 ? "…" : ""}. Darlos de alta como suscripción mejora el presupuesto y la previsión.`, enlace: "#/planificar/pagos/periodicos" });
   const d60 = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60));
   for (const s of series.filter((s) => s.activa && s.cambio && s.cambio.ahora > s.cambio.antes && s.cambio.desde >= d60))
-    add({ id: `sube|${s.key}|${s.cambio.desde}`, nivel: "medio", titulo: `Subida de precio: ${s.titulo}`, texto: `De ${e(s.cambio.antes)} a ${e(s.cambio.ahora)} (+${Math.round(s.cambio.pct * 1000) / 10} %) desde el ${f2(s.cambio.desde)}. Al año supone ${e((s.cambio.ahora - s.cambio.antes) * (s.P.meses ? 12 / s.P.meses : 365.25 / s.P.d))} más.`, enlace: "#/prevision/periodicos" });
+    add({ id: `sube|${s.key}|${s.cambio.desde}`, nivel: "medio", titulo: `Subida de precio: ${s.titulo}`, texto: `De ${e(s.cambio.antes)} a ${e(s.cambio.ahora)} (+${Math.round(s.cambio.pct * 1000) / 10} %) desde el ${f2(s.cambio.desde)}. Al año supone ${e((s.cambio.ahora - s.cambio.antes) * (s.P.meses ? 12 / s.P.meses : 365.25 / s.P.d))} más.`, enlace: "#/planificar/pagos/periodicos" });
   // 7) metas en riesgo o vencidas
   for (const m of E.cat.ajustes.metas?.lista || []) { const c = calcMeta(E, m);
-    if (c.estado === "En riesgo") add({ id: `meta|${m.id}|riesgo|${Math.floor(c.falta / 100)}`, nivel: "medio", titulo: `Meta en riesgo: ${m.nombre}`, texto: `Faltan ${e(c.falta)} y harían falta ${e(c.necesaria)} al mes hasta el ${f2(m.fecha)}; el ritmo de los últimos 6 meses es ${e(c.ritmo)} al mes.`, enlace: "#/metas" });
-    else if (c.estado === "Vencida") add({ id: `meta|${m.id}|vencida`, nivel: "medio", titulo: `Meta vencida: ${m.nombre}`, texto: `La fecha (${f2(m.fecha)}) ha pasado y faltan ${e(c.falta)}. Puede cambiar la fecha o el objetivo.`, enlace: "#/metas" }); }
+    if (c.estado === "En riesgo") add({ id: `meta|${m.id}|riesgo|${Math.floor(c.falta / 100)}`, nivel: "medio", titulo: `Meta en riesgo: ${m.nombre}`, texto: `Faltan ${e(c.falta)} y harían falta ${e(c.necesaria)} al mes hasta el ${f2(m.fecha)}; el ritmo de los últimos 6 meses es ${e(c.ritmo)} al mes.`, enlace: "#/planificar/ahorro/metas" });
+    else if (c.estado === "Vencida") add({ id: `meta|${m.id}|vencida`, nivel: "medio", titulo: `Meta vencida: ${m.nombre}`, texto: `La fecha (${f2(m.fecha)}) ha pasado y faltan ${e(c.falta)}. Puede cambiar la fecha o el objetivo.`, enlace: "#/planificar/ahorro/metas" }); }
   const ord = { alto: 0, medio: 1, info: 2 }; out.sort((a, b) => ord[a.nivel] - ord[b.nivel]);
   const r = { lista: out, prevision: P, series }; cache.set(E, r); return r;
 }

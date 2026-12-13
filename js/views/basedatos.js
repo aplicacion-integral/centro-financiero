@@ -1,15 +1,16 @@
-// Base de datos: cuentas, conceptos, clasificaciones, suscripciones y activos. Todo editable.
+// Mis datos (antes «Base de datos»): cuentas, conceptos, clasificaciones, suscripciones y activos. Todo editable.
 import { $, $$, esc, eur, seur, pct, pc, fdate, num, round2, today, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, mountTable, opt, sgn, chip, toast, estadoChip, avisoChip, modal, closeModal, field, subtabs, MES3, OK, RED } from "../ui.js";
+import { card, kpi, mountTable, opt, sgn, chip, toast, estadoChip, avisoChip, modal, closeModal, field, cabecera, MES3, OK, RED } from "../ui.js";
 import { combo } from "../charts.js";
 import { LISTAS, PRESUP_LISTAS, ESTADOS_CUENTA, ESTADOS_CONCEPTO, ESTADOS_SUSCRIPCION, PAGOS, BLOQUES, newId, effects } from "../db.js";
 import { listHtml, bindItems } from "./movimientos.js";
 
-const SUBS = [["cuentas", "Cuentas"], ["conceptos", "Conceptos"], ["clasificaciones", "Clasificaciones"], ["suscripciones", "Suscripciones"], ["activos", "Activos"]];
+// Lo que era «Base de datos»: Ajustes › Mis cuentas · Conceptos · Clasificaciones, Planificar › Próximos pagos (Mis suscripciones) e Inversión › Activos
+const TIT = { cuentas: "Mis cuentas", conceptos: "Conceptos", clasificaciones: "Clasificaciones", suscripciones: "Mis suscripciones", activos: "Activos" };
 let VIEW = null;
 export function renderDatos(view, sub = "cuentas", arg = "") {
-  VIEW = view; const head = `<div class="pagehead"><h1>Base de datos</h1></div>${subtabs("datos", SUBS, sub)}`;
+  VIEW = view; const head = cabecera(TIT[sub] || "Mis datos");
   ({ cuentas, conceptos, clasificaciones, suscripciones, activos }[sub] || cuentas)(view, head, arg);
 }
 const refresh = () => VIEW && ctx.render();
@@ -137,7 +138,7 @@ function clasificaciones(view, head, arg) {
     return r;
   });
   const isP = PRESUP_LISTAS.includes(LISTA);
-  view.innerHTML = `${head}<div class="tabs small">${Object.entries(LISTAS).map(([k, l]) => `<a href="#/datos/clasificaciones/${k}" class="${k === LISTA ? "on" : ""}">${l.t}</a>`).join("")}</div>
+  view.innerHTML = `${head}<div class="tabs small">${Object.entries(LISTAS).map(([k, l]) => `<a href="#/ajustes/clasificaciones/${k}" class="${k === LISTA ? "on" : ""}">${l.t}</a>`).join("")}</div>
     ${card(L.t, `<div id="t"></div><p class="hint">${LISTA === "transaccion" ? "Defina cómo afecta cada transacción a la cuenta y al patrimonio. «Según concepto» usa el sentido indicado en cada concepto (traspasos)." : isP ? `Importes del año ${y} hasta hoy. «Presupuesto ${esc(B.para)}» sale de la pestaña Presupuesto; aquí puede fijar el ajuste en % o un objetivo en €.` : ""}</p>`, "", `<button class="pri" id="new">+ Añadir</button>`)}`;
   const cols = [{ k: "nombre", t: L.s, f: (v, r) => `<b>${esc(v)}</b>${r.descripcion ? `<small class="wrap">${esc(r.descripcion)}</small>` : ""}`, w: 220 }];
   if (LISTA === "transaccion") cols.push({ k: "efectoCuenta", t: "Efecto en cuenta" }, { k: "efectoPatrimonio", t: "Efecto en patrimonio" }, { k: "n", t: "Conceptos", a: "r" }, { k: "mov", t: `Importe ${y}`, a: "r", f: eur }, { k: "ops", t: "Operaciones", a: "r" });

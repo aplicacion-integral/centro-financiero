@@ -1,19 +1,21 @@
 // Previsión de saldo por cuenta (30, 60 y 90 días) y pagos periódicos detectados (con los que no están dados de alta y las subidas de precio).
 import { $, $$, esc, eur, seur, fdate, pc, round2, uid } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, opt, sgn, chip, mountTable, toast, subtabs, RED } from "../ui.js";
+import { card, kpi, opt, sgn, chip, mountTable, toast, cabecera, RED } from "../ui.js";
 import { combo } from "../charts.js";
 import { prever, detectarPeriodicos, candidataSuscripcion } from "../prevision.js";
 import { newId } from "../db.js";
 
 const PV = { variable: true, horiz: 90, cuenta: "" };
+let verTodas = false;   // «Todas las series periódicas detectadas» empieza plegada; se recuerda mientras dure la sesión
 const PAL = ["#003C32", "#FF6A13", "#73948E", "#B24A0D", "#55595E", "#2E7D6B", "#D92D20", "#9A9FA5"];
 const anual = (s) => s.importe * (s.P.meses ? 12 / s.P.meses : 365.25 / s.P.d);
 const ign = () => { try { return JSON.parse(localStorage.getItem("cf-per-ign") || "[]"); } catch { return []; } };
 
+// Planificar › Próximos pagos reúne la previsión de saldo («saldo») y los pagos periódicos detectados («periodicos»), cada uno en su sección
 export function renderPrevision(view, sub = "saldo") {
-  view.innerHTML = `<div class="pagehead"><h1>Previsión y pagos periódicos</h1></div>${subtabs("prevision", [["saldo", "Previsión de saldo"], ["periodicos", "Pagos periódicos"]], sub)}<div id="pv"></div>`;
-  (sub === "periodicos" ? periodicos : saldo)($("#pv"), view, sub);
+  view.innerHTML = `${cabecera(sub === "periodicos" ? "Recibos y pagos periódicos" : "Previsión de saldo")}<div class="pv-c"></div>`;
+  (sub === "periodicos" ? periodicos : saldo)(view.querySelector(".pv-c"), view, sub);
 }
 function saldo(el, view) {
   const R = prever(S.E, { horizonte: PV.horiz, variable: PV.variable }), C = R.cuentas;
@@ -31,7 +33,7 @@ function saldo(el, view) {
       ${!PV.cuenta && C.length > 1 ? `<tfoot><tr><td><b>Total</b></td><td class="r"><b>${eur(tot("saldo0"))}</b></td><td class="r"><b>${eur(tot("d30"))}</b></td>${PV.horiz >= 60 ? `<td class="r"><b>${eur(tot("d60"))}</b></td>` : ""}${PV.horiz >= 90 ? `<td class="r"><b>${eur(tot("d90"))}</b></td>` : ""}<td></td><td class="r"><b>${eur(tot("varDia"))}</b></td></tr></tfoot>` : ""}</table></div>
       <div id="pv-ch"></div>`)}
     ${card(`Movimientos previstos en los próximos 30 días <span class="gsub">${ev30.length}</span>`, `<div id="pv-ev"></div>`)}
-    <details class="mt card"><summary>Cómo se calcula</summary><p>Se parte del saldo de hoy de cada cuenta y se suman, en su fecha, (1) los movimientos ya anotados con fecha futura, (2) los próximos cargos de las suscripciones activas (desde el último cargo anotado, según su periodicidad de pago) y (3) los pagos, ingresos y traspasos periódicos detectados en el historial que no son suscripciones (pestaña «Pagos periódicos»). Con la casilla marcada se resta además, cada día, el <b>gasto variable estimado</b>: lo gastado en la cuenta en los últimos 90 días fuera de esas series y suscripciones, dividido entre 90. No se prevén ingresos irregulares, así que la previsión es prudente. Es una estimación: cualquier gasto o ingreso extraordinario la cambia.</p></details>`;
+    <details class="mt card"><summary>Cómo se calcula</summary><p>Se parte del saldo de hoy de cada cuenta y se suman, en su fecha, (1) los movimientos ya anotados con fecha futura, (2) los próximos cargos de las suscripciones activas (desde el último cargo anotado, según su periodicidad de pago) y (3) los pagos, ingresos y traspasos periódicos detectados en el historial que no son suscripciones (sección «Recibos y pagos periódicos», más abajo). Con la casilla marcada se resta además, cada día, el <b>gasto variable estimado</b>: lo gastado en la cuenta en los últimos 90 días fuera de esas series y suscripciones, dividido entre 90. No se prevén ingresos irregulares, así que la previsión es prudente. Es una estimación: cualquier gasto o ingreso extraordinario la cambia.</p></details>`;
   el.querySelector("#pv-ch").innerHTML = combo({ key: "prevision", labels, lines: vis.map((c, i) => ({ name: c.cuenta, color: PAL[i % PAL.length], values: c.puntos.map((p) => p.saldo), puntos: false, width: 2.4 })), height: 280, sinCero: false });
   mountTable($("#pv-ev"), { rows: ev30, empty: "No hay movimientos previstos.", cols: [{ k: "fecha", t: "Fecha", f: (v) => fdate(v) }, { k: "cuenta", t: "Cuenta" }, { k: "texto", t: "Descripción", f: (v, r) => `<b>${esc(v)}</b><small>${esc(r.concepto)}${r.periodo ? ` · ${r.periodo.toLowerCase()}` : ""}${r.fijo === false ? " · importe medio" : ""}</small>` },
     { k: "origen", t: "Origen", f: (v) => chip(v, v === "Suscripción" ? "i" : v === "Anotado" ? "n" : "") }, { k: "importe", t: "Importe", a: "r", f: (v) => `<b style="color:${sgn(v)}">${seur(v)}</b>` }] });
@@ -43,15 +45,16 @@ function periodicos(el, view) {
   const ser = detectarPeriodicos(S.E), ig = new Set(ign());
   const act = ser.filter((s) => s.activa), nuevos = act.filter((s) => candidataSuscripcion(s) && !ig.has(s.key)), subidas = act.filter((s) => s.cambio && s.cambio.ahora > s.cambio.antes);
   const subsCambio = S.E.suscripciones.filter((s) => s.estado === "Activa" && s.cambios.length > 1).map((s) => ({ s, c: s.cambios[s.cambios.length - 1] })).filter((x) => x.c.antes != null && x.c.cuantia > x.c.antes && x.c.desde >= isoMenos(400));
-  el.innerHTML = `${card(`Pagos periódicos sin dar de alta <span class="gsub">${nuevos.length}</span>`, nuevos.length ? `<p class="hint">Cargos de importe fijo que se repiten con regularidad y no figuran como suscripción. Darlos de alta permite verlos en Suscripciones, en el presupuesto y en la previsión con su precio exacto.</p><div id="pv-nu"></div>` : `<p class="hint">No se han encontrado pagos periódicos sin dar de alta.</p>`)}
+  el.innerHTML = `${card(`Pagos periódicos sin dar de alta <span class="gsub">${nuevos.length}</span>`, nuevos.length ? `<p class="hint">Cargos de importe fijo que se repiten con regularidad y no figuran como suscripción. Darlos de alta permite verlos en «Mis suscripciones» (más abajo), en el presupuesto y en la previsión con su precio exacto.</p><div id="pv-nu"></div>` : `<p class="hint">No se han encontrado pagos periódicos sin dar de alta.</p>`)}
     ${card(`Subidas de precio <span class="gsub">${subidas.length + subsCambio.length}</span>`, subidas.length + subsCambio.length ? `<ul class="rows">${[...subsCambio.map(({ s, c }) => `<li><div><b>${esc(s.nombre)}</b><small>Suscripción · desde el ${fdate(c.desde)}</small></div><span class="amt" style="color:${RED}">${eur(c.antes)} → ${eur(c.cuantia)} (${pc(c.cuantia / c.antes - 1, 1)})</span></li>`),
       ...subidas.filter((s) => !s.sub).map((s) => `<li><div><b>${esc(s.titulo)}</b><small>${esc(s.cuenta)} · ${s.periodo.toLowerCase()} · desde el ${fdate(s.cambio.desde)}</small></div><span class="amt" style="color:${RED}">${eur(s.cambio.antes)} → ${eur(s.cambio.ahora)} (${pc(s.cambio.pct, 1)})</span></li>`)].join("")}</ul>` : `<p class="hint">No se han detectado subidas de precio en los cargos periódicos del último año.</p>`)}
-    ${card(`Todas las series periódicas detectadas <span class="gsub">${act.length} activas · ${ser.length - act.length} terminadas</span>`, `<div id="pv-all"></div>`)}
+    <details class="mt card pv-todas"${verTodas ? " open" : ""}><summary>Todas las series periódicas detectadas <span class="gsub">${act.length} activas · ${ser.length - act.length} terminadas</span></summary><div id="pv-all"></div></details>
     ${ig.size ? `<p class="hint">${ig.size} serie${ig.size === 1 ? "" : "s"} marcada${ig.size === 1 ? "" : "s"} como «no es una suscripción». <button class="mini" id="pv-ig0">Volver a mostrarlas</button></p>` : ""}
     <details class="mt card"><summary>Cómo se detectan</summary><p>Se agrupan las anotaciones de los últimos 25 meses por cuenta, concepto y palabras clave del título. Un grupo es periódico si tiene al menos tres anotaciones en fechas distintas y al menos el 70 % de los intervalos encaja con una periodicidad (semanal, quincenal, mensual, bimestral, trimestral, semestral o anual, con un margen de días). El importe es la mediana de los tres últimos y se considera fijo si no varían más de un 2 %. Una serie está activa si el último cargo no se ha retrasado más de media periodicidad. Una subida de precio es un último importe más de un 1 % por encima de los dos anteriores, que eran iguales.</p></details>`;
   if (nuevos.length) mountTable($("#pv-nu"), { rows: nuevos, cols: [{ k: "titulo", t: "Pago", f: (v, r) => `<b>${esc(v)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)}</small>` }, { k: "periodo", t: "Periodicidad" }, { k: "n", t: "Cargos", a: "r" },
     { k: "importe", t: "Importe", a: "r", f: (v, r) => `${eur(v)}${r.fijo ? "" : "<small>importe medio</small>"}` }, { k: "anual", t: "Al año", a: "r", s: (r) => anual(r), f: (v, r) => eur(anual(r)) }, { k: "proxima", t: "Próximo", f: (v) => fdate(v) },
     { k: "acc", t: "", f: (v, r) => `<button class="mini pri" data-alta="${esc(r.key)}">Dar de alta</button> <button class="mini" data-ign="${esc(r.key)}">No es una suscripción</button>` }] });
+  el.querySelector(".pv-todas").addEventListener("toggle", (e) => { verTodas = e.currentTarget.open; });
   mountTable($("#pv-all"), { rows: ser, search: true, sort: { k: "anual", d: -1 }, cols: [{ k: "titulo", t: "Serie", f: (v, r) => `<b>${esc(v)}</b><small>${esc(r.concepto)} · ${esc(r.cuenta)}</small>` }, { k: "periodo", t: "Periodicidad" },
     { k: "importe", t: "Importe", a: "r", f: (v, r) => `<span style="color:${r.signo > 0 ? "#003C32" : ""}">${r.signo > 0 ? "+" : "−"}${eur(v)}</span>${r.fijo ? "" : "<small>medio</small>"}` }, { k: "anual", t: "Al año", a: "r", s: (r) => anual(r), f: (v, r) => eur(anual(r)) },
     { k: "ultima", t: "Último", f: (v) => fdate(v) }, { k: "estado", t: "Estado", s: (r) => (r.activa ? 0 : 1), f: (v, r) => (r.sub ? chip("Suscripción", "i") : r.activa ? chip("Activa", "i") : chip("Terminada", "g")) }] });

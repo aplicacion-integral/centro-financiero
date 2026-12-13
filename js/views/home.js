@@ -6,28 +6,43 @@ import { card, kpi, sgn, OK, RED, mountTable, yearOpts, MES3, bar } from "../ui.
 import { combo, donut } from "../charts.js";
 import { computeKpis } from "../kpis.js";
 import { economicReport } from "../report.js";
-import { modal, closeModal } from "../ui.js";
+import { modal, closeModal, cabecera } from "../ui.js";
 
 export function kpisFor(y) { const k = `${y}`; if (!S.kpiCache.has(k)) S.kpiCache.set(k, computeKpis(S.E, y, S.cat.ajustes.indicadores)); return S.kpiCache.get(k); }
-let Y = new Date().getFullYear(), Y0 = Y;   // Y0: año en curso cuando se fijó Y (para seguir al año nuevo si no se ha cambiado)
+let Y = new Date().getFullYear(), Y0 = Y, completoAbierto = false;   // Y0: año en curso cuando se fijó Y (para seguir al año nuevo si no se ha cambiado)
 export function renderHome(view) {
   { const a = new Date().getFullYear(); if (a !== Y0) { if (Y === Y0) Y = a; Y0 = a; } }
   const E = S.E, now = new Date(), Ys = E.year(Y), cm = now.getMonth(), M = E.month(now.getFullYear(), cm);
   const K = kpisFor(Y), B = E.budget();
   const years = [...new Set(E.L.map((x) => x.y))];
   const mt = Ys.months.filter((m) => !m.fut), maxAho = Math.max(1, ...mt.map((m) => Math.abs(m.aho)));
+  // Inicio › Resumen: a la vista lo esencial (avisos, ingresos, gastos, ahorro, patrimonio, el mes y dos gráficas);
+  // el resto del año, en el plegable «Resumen completo del año» (se recuerda abierto o cerrado mientras dure la sesión)
   view.innerHTML = `
+  ${cabecera("Resumen general", `<div class="btns" style="margin:0"><label class="sel">Año <select id="h-y">${yearOpts(years, Y)}</select></label><button class="pri" id="h-pdf">Informe PDF</button></div>`)}
   ${!S.demo ? cerrables(S.recs).map((y) => `<div class="banner">El ejercicio ${y} está listo para cerrarse: sus paquetes bimestrales se fundirán en un único archivo anual y se anotarán los saldos a 31/12/${y}. No se borra ningún dato. <button class="pri" data-cierre="${y}" style="margin-left:8px">Cerrar el ejercicio ${y}</button></div>`).join("") : ""}
   ${S.demo ? `<div class="banner">Modo demostración: los datos son ficticios y no se guardan en OneDrive.</div>` : ""}
-  ${E.L.some((x) => x.control === "Concepto no registrado") ? `<div class="banner warn">Hay movimientos con un concepto que no existe en la base de datos y no suman en ningún saldo. Revíselos en Movimientos.</div>` : ""}
+  ${E.L.some((x) => x.control === "Concepto no registrado") ? `<div class="banner warn">Hay movimientos con un concepto que no existe en la base de datos y no suman en ningún saldo. Revíselos en Movimientos › Registro.</div>` : ""}
   <div id="h-av"></div>
-  <div class="pagehead"><h1>Resumen general</h1><div class="btns" style="margin:0"><label class="sel">Año <select id="h-y">${yearOpts(years, Y)}</select></label><button class="pri" id="h-pdf">Informe PDF</button></div></div>
   <div class="grid kpis k4">
     ${kpi("Ingresos del año", eur(Ys.ing), `Media mensual ${eur(Ys.mesesTrans ? Ys.ing / Ys.mesesTrans : 0)}`, OK)}
     ${kpi("Gastos del año", eur(Ys.gas), `Media mensual ${eur(Ys.mesesTrans ? Ys.gas / Ys.mesesTrans : 0)}`, RED, "#D92D20")}
     ${kpi("Ahorro neto", seur(Ys.aho), Ys.tasa != null ? "Tasa de ahorro " + pc(Ys.tasa) : "", sgn(Ys.aho), "#73948E")}
     ${(() => { const n = E.cuentas.filter((c) => c.estado === "Activa").length, fut = E.cuentas.reduce((t, c) => t + (c.futuro || 0), 0);
       return kpi("Patrimonio actual", eur(E.patrimonio), `${n} cuenta${n === 1 ? "" : "s"} activa${n === 1 ? "" : "s"}${Math.abs(fut) > 0.004 ? ` · ${seur(fut)} anotados con fecha futura, no incluidos` : ""}`, "", "#003C32"); })()}
+  </div>
+  <h2 class="sec">Resumen de ${MESES[cm].toLowerCase()} ${now.getFullYear()}</h2>
+  <div class="grid kpis k5">
+    ${kpi("Ingresos", eur(M.ing), "", OK)}${kpi("Gastos", eur(M.gas), "", RED, "#D92D20")}${kpi("Ahorro neto del mes", seur(M.aho), M.ing > 0 ? "Tasa " + pc(M.aho / M.ing) : "", sgn(M.aho), "#73948E")}
+    ${kpi("Día con más gasto", M.dGas ? fdate(M.dGas.fecha) : "—", M.dGas ? eur(M.dGas.v) : "")}${kpi("Día con más operaciones", M.dOps ? fdate(M.dOps.fecha) : "—", M.dOps ? `${M.dOps.v} operaciones` : "")}
+  </div>
+  <h2 class="sec">Evolución · ${Y}</h2>
+  <div class="grid two">
+    ${card("Ingresos, gastos y ahorro acumulado", combo({ labels: MES3, bars: [{ name: "Ingresos", color: "#73948E", values: Ys.months.map((m) => (m.fut ? null : m.ing)) }, { name: "Gastos", color: "#003C32", values: Ys.months.map((m) => (m.fut ? null : m.gas)) }], lines: [{ name: "Ahorro acumulado", color: "#FF6A13", values: Ys.months.map((m) => (m.fut ? null : m.acum)) }] }))}
+    ${card("Evolución mensual del patrimonio", combo({ labels: MES3, lines: [{ name: "Patrimonio a fin de mes", color: "#003C32", values: Ys.months.map((m) => m.pfin) }] }))}
+  </div>
+  <details class="mt card h-full" id="h-full"${completoAbierto ? " open" : ""}><summary><span class="hf-t">Resumen completo del año ${Y}</span><small class="hf-d">Más indicadores, mes a mes, repartos, saldos por cuenta y conceptos con más gasto</small></summary>
+  <div class="grid kpis k4">
     ${kpi("Variación del patrimonio", seur(Ys.varia), Ys.pini ? pct(Ys.varia / Ys.pini, 1) + " desde el 31/12/" + (Y - 1) : "", sgn(Ys.varia), "#003C32")}
     ${kpi("Índice de salud financiera", K.salud == null ? "—" : Math.round(K.salud * 100) + " %", `${K.ok} óptimos · ${K.vig} vigilar · ${K.cri} críticos`, K.salud == null ? "" : K.salud >= 0.75 ? OK : K.salud >= 0.5 ? "#B24A0D" : RED, "#003C32")}
     ${kpi("Operaciones realizadas", Ys.n.toLocaleString("es-ES"), `En ${Y}`)}
@@ -37,18 +52,9 @@ export function renderHome(view) {
     ${kpi("Suscripciones activas", E.subsActivas.length, `${eur(E.subsMes)} al mes · ${eur(E.subsAno)} al año`)}
     ${kpi(`Presupuesto ${esc(B.para)}`, eur(B.total), `Incluye margen de ${pc(B.margen, 0)}`, "", "#FF6A13")}
   </div>
-  <h1 class="sec">Resumen de ${MESES[cm].toLowerCase()} ${now.getFullYear()}</h1>
-  <div class="grid kpis k5">
-    ${kpi("Ingresos", eur(M.ing), "", OK)}${kpi("Gastos", eur(M.gas), "", RED, "#D92D20")}${kpi("Ahorro neto del mes", seur(M.aho), M.ing > 0 ? "Tasa " + pc(M.aho / M.ing) : "", sgn(M.aho), "#73948E")}
-    ${kpi("Día con más gasto", M.dGas ? fdate(M.dGas.fecha) : "—", M.dGas ? eur(M.dGas.v) : "")}${kpi("Día con más operaciones", M.dOps ? fdate(M.dOps.fecha) : "—", M.dOps ? `${M.dOps.v} operaciones` : "")}
-  </div>
-  <h1 class="sec">Resumen mes a mes · ${Y}</h1>
+  <h2 class="sec">Resumen mes a mes · ${Y}</h2>
   ${card("", `<div id="h-mm"></div>`)}
-  <h1 class="sec">Evolución y reparto · ${Y}</h1>
-  <div class="grid two">
-    ${card("Ingresos, gastos y ahorro acumulado", combo({ labels: MES3, bars: [{ name: "Ingresos", color: "#73948E", values: Ys.months.map((m) => (m.fut ? null : m.ing)) }, { name: "Gastos", color: "#003C32", values: Ys.months.map((m) => (m.fut ? null : m.gas)) }], lines: [{ name: "Ahorro acumulado", color: "#FF6A13", values: Ys.months.map((m) => (m.fut ? null : m.acum)) }] }))}
-    ${card("Evolución mensual del patrimonio", combo({ labels: MES3, lines: [{ name: "Patrimonio a fin de mes", color: "#003C32", values: Ys.months.map((m) => m.pfin) }] }))}
-  </div>
+  <h2 class="sec">Reparto · ${Y}</h2>
   <div class="grid three">
     ${card("Gastos por categoría", donut(Ys.gasCat.map((x) => ({ k: x.k, v: x.v })), { center: "Gastos" }))}
     ${card("Ingresos por categoría", donut(Ys.ingCat.map((x) => ({ k: x.k, v: x.v })), { center: "Ingresos" }))}
@@ -57,13 +63,14 @@ export function renderHome(view) {
   <div class="grid two">
     ${card("Saldos por cuenta", `<div id="h-cu"></div>`)}
     ${card(`Top 8 conceptos de gasto · ${Y}`, `<div id="h-top"></div>`)}
-  </div>`;
+  </div></details>`;
+  $("#h-full").addEventListener("toggle", (e) => { completoAbierto = e.currentTarget.open; });
   try { avisosCard($("#h-av")); } catch (e) { console.error(e); }
   $("#h-y").onchange = (e) => { Y = +e.target.value; Y0 = new Date().getFullYear(); renderHome(view); };
   view.querySelectorAll("[data-cierre]").forEach((b) => (b.onclick = () => ctx.cerrarEjercicio(Number(b.dataset.cierre))));
   $("#h-pdf").onclick = () => modal("Informe económico en PDF", `<form id="ef" class="grid2"><label class="f"><span>Año</span><select name="y">${yearOpts(years, Y)}</select></label>
-    <div class="full"><label class="chk"><input type="checkbox" name="reg" checked> Incluir el registro contable completo (todos los movimientos, por mes y por día)</label></div></form>
-    <p class="hint">Incluye resumen general, evolución mensual comentada, reparto por categorías y regla 50/30/20, análisis por categoría, bancos, patrimonio, inversión e indicadores. Se abrirá una ventana: elija «Guardar como PDF».</p>
+    <div class="full"><label class="chk"><input type="checkbox" name="reg" checked> Incluir el registro completo (todos los movimientos, por mes y por día)</label></div></form>
+    <p class="hint">Incluye resumen general, evolución mensual comentada, reparto por categorías y regla 50/30/20, categorías, cuentas, patrimonio, inversión y salud financiera. Se abrirá una ventana: elija «Guardar como PDF».</p>
     <div class="btns"><button class="pri" id="e-go">Generar informe</button><button id="e-mail">✉ Enviar a mi correo</button><button id="e-x">Cancelar</button></div>
     <p class="hint">«Enviar a mi correo» lo manda, como archivo adjunto, a la dirección de la cuenta de Microsoft con la que ha iniciado sesión.</p>`, { onMount: (d) => { d.querySelector("#e-x").onclick = closeModal;
       d.querySelector("#e-mail").onclick = () => { const f = d.querySelector("#ef").elements; closeModal(); ctx.enviarCorreo({ tipo: "economico", params: { y: +f.y.value, registro: f.reg.checked } }); };

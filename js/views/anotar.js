@@ -28,7 +28,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
   const tabs = [["movimiento", "Movimiento"], ["traspaso", "Traspaso"], ["operacion", "Compra / venta"], ["valoracion", "Precio / valoración"]];
   const sen = (c) => effects(cat, cat.concepto.get(c)).sen;
   let body = "";
-  if (!cuentasAct.length) body = `<p class="hint">Primero dé de alta al menos una cuenta en <a href="#/datos/cuentas">Base de datos › Cuentas</a>.</p>`;
+  if (!cuentasAct.length) body = `<p class="hint">Primero dé de alta al menos una cuenta en <a href="#/ajustes/cuentas">Ajustes › Mis cuentas</a>.</p>`;
   else if (tab === "movimiento") body = `
     ${field("Concepto", `<input name="concepto" list="dl-conc" value="${esc(rec?.concepto || "")}" placeholder="Escriba para buscar…" required autocomplete="off"><datalist id="dl-conc">${concAct.map((c) => `<option value="${esc(c.nombre)}">${esc(c.transaccion)} · ${esc(c.categoria)}</option>`).join("")}</datalist>`, `<span id="conc-info"></span>`)}
     <div class="row2">${field("Importe (€)", money("importe", rec?.importe))}${field("Cuenta", `<select name="cuenta" required>${opt(cuentasAct, rec?.cuenta || last)}</select>`)}</div>
@@ -42,7 +42,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
     <div class="row2">${field("Fecha", dateIn("fecha", out?.fecha))}${field("Hora", timeIn("hora", out?.hora))}</div>
     ${field("Notas", `<input name="notas" value="${esc(out?.notas || "")}">`, `Se anotan dos filas con los conceptos «${esc(cat.ajustes.traspaso.salida || "?")}» y «${esc(cat.ajustes.traspaso.entrada || "?")}». No cuenta como gasto ni como ingreso.`)}`; }
   else if (tab === "operacion") { const ra = rec ? cat.activo.get(rec.activo) : null; const cta0 = ra?.cuenta || brokers[0];
-    body = !brokers.length ? `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/datos/cuentas">Base de datos › Cuentas</a>: es la cuenta del bróker desde la que se compra y se vende.</p>` : `
+    body = !brokers.length ? `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/ajustes/cuentas">Ajustes › Mis cuentas</a>: es la cuenta del bróker desde la que se compra y se vende.</p>` : `
     ${field("Cuenta de corretaje (bróker)", `<select name="cuenta" required>${opt(brokers, cta0)}</select>`, `<span id="cash-info"></span>`)}
     ${field("Activo", `<select name="activo" required></select>`, `<span id="act-info"></span>`)}
     <div id="act-new" class="row3" hidden>${field("Nombre del activo", `<input name="an_nombre" placeholder="Ej.: Apple, iShares MSCI World, Bono 10 años">`)}${field("Identificación (ticker / ISIN)", `<input name="an_id" placeholder="Ej.: AAPL o IE00B4L5Y983">`)}${field("Tipo de activo", `<select name="an_tipo">${opt(cat.clasif.tipoActivo.map((t) => t.nombre), "Acción")}</select>`)}</div>
@@ -54,7 +54,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
     ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`; }
   else if (tab === "valoracion") { const modo0 = rec ? (rec.activo ? "precio" : "cuenta") : cat.activos.length ? "precio" : "cuenta"; const legado = rec?.activo && rec.precio == null;
     const actOpts = cat.activos.map((a) => [a.nombre, `${a.nombre}${a.identificador ? " (" + a.identificador + ")" : ""} · ${a.cuenta || "sin cuenta"}`]);
-    body = !brokers.length ? `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/datos/cuentas">Base de datos › Cuentas</a>.</p>` : `
+    body = !brokers.length ? `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/ajustes/cuentas">Ajustes › Mis cuentas</a>.</p>` : `
     ${rec ? `<input type="hidden" name="modo" value="${modo0}">` : fieldDiv("¿Qué quiere anotar?", `<div class="seg"><label><input type="radio" name="modo" value="precio" ${modo0 === "precio" ? "checked" : ""} ${cat.activos.length ? "" : "disabled"}><span>Precio de un activo</span></label><label><input type="radio" name="modo" value="cuenta" ${modo0 === "cuenta" ? "checked" : ""}><span>Valor total de la cuenta</span></label></div>`, "Si no tiene el precio de cada activo, anote lo que vale la cuenta entera del bróker.")}
     <div id="m-precio" ${modo0 === "precio" ? "" : "hidden"}>${field("Activo", `<select name="vactivo">${opt(actOpts, rec?.activo, "Elija…")}</select>`)}
       ${legado ? field(`Valor de la posición (€)`, money("valor", rec.valor), "Anotación antigua en euros (sin precio por título)") : field("Precio por título (€)", money("precio", rec?.precio, false))}</div>
@@ -95,7 +95,7 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
       if (op !== "Dividendo" && u > 0 && pr > 0 && (ev?.target?.name === "unidades" || ev?.target?.name === "precio" || ev?.target?.name === "operacion" || !val("importe"))) F.elements.importe.value = String(round2(u * pr)).replace(".", ",");
       const i = num(val("importe")) || 0, coste = op === "Compra" ? i + c : 0;
       $("#cash-info").innerHTML = `Efectivo disponible en el bróker ${val("fecha") ? "ese día" : ""}: <b style="color:${ef - coste < -0.005 ? RED : OK}">${eur(ef)}</b>${op === "Compra" && i ? ` · tras la compra: ${eur(ef - coste)}` : ""}`;
-      $("#act-info").innerHTML = nuevo ? "Se dará de alta en Base de datos › Activos." : a ? `${esc(a.tipoActivo || "")}${a.identificador ? " · " + esc(a.identificador) : ""} · en cartera: <b>${String(Math.round(uIni * 1e6) / 1e6).replace(".", ",")} títulos</b>` : "";
+      $("#act-info").innerHTML = nuevo ? "Se dará de alta en Inversión › Activos." : a ? `${esc(a.tipoActivo || "")}${a.identificador ? " · " + esc(a.identificador) : ""} · en cartera: <b>${String(Math.round(uIni * 1e6) / 1e6).replace(".", ",")} títulos</b>` : "";
       $("#op-total").innerHTML = i ? `${op === "Compra" ? "Total cargado por el bróker" : "Total abonado por el bróker"}: <b>${eur(op === "Compra" ? i + c : i - c)}</b>` : ""; }
     if (tab === "valoracion" && $("#val-res")) {
       const modo = F.elements.modo?.value || (F.querySelector("input[name=modo]:checked")?.value) || "cuenta"; $("#m-precio").hidden = modo !== "precio"; $("#m-cuenta").hidden = modo !== "cuenta";

@@ -1,12 +1,11 @@
 import { $, esc, today, compararMod, testToken } from "../util.js";
 import { motivoInvalido } from "../validar.js";
-import { reglasHtml, bindReglas } from "./importar.js";
 import { S, ctx } from "../ctx.js";
 import { CONFIG } from "../config.js";
 import { store } from "../store.js";
 import { auth } from "../auth.js";
 import { syncNow } from "../sync.js";
-import { card, field, opt, toast, subtabs } from "../ui.js";
+import { card, field, opt, toast, cabecera } from "../ui.js";
 import { APP_VERSIONS, EXCEL_VERSIONS } from "../versions.js";
 import { effects } from "../db.js";
 import { journalEvents } from "../report.js";
@@ -16,8 +15,9 @@ import { mountTable, kpi, chip } from "../ui.js";
 import { fdate } from "../util.js";
 
 export async function renderAjustes(view, sub = "general") {
-  const head = `<div class="pagehead"><h1>Ajustes</h1></div>${subtabs("ajustes", [["general", "General"], ["sincronizacion", "Sincronización"], ["versiones", "Historial de versiones"]], sub)}`;
-  if (sub === "versiones") { view.innerHTML = head + versiones(); return; }
+  // Ajustes › General · Sincronización y diario · Ayuda (las pestañas de «Mis datos» las pinta basedatos.js)
+  const head = cabecera({ general: "General", sincronizacion: "Sincronización", ayuda: "Ayuda" }[sub] || "Ajustes");
+  if (sub === "ayuda") { view.innerHTML = head + ayuda(); return; }
   if (sub === "sincronizacion") return sincro(view, head);
   const last = await store.getMeta("lastSync"), dev = (await store.getMeta("device")) || "", tc = S.cat.ajustes.traspaso, acc = auth.account();
   const np = S.cat.conceptos.filter((c) => effects(S.cat, c).pat === "Sin efecto").map((c) => c.nombre);
@@ -31,8 +31,7 @@ export async function renderAjustes(view, sub = "general") {
   ${card("Traspasos entre cuentas", `<div class="row2">${field("Concepto de salida", `<select id="tc-s">${opt(np, tc.salida)}</select>`)}${field("Concepto de entrada", `<select id="tc-e">${opt(np, tc.entrada)}</select>`)}</div><p class="hint">Conceptos con transacción sin efecto en el patrimonio (No procesable).</p>`)}
   ${card("Apariencia", `<div class="row2">${field("Tema", `<select id="s-tema">${opt([["auto", "Automático (según el sistema)"], ["claro", "Claro"], ["oscuro", "Oscuro"]], window.cfPrefs?.tema() || "auto")}</select>`, "«Automático» sigue el modo claro u oscuro del móvil o del ordenador.")}
     ${field("Importes", `<select id="s-disc">${opt([["0", "Visibles"], ["1", "Ocultos (modo discreto)"]], window.cfPrefs?.discreto() ? "1" : "0")}</select>`, "También con el ojo de la barra superior. Difumina importes, gráficos y los dibujos del menú.")}</div><p class="hint">Se aplica en este dispositivo.</p>`)}
-  ${card("Reglas de importación de extractos", `<div id="s-reglas">${reglasHtml()}</div>`)}
-  ${card("Pantalla de inicio", field("Al abrir la aplicación", `<select id="s-menu">${opt([["1", "Mostrar el menú de secciones"], ["0", "Ir directamente al resumen (Inicio)"]], (await store.getMeta("abrirMenu")) === false ? "0" : "1")}</select>`, "Se aplica en este dispositivo."))}
+  ${card("Pantalla de inicio", field("Al abrir la aplicación", `<select id="s-menu">${opt([["1", "Mostrar el menú principal"], ["0", "Ir directamente al resumen (Inicio)"]], (await store.getMeta("abrirMenu")) === false ? "0" : "1")}</select>`, "Se aplica en este dispositivo."))}
   ${card("Este dispositivo", `${field("Nombre", `<input id="s-dev" value="${esc(dev)}" placeholder="Por ejemplo: Móvil, Portátil">`, "Aparece en cada anotación para saber desde dónde se hizo.")}
      <div class="btns"><button id="s-export">Descargar copia de seguridad (JSON)</button><label class="btn ghost" for="s-restore">Restaurar una copia…</label><input type="file" id="s-restore" accept=".json,application/json" hidden></div>
      <p class="hint">Restaurar añade los registros de la copia que no existen aquí y actualiza los que en la copia son más recientes; no borra nada. Antes de aplicar nada se muestra un resumen.</p>`)}
@@ -45,7 +44,6 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-in", () => auth.login());
   $("#imp-f").onchange = (e) => e.target.files[0] && ctx.importExcel(e.target.files[0], $("#imp-h").checked);
   $("#tc-s").onchange = $("#tc-e").onchange = async () => { await ctx.saveAjuste("traspaso", { salida: $("#tc-s").value, entrada: $("#tc-e").value }); toast("Guardado"); };
-  bindReglas($("#s-reglas"));
   $("#s-tema").onchange = (e) => { window.cfPrefs?.setTema(e.target.value); toast("Tema aplicado"); };
   $("#s-disc").onchange = (e) => { window.cfPrefs?.setDiscreto(e.target.value === "1"); window.dispatchEvent(new Event("cf-prefs")); toast("Guardado"); };
   $("#s-menu").onchange = async (e) => { await store.setMeta("abrirMenu", e.target.value === "1"); toast("Guardado"); };
@@ -73,8 +71,12 @@ export async function renderAjustes(view, sub = "general") {
   on("#s-export", () => { const blob = new Blob([JSON.stringify({ exportado: new Date().toISOString(), version: CONFIG.VERSION, registros: [...S.recs, ...S.apartados.map((x) => x.r)] }, null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `centro-financiero-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
 }
-const block = (title, list) => `<h1 class="sec">${title}</h1>` + list.map((x) => card(`<span class="ver">${x.v}</span> ${esc(x.t)}`, `<p class="hint">${x.f}</p><ul class="vl">${x.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`)).join("");
+const block = (title, list) => `<h2 class="sec">${title}</h2>` + list.map((x) => card(`<span class="ver">${x.v}</span> ${esc(x.t)}`, `<p class="hint">${x.f}</p><ul class="vl">${x.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`)).join("");
 const versiones = () => block("Aplicación", APP_VERSIONS) + block("Libro de Excel", EXCEL_VERSIONS);
+// Ajustes › Ayuda: manual, «Más información» e historial de versiones (antes Ajustes › Historial de versiones)
+const ayuda = () => `${card("Manual de uso", `<p>Guía completa de la aplicación, por entradas y pestañas, con un índice y la opción de descargarla en PDF.</p><div class="btns"><a class="btn pri" href="#/info/manual">Abrir el manual</a></div>`)}
+  ${card("Más información", `<ul class="rows"><li><a href="#/info/sobre">Sobre la herramienta</a></li><li><a href="#/info/privacidad">Política de privacidad</a></li><li><a href="#/info/condiciones">Condiciones del servicio</a></li><li><a href="#/info/derechos">Derechos y licencias</a></li></ul>`)}
+  <section id="sec-versiones" class="seccion"><div class="pagehead pagesec"><h2>Historial de versiones</h2></div>${versiones()}</section>`;
 
 async function sincro(view, head) {
   const acc = auth.account(), drive = (await store.getMeta("drive")) || {}, last = await store.getMeta("lastSync"), files = await store.getMeta("files"), mode = await store.getMeta("mode");
@@ -94,7 +96,7 @@ async function sincro(view, head) {
      <ul class="rows"><li><div><b>Carpeta de la aplicación</b><small>OneDrive › Aplicaciones › ${esc(drive.rootName || "Centro Financiero")} › ${CONFIG.DATA_FOLDER}</small></div>${drive.webUrl ? `<a class="btn ghost" href="${esc(drive.webUrl)}" target="_blank" rel="noopener">Abrir en OneDrive</a>` : ""}</li>
        <li><div><b>Último cambio sincronizado</b><small>${lastOk ? `${new Date(lastOk.t).toLocaleString("es-ES")} · ${esc(lastOk.sent ?? 0)} enviados, ${esc(lastOk.got ?? 0)} recibidos · ${esc(lastOk.devName)}` : "—"}</small></div></li>
        <li><div><b>Último error</b><small>${lastErr ? `${new Date(lastErr.t).toLocaleString("es-ES")} · ${esc(lastErr.error)} · ${esc(lastErr.devName)}` : "Ninguno"}</small></div></li></ul>
-     <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button><button id="s-reset">Restablecer conexión</button><a class="btn ghost" href="#/diario">Ver el diario</a></div>
+     <div class="btns"><button class="pri" id="s-sync">Sincronizar ahora</button><button id="s-reset">Restablecer conexión</button><a class="btn ghost" href="#/ajustes/sincronizacion/diario">Ver el diario</a></div>
      <p class="hint">«Restablecer conexión» vuelve a localizar la carpeta en ${auth.nube()} y la recorre entera, sin tocar sus datos. Úselo si la sincronización falla de forma repetida.</p>`)}
   ${S.demo ? "" : await archivoCard()}
   ${card("Libro de Excel de base", base ? `<div class="grid kpis k4">${kpi("Archivo", esc(base.archivo), base.tam ? (base.tam / 1024).toFixed(0) + " KB" : "")}${kpi("Modificado", base.modificado ? new Date(base.modificado).toLocaleString("es-ES") : "—", "Fecha del archivo")}${kpi("Importado", new Date(base.t).toLocaleString("es-ES"), esc(base.devName || ""))}${kpi("Estado", "Importado", "Sin conexión automática")}</div>

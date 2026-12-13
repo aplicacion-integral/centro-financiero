@@ -12,7 +12,7 @@ const b64 = (txt) => { const bytes = new TextEncoder().encode(txt); let s = ""; 
 // accion: { tipo: "economico" | "diario", params } — se guarda para reanudar el envío si hay que conceder el permiso
 export async function enviarInforme(doc, accion) {
   const to = auth.account()?.user;
-  if (!to) throw new Error("No se conoce el correo de la cuenta. Abra Ajustes › Sincronización para que la aplicación lo obtenga y vuelva a intentarlo.");
+  if (!to) throw new Error("No se conoce el correo de la cuenta. Abra Ajustes › Sincronización y diario para que la aplicación lo obtenga y vuelva a intentarlo.");
   // Microsoft solo envía correo desde un buzón de Outlook.com: una cuenta de Microsoft creada con otra dirección (p. ej. Gmail)
   // no lo tiene hasta que se le añade un alias @outlook.com. Se avisa antes de intentarlo.
   if (!ES_MS.test(to) && !(await store.getMeta("correoAliasOk")) && !confirm(`Su cuenta de Microsoft usa la dirección ${to}, que no es de Outlook.com.\n\nMicrosoft solo permite enviar correo desde un buzón de Outlook.com. Si su cuenta no lo tiene, el envío fallará: puede crearlo gratis añadiendo una dirección @outlook.com a su cuenta en account.live.com/names/manage (el informe le seguirá llegando a ${to}).\n\n¿Intentar el envío?`)) return { cancelado: true };

@@ -44,21 +44,23 @@ function importeOk(k, v, conSigno) {
 }
 
 // ------------------------------------------------------------------ sinónimos de las secciones (clave del menú → palabras)
+// Desde la 2.27 las secciones son las pestañas de las seis entradas (js/nav.js); se conservan todos los sinónimos y se añaden
+// los nombres de las pantallas antiguas («vista mensual», «base de datos», «diario», «indicadores», «periódicos»…) para encontrarlas.
 const SIN = Object.assign(Object.create(null), {
-  inicio: "resumen portada principal informe economico pdf", anotar: "nuevo nueva anotar gasto ingreso traspaso apunte compra pago",
-  registro: "movimientos apuntes registro contable historico extracto", mes: "mensual meses mes calendario",
-  importar: "extracto csv excel norma 43 n43 banco fichero archivo", avisos: "alertas notificaciones campana vencimientos",
-  general: "categorias gastos ingresos analisis grafico", bancos: "banco bancos cuentas saldos saldo entidad entidades",
-  patrimonio: "evolucion riqueza total neto", indicadores: "salud financiera ratios kpi colchon emergencia tasa ahorro",
-  presupuesto: "presupuesto previsto gastos previstos 50/30/20", ahorro: "ahorrar apartar plan", metas: "objetivo objetivos meta hucha",
-  prevision: "futuro saldo previsto 90 dias", periodicos: "recibos recibo domiciliaciones cargos repetidos recurrentes fijos",
+  inicio: "resumen portada principal informe economico pdf resumen general", anotar: "nuevo nueva anotar gasto ingreso traspaso apunte compra pago",
+  registro: "movimientos apuntes registro contable historico extracto", mes: "mensual meses mes calendario vista mensual",
+  importar: "extracto csv excel norma 43 n43 banco fichero archivo reglas importacion", avisos: "alertas notificaciones campana vencimientos",
+  general: "categorias gastos ingresos analisis general grafico", bancos: "banco bancos cuentas saldos saldo entidad entidades",
+  patrimonio: "evolucion riqueza total neto", indicadores: "indicadores salud financiera ratios kpi colchon emergencia tasa ahorro cuadro de mando tendencia",
+  presupuesto: "presupuesto previsto gastos previstos 50/30/20", ahorro: "ahorrar apartar plan de ahorro metas objetivo objetivos meta hucha", metas: "objetivo objetivos meta hucha",
+  prevision: "futuro saldo previsto 90 dias prevision recibos recibo periodicos pagos periodicos suscripciones domiciliaciones", periodicos: "recibos recibo domiciliaciones cargos repetidos recurrentes fijos periodicos",
   inversion: "acciones accion fondos fondo indexado cripto criptomonedas bitcoin bolsa etf cartera broker valores dividendos plan pensiones",
-  hipotecas: "hipoteca euribor prestamo vivienda casa piso tipo interes cuota amortizacion",
-  renta: "hacienda irpf declaracion impuestos fiscal", cuentas: "banco bancos efectivo broker brokeres tarjeta tarjetas monedero",
-  conceptos: "conceptos categorias clasificacion", suscripciones: "suscripcion netflix spotify cuotas recurrentes",
-  diario: "actividad historial registro de cambios log", sincro: "onedrive sincronizar sincronizacion nube microsoft dispositivos restablecer conexion cuenta vinculada archivo compactar",
-  ajustes: "configuracion preferencias opciones", clasif: "categorias naturaleza grupo periodicidad transaccion tipos",
-  activos: "acciones fondos cripto isin ticker valores",
+  hipotecas: "hipoteca hipotecas gestiones hipotecarias euribor prestamo vivienda casa piso tipo interes cuota amortizacion",
+  renta: "hacienda irpf declaracion impuestos fiscal resumen para la renta", cuentas: "banco bancos efectivo broker brokeres tarjeta tarjetas monedero base de datos alta cuenta",
+  conceptos: "conceptos categorias clasificacion base de datos", suscripciones: "suscripcion netflix spotify cuotas recurrentes base de datos",
+  diario: "actividad historial registro de cambios log diario del sistema", sincro: "onedrive sincronizar sincronizacion nube microsoft dispositivos restablecer conexion cuenta vinculada archivo compactar diario",
+  ajustes: "configuracion preferencias opciones", clasif: "categorias naturaleza grupo periodicidad transaccion tipos base de datos clasificaciones",
+  activos: "acciones fondos cripto isin ticker valores base de datos", ayuda: "ayuda manual guia versiones novedades historial sobre privacidad condiciones derechos mas informacion",
   copia: "copia copias seguridad backup respaldo restaurar recuperar exportar exportacion descargar datos json importar copia guardar",
   pdfinicio: "informe informes pdf imprimir impresion economico anual enviar correo email",
   pdfdiario: "informe informes pdf imprimir actividad diario enviar correo",
@@ -75,28 +77,30 @@ const SIN = Object.assign(Object.create(null), {
 // Destinos que no son mosaicos del menú (si menu.js ya los pasa con el mismo href, no se repiten)
 const EXTRA = [
   // Funciones concretas que el usuario busca por su nombre (llevan a la pantalla donde están)
-  { k: "copia", ico: "sincro", titulo: "Copia de seguridad", sub: "", desc: "Ajustes · General › Este dispositivo: descargar o restaurar una copia (JSON)", href: "#/ajustes/general" },
-  { k: "pdfinicio", ico: "inicio", titulo: "Informe económico en PDF", sub: "", desc: "Inicio › botón «Informe PDF» (también se puede enviar al correo)", href: "#/inicio" },
-  { k: "pdfdiario", ico: "diario", titulo: "Diario: informe PDF de actividad", sub: "", desc: "Diario › «Descargar informe PDF»", href: "#/diario" },
+  { k: "copia", ico: "sincro", titulo: "Copia de seguridad", sub: "", desc: "Ajustes › General › Este dispositivo: descargar o restaurar una copia (JSON)", href: "#/ajustes/general" },
+  { k: "pdfinicio", ico: "inicio", titulo: "Informe económico en PDF", sub: "", desc: "Inicio › Resumen › botón «Informe PDF» (también se puede enviar al correo)", href: "#/inicio/resumen" },
+  { k: "pdfdiario", ico: "diario", titulo: "Diario: informe PDF de actividad", sub: "", desc: "Ajustes › Sincronización y diario › «Descargar informe PDF»", href: "#/ajustes/sincronizacion/diario" },
   { k: "pdfmanual", ico: "diario", titulo: "Manual en PDF", sub: "", desc: "Más información › Manual › «Descargar en PDF»", href: "#/info/manual" },
-  { k: "apariencia", ico: "sincro", titulo: "Apariencia: tema y modo discreto", sub: "", desc: "Ajustes · General › Apariencia (claro, oscuro, ocultar importes)", href: "#/ajustes/general" },
-  { k: "sesion", ico: "sincro", titulo: "Cerrar o iniciar sesión", sub: "", desc: "Ajustes · Sincronización › Cuenta vinculada", href: "#/ajustes/sincronizacion" },
-  { k: "excel", ico: "importar", titulo: "Importar desde el libro de Excel", sub: "", desc: "Ajustes · General › Importar desde el libro de Excel", href: "#/ajustes/general" },
-  { k: "reglas", ico: "importar", titulo: "Reglas de importación de extractos", sub: "", desc: "Ajustes · General", href: "#/ajustes/general" },
-  { k: "traspasos", ico: "sincro", titulo: "Traspasos entre cuentas", sub: "", desc: "Ajustes · General › conceptos de salida y entrada", href: "#/ajustes/general" },
-  { k: "pantallainicio", ico: "sincro", titulo: "Pantalla al abrir la aplicación", sub: "", desc: "Ajustes · General › Pantalla de inicio (menú o resumen)", href: "#/ajustes/general" },
-  { k: "dispositivo", ico: "sincro", titulo: "Nombre de este dispositivo", sub: "", desc: "Ajustes · General › Este dispositivo", href: "#/ajustes/general" },
-  { k: "ajustes", ico: "sincro", titulo: "Ajustes", sub: "General", desc: "Preferencias de la aplicación", href: "#/ajustes/general" },
-  { k: "clasif", ico: "conceptos", titulo: "Base de datos", sub: "Clasificaciones", desc: "Categorías, naturalezas, grupos…", href: "#/datos/clasificaciones" },
-  { k: "activos", ico: "inversion", titulo: "Base de datos", sub: "Activos", desc: "Acciones, fondos y otros activos", href: "#/datos/activos" },
-  { k: "versiones", ico: "diario", titulo: "Ajustes", sub: "Historial de versiones", desc: "Novedades de cada versión", href: "#/ajustes/versiones" },
+  { k: "apariencia", ico: "sincro", titulo: "Apariencia: tema y modo discreto", sub: "", desc: "Ajustes › General › Apariencia (claro, oscuro, ocultar importes)", href: "#/ajustes/general" },
+  { k: "sesion", ico: "sincro", titulo: "Cerrar o iniciar sesión", sub: "", desc: "Ajustes › Sincronización y diario › Cuenta vinculada", href: "#/ajustes/sincronizacion" },
+  { k: "excel", ico: "importar", titulo: "Importar desde el libro de Excel", sub: "", desc: "Ajustes › General › Importar desde el libro de Excel", href: "#/ajustes/general" },
+  { k: "reglas", ico: "importar", titulo: "Reglas de importación de extractos", sub: "", desc: "Movimientos › Importar, al pie de la pantalla", href: "#/movimientos/importar" },
+  { k: "traspasos", ico: "sincro", titulo: "Traspasos entre cuentas", sub: "", desc: "Ajustes › General › conceptos de salida y entrada", href: "#/ajustes/general" },
+  { k: "pantallainicio", ico: "sincro", titulo: "Pantalla al abrir la aplicación", sub: "", desc: "Ajustes › General › Pantalla de inicio (menú principal o resumen)", href: "#/ajustes/general" },
+  { k: "dispositivo", ico: "sincro", titulo: "Nombre de este dispositivo", sub: "", desc: "Ajustes › General › Este dispositivo", href: "#/ajustes/general" },
+  // Pantallas de antes de la 2.27 que ahora son una sección de una pestaña: se encuentran por su nombre de siempre
+  { k: "periodicos", ico: "periodicos", titulo: "Recibos y pagos periódicos", sub: "", desc: "Planificar › Próximos pagos (antes «Pagos periódicos»)", href: "#/planificar/pagos/periodicos" },
+  { k: "suscripciones", ico: "suscripciones", titulo: "Mis suscripciones", sub: "", desc: "Planificar › Próximos pagos (antes Base de datos › Suscripciones)", href: "#/planificar/pagos/suscripciones" },
+  { k: "metas", ico: "metas", titulo: "Metas de ahorro", sub: "", desc: "Planificar › Ahorro y metas", href: "#/planificar/ahorro/metas" },
+  { k: "diario", ico: "diario", titulo: "Diario del sistema", sub: "", desc: "Ajustes › Sincronización y diario", href: "#/ajustes/sincronizacion/diario" },
+  { k: "versiones", ico: "diario", titulo: "Historial de versiones", sub: "", desc: "Ajustes › Ayuda · novedades de cada versión", href: "#/ajustes/ayuda/versiones" },
   { k: "manual", ico: "diario", titulo: "Más información", sub: "Manual de uso", desc: "Guía completa de la aplicación", href: "#/info/manual" },
   { k: "info", ico: "diario", titulo: "Más información", sub: "Sobre la herramienta", desc: "Qué es y quién la ha hecho", href: "#/info/sobre" },
   { k: "privacidad", ico: "diario", titulo: "Más información", sub: "Política de privacidad", desc: "", href: "#/info/privacidad" },
   { k: "condiciones", ico: "diario", titulo: "Más información", sub: "Condiciones del servicio", desc: "", href: "#/info/condiciones" },
 ];
 const ICOS = new Set(["inicio", "anotar", "registro", "general", "bancos", "patrimonio", "inversion", "presupuesto", "ahorro", "indicadores", "hipotecas", "cuentas", "conceptos",
-  "suscripciones", "diario", "mes", "importar", "prevision", "periodicos", "metas", "renta", "avisos", "sincro"]);
+  "suscripciones", "diario", "mes", "importar", "prevision", "periodicos", "metas", "renta", "avisos", "sincro", "activos", "clasif", "ajustes", "ayuda"]);
 
 // ------------------------------------------------------------------ índice
 const texto = (html) => String(html).replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -128,20 +132,20 @@ function indice() {
   if (E && cat) {
     for (const c of E.cuentas || []) { const bro = c.tipoCuenta === "Corretaje";
       G.cuentas.push(ficha({ titulo: c.nombre, sub: [c.tipoCuenta, c.entidad, c.estado && c.estado !== "Activa" ? c.estado : ""].filter(Boolean).join(" · "), meta: eur(c.saldo),
-        href: bro ? "#/inversion" : "#/analisis/bancos", ico: bro ? "inversion" : "bancos", extra: [c.entidad, c.tipoCuenta, c.notas, bro ? "broker corretaje inversion" : c.tipoCuenta === "Efectivo" ? "efectivo metalico" : "cuenta bancaria banco"] })); }
+        href: bro ? "#/inversion/cartera" : "#/analisis/bancos", ico: bro ? "inversion" : "bancos", extra: [c.entidad, c.tipoCuenta, c.notas, bro ? "broker corretaje inversion" : c.tipoCuenta === "Efectivo" ? "efectivo metalico" : "cuenta bancaria banco"] })); }
     let pos = []; try { pos = E.positions(); } catch (e) { console.error(e); }
     for (const a of pos) G.inversion.push(ficha({ titulo: a.nombre, sub: [a.tipoActivo, a.cuenta, a.identificador, a.estado].filter(Boolean).join(" · "), meta: eur(a.valor),
-      href: "#/inversion", ico: "inversion", extra: [a.tipoActivo, a.cuenta, a.identificador, a.notas, "activo inversion"] }));
+      href: "#/inversion/cartera", ico: "inversion", extra: [a.tipoActivo, a.cuenta, a.identificador, a.notas, "activo inversion"] }));
     const usos = new Map((E.conceptos || []).map((c) => [c.nombre, c.usos]));
     for (const c of cat.conceptos) { const u = usos.get(c.nombre);
       G.conceptos.push(ficha({ titulo: c.nombre, sub: ["Concepto", c.transaccion, c.categoria].filter(Boolean).join(" · "), meta: u ? `${u.toLocaleString("es-ES")} mov.` : "",
-        href: "#/datos/conceptos", ico: "conceptos", extra: [c.transaccion, c.categoria, c.naturaleza, c.tipoOp, c.grupo, c.periodicidad, c.descripcion, c.notas, "concepto"] })); }
+        href: "#/ajustes/conceptos", ico: "conceptos", extra: [c.transaccion, c.categoria, c.naturaleza, c.tipoOp, c.grupo, c.periodicidad, c.descripcion, c.notas, "concepto"] })); }
     for (const l of Object.keys(LISTAS)) for (const c of cat.clasif[l] || [])
-      G.conceptos.push(ficha({ titulo: c.nombre, sub: LISTAS[l].s, meta: "", href: `#/datos/clasificaciones/${l}`, ico: "conceptos", extra: [LISTAS[l].s, LISTAS[l].t, c.descripcion] }));
+      G.conceptos.push(ficha({ titulo: c.nombre, sub: LISTAS[l].s, meta: "", href: `#/ajustes/clasificaciones/${l}`, ico: "conceptos", extra: [LISTAS[l].s, LISTAS[l].t, c.descripcion] }));
     for (const s of E.suscripciones || cat.suscripciones) G.suscripciones.push(ficha({ titulo: s.nombre, sub: ["Suscripción", s.pago, s.estado].filter(Boolean).join(" · "), meta: s.cuantia ? eur(s.cuantia) : "",
-      href: "#/datos/suscripciones", ico: "suscripciones", importe: Number(s.cuantia) || null, extra: [s.concepto, s.cuenta, s.pago, s.estado, s.notas, "suscripcion"] }));
+      href: "#/planificar/pagos/suscripciones", ico: "suscripciones", importe: Number(s.cuantia) || null, extra: [s.concepto, s.cuenta, s.pago, s.estado, s.notas, "suscripcion"] }));
     for (const m of cat.ajustes?.metas?.lista || []) if (m && m.nombre) G.metas.push(ficha({ titulo: m.nombre, sub: `Meta de ahorro${m.fecha ? " · para el " + fdate(m.fecha) : ""}`, meta: m.objetivo ? eur(m.objetivo) : "",
-      href: "#/metas", ico: "metas", importe: Number(m.objetivo) || null, extra: [...(Array.isArray(m.cuentas) ? m.cuentas : []), "meta ahorro objetivo"] }));
+      href: "#/planificar/ahorro/metas", ico: "metas", importe: Number(m.objetivo) || null, extra: [...(Array.isArray(m.cuentas) ? m.cuentas : []), "meta ahorro objetivo"] }));
     // Movimientos, operaciones y valoraciones, del más reciente al más antiguo. Para que buscar entre decenas de miles sea
     // rápido, sus textos se guardan en una sola cadena (separados por saltos de línea) en la que se busca con indexOf, y los
     // importes en tablas numéricas: céntimos en valor absoluto y signo (0 si el importe no tiene signo, p. ej. una valoración).

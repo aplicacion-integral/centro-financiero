@@ -2,7 +2,7 @@
 // Los objetivos y la transferencia se recalculan al instante mientras se escribe; se guardan con «Guardar escenario».
 import { $, esc, num } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, opt, toast, OK, RED } from "../ui.js";
+import { card, kpi, opt, toast, OK, RED, cabecera as cabPag } from "../ui.js";
 import { combo } from "../charts.js";
 import { PLAN_DEF, sugerirCuentas, ventanas, repartos, consumoCuenta, simular } from "../plan.js";
 
@@ -44,7 +44,7 @@ export function renderAhorro(view) {
       <label class="f"><span>Simular a</span><select name="horizonte">${opt([[2, "2 meses"], [6, "6 meses"], [12, "12 meses"]], c.horizonte)}</select></label>
     </form>${c.sugeridas ? `<p class="hint">Cuentas propuestas por la aplicación: la que más ingresos recibe y la cuenta ordinaria que más transferencias recibe de ella. Compruébelas.</p>` : ""}`;
   if (!c.principal || !c.gastos || c.principal === c.gastos || !V.length) {
-    view.innerHTML = `<div class="pagehead"><h1>Plan de ahorro</h1></div>${card("1 · Cuentas", cabecera)}<div class="banner">${!V.length ? "No hay movimientos suficientes en estas cuentas." : "Elija la cuenta principal y la cuenta de gastos (deben ser distintas)."}</div>`;
+    view.innerHTML = `${cabPag("Plan de ahorro")}${card('<span class="paso">Paso 1</span> Cuentas', cabecera)}<div class="banner">${!V.length ? "No hay movimientos suficientes en estas cuentas." : "Elija la cuenta principal y la cuenta de gastos (deben ser distintas)."}</div>`;
     return bindCab(view, c);
   }
   const periodo = `${V.length} mes${V.length > 1 ? "es" : ""} (${fd(V[0].desde)} – ${fd(V[V.length - 1].hasta)})`;
@@ -72,21 +72,21 @@ export function renderAhorro(view) {
       <td class="num"><input class="pa-obj" data-n="${esc(f.nombre)}" inputmode="decimal" value="${vIn(EST.objetivos[f.nombre])}" style="width:7.5em;text-align:right"></td>
       <td class="num pa-ah"></td></tr>`;
 
-  view.innerHTML = `<div class="pagehead"><h1>Plan de ahorro</h1></div>
+  view.innerHTML = `${cabPag("Plan de ahorro")}
   <div class="banner">Objetivo: reducir poco a poco lo que pasa cada mes de «${esc(c.principal)}» a «${esc(c.gastos)}», recortando los gastos que se pagan desde esa cuenta. Análisis de los últimos ${periodo}.</div>
-  ${card("1 · Cuentas", cabecera)}
-  ${card(`2 · Repartos mensuales desde «${esc(c.principal)}»`, `<div class="tbl"><table><thead><tr><th>Destino</th><th class="num">Programado al mes</th><th class="num">Real medio al mes</th><th class="num">Diferencia</th><th class="num">Transferencias de apoyo</th><th></th></tr></thead>
+  ${card('<span class="paso">Paso 1</span> Cuentas', cabecera)}
+  ${card(`<span class="paso">Paso 2</span> Repartos mensuales desde «${esc(c.principal)}»`, `<div class="tbl"><table><thead><tr><th>Destino</th><th class="num">Programado al mes</th><th class="num">Real medio al mes</th><th class="num">Diferencia</th><th class="num">Transferencias de apoyo</th><th></th></tr></thead>
       <tbody>${R.map(filaR).join("")}</tbody><tfoot><tr><td><b>Total repartido</b></td><td class="num"><b>${e2(totProg)}</b></td><td class="num"><b>${e2(totReal)}</b></td><td class="num">${sg(totReal - totProg)}</td><td colspan="2"></td></tr></tfoot></table></div>
     ${alerta}
     <form id="pa-man" class="filters pa-bar" style="margin-top:10px"><label class="sel">Añadir reparto a mano <input name="destino" placeholder="Destino o concepto" style="width:13em"></label><label class="sel">Importe al mes (€) <input name="importe" inputmode="decimal" style="width:7em"></label><button class="mini">Añadir</button></form>
     <p class="hint">Se detectan solos los traspasos desde «${esc(c.principal)}» a cada cuenta y los gastos que se repiten cada mes desde ella. «Programado» es el importe que se repite (±2 %) en al menos la mitad de los meses; puede corregirlo escribiendo otro. Lo transferido de más en un mes cuenta como apoyo. «Real medio» = todo lo transferido ÷ ${V.length} meses.</p>`)}
-  ${card(`3 · Gastos de «${esc(c.gastos)}»`, C ? `<div class="filters pa-bar"><label class="sel">Base del objetivo <select id="pa-base">${opt([["media", "Media mensual de esta cuenta"], ["ultimo", `Último mes de esta cuenta (${C.ultimoEt})`], ["mediaTodas", "Media mensual de todas las cuentas"], ["ultimoTodas", `Último mes de todas las cuentas (${C.ultimoEt})`]], EST.base)}</select></label>
+  ${card(`<span class="paso">Paso 3</span> Gastos de «${esc(c.gastos)}»`, C ? `<div class="filters pa-bar"><label class="sel">Base del objetivo <select id="pa-base">${opt([["media", "Media mensual de esta cuenta"], ["ultimo", `Último mes de esta cuenta (${C.ultimoEt})`], ["mediaTodas", "Media mensual de todas las cuentas"], ["ultimoTodas", `Último mes de todas las cuentas (${C.ultimoEt})`]], EST.base)}</select></label>
       <label class="sel">Recortar sobre la base (%) <input id="pa-pct" inputmode="decimal" value="10" style="width:5em"></label><button type="button" class="mini" id="pa-apl">Aplicar</button><button type="button" class="mini" id="pa-rst">Igualar a la base</button></div>
     <div class="tbl"><table id="pa-gt"><thead><tr><th rowspan="2">${c.dim === "concepto" ? "Concepto" : "Categoría"}</th><th colspan="4" class="num pa-th">«${esc(c.gastos)}»</th><th colspan="2" class="num pa-th">Todas las cuentas</th><th rowspan="2" class="num">Objetivo mensual</th><th rowspan="2" class="num">Ahorro al mes<br><small>frente a la media</small></th></tr>
       <tr><th class="num">Meses con gasto</th><th class="num">Media mensual</th><th class="num">Último mes<br><small>${C.ultimoEt}</small></th><th class="num">Total del periodo</th><th class="num">Media mensual</th><th class="num">Último mes<br><small>${C.ultimoEt}</small></th></tr></thead>
       <tbody>${C.filas.map(filaG).join("")}</tbody><tfoot><tr><td><b>Total</b><br><small>de las partidas de la tabla</small></td><td></td><td class="num"><b>${e2(C.consumoMes)}</b></td><td class="num"><b>${e2(C.consumoUltimo)}</b></td><td class="num"><b>${e2(C.consumoTotal)}</b></td><td class="num"><b>${e2(C.filas.reduce((a, f) => a + (f.mediaTodas || 0), 0))}</b><br><small>de ${e2(C.gastosTodasMes)} de gasto total</small></td><td class="num"><b>${e2(C.filas.reduce((a, f) => a + (f.ultimoTodas || 0), 0))}</b><br><small>de ${e2(C.gastosTodasUltimo)}</small></td><td class="num"><b id="pa-tobj"></b></td><td class="num"><b id="pa-tah"></b></td></tr></tfoot></table></div>
     <p class="hint">Escriba en «Objetivo mensual» lo que quiere gastar en cada partida, o elija una base (media o último mes, de esta cuenta o de todas) y aplíquele un recorte: la simulación se recalcula al instante. «Último mes» es el último mes completo (${C.ultimoEt}). Las columnas de todas las cuentas suman los gastos de esa partida pagados desde cualquier cuenta; si las usa como base, el objetivo incluirá también lo que hoy paga desde otras cuentas. Consumo = todo lo que sale de la cuenta menos lo que entra en ella que no venga de «${esc(c.principal)}». De media ha recibido ${e2(C.recibidoMes)} al mes desde la cuenta principal.</p>` : "")}
-  ${card("4 · Simulación", `<div class="filters pa-bar"><label class="sel">Transferir cada mes a «${esc(c.gastos)}» (€) <input id="pa-tr" inputmode="decimal" value="${vIn(EST.transferencia)}" style="width:8em"></label>
+  ${card('<span class="paso">Paso 4</span> Simulación', `<div class="filters pa-bar"><label class="sel">Transferir cada mes a «${esc(c.gastos)}» (€) <input id="pa-tr" inputmode="decimal" value="${vIn(EST.transferencia)}" style="width:8em"></label>
       <button type="button" class="mini" id="pa-ajt">Ajustar a los gastos objetivo</button><button type="button" class="pri" id="pa-save">Guardar escenario</button></div><div id="pa-sim"></div>`)}`;
   bindCab(view, c); bindResto(view, c); refrescar(view);
 }

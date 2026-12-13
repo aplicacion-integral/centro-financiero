@@ -71,3 +71,22 @@ export const yearOpts = (years, y) => opt([...new Set([...years, new Date().getF
 export const MES3 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 export const bar = (v, max, color = "#73948E") => `<div class="mbar"><i style="width:${max > 0 ? Math.max(0, Math.min(100, (Math.abs(v) / max) * 100)) : 0}%;background:${v < 0 ? "#D92D20" : color}"></i></div>`;
 export const subtabs = (base, items, cur) => `<div class="tabs">${items.map(([k, t]) => `<a href="#/${base}/${k}" class="${k === cur ? "on" : ""}">${t}</a>`).join("")}</div>`;
+// ------------------------------------------------------------------ navegación 2.27: entrada › pestaña
+// app.js fija la entrada activa antes de pintar (fijarEntrada). Cada pantalla pinta su cabecera con cabecera(título, botones):
+// · dentro de una entrada, el h1 es el nombre de la entrada (el mismo que en la barra lateral, la inferior y el menú) y debajo va
+//   el carril de pestañas de esa entrada; la pestaña activa es el nombre de la pantalla;
+// · en una pestaña que reúne varias pantallas (p. ej., Planificar › Próximos pagos), app.js pinta la cabecera de la entrada y
+//   marca la entrada como «seccion»: cada pantalla reunida pinta entonces su título como h2 de su sección;
+// · sin entrada (no ocurre en la navegación normal) se mantiene la cabecera de siempre.
+let ENT = null;
+export const fijarEntrada = (e) => { ENT = e || null; };
+export const entradaActual = () => ENT;
+export const pestanas = () => (ENT && ENT.tabs?.length > 1 ? `<div class="tabs" role="navigation" aria-label="Pestañas de ${esc(ENT.titulo)}">${ENT.tabs.map(([k, t]) => `<a href="#/${ENT.k}/${k}" data-tab="${k}" class="${k === ENT.tab ? "on" : ""}"${k === ENT.tab ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}</div>` : "");
+// Maquetación 2.27.0: el h1 va solo, debajo el carril de pestañas y, después, las herramientas de la pestaña (año, Informe PDF,
+// Seleccionar…), que son de la pestaña y no de la entrada. En escritorio esas herramientas se colocan a la derecha del carril.
+export const cabEntrada = (extra = "", cls = "") => (ENT && !ENT.seccion ? `<div class="pagehead ent-h"><h1>${esc(ENT.titulo)}</h1></div>${pestanas()}${extra ? `<div class="pagehead ent-tools ${cls}">${extra}</div>` : ""}` : "");
+export function cabecera(titulo, extra = "", cls = "") {
+  if (ENT?.seccion) return `<div class="pagehead pagesec ${cls}"><h2>${titulo}</h2>${extra}</div>`;
+  if (ENT) return cabEntrada(extra, cls);
+  return `<div class="pagehead ${cls}"><h1>${titulo}</h1>${extra}</div>`;
+}

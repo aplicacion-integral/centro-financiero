@@ -1,7 +1,7 @@
 // Importar extracto bancario: archivo + cuenta → columnas (si es una tabla) → revisión (concepto, duplicados, cuadre de saldo) → guardar.
 import { $, $$, esc, eur, seur, fdate, uid, round2 } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, opt, toast, sgn, chip } from "../ui.js";
+import { card, opt, toast, sgn, chip, cabecera } from "../ui.js";
 import { effects } from "../db.js";
 import { logEvent } from "../log.js";
 import { leerArchivo, detectarColumnas, aplicarMapeo, sugerirConcepto, indiceHistorial, marcarDuplicados, huella, claveTexto, normTexto } from "../extracto.js";
@@ -15,13 +15,15 @@ export function renderImportar(view) {
   const cat = S.cat, cuentas = cat.cuentas.filter((c) => c.estado !== "Baja" && c.tipoCuenta !== "Corretaje");
   if (!IM.cuenta || !cat.cuenta.has(IM.cuenta)) IM.cuenta = cuentas[0]?.nombre || "";
   const L = IM.lectura, tabla = L?.tablas?.[IM.tabla];
-  view.innerHTML = `<div class="pagehead"><h1>Importar extracto bancario</h1><div class="btns" style="margin:0"><a class="btn" href="#/movimientos">← Registro contable</a></div></div>
+  view.innerHTML = `${cabecera("Importar extracto bancario")}
     ${card("1. Cuenta y archivo", `<div class="row2"><label class="f"><span>Cuenta del extracto</span><select id="im-cta">${opt(cuentas.map((c) => c.nombre), IM.cuenta)}</select></label>
       <div class="f"><span>Archivo</span><label class="btn" for="im-f">Elegir archivo…</label><input type="file" id="im-f" hidden accept=".csv,.txt,.xlsx,.xls,.htm,.html,.n43,.q43,.aeb,.43">
       <small>${IM.archivo ? `<b>${esc(IM.archivo)}</b> · ${{ n43: "Norma 43 (Cuaderno 43)", xlsx: "Excel", csv: "CSV / texto", html: "Excel exportado como tabla web" }[L?.formato] || ""}` : "CSV, Excel (.xlsx) o Norma 43 descargados de la banca en línea."}</small></div></div>
       ${IM.error ? `<p class="banner warn">${esc(IM.error)}</p>` : ""}
       <details class="mt"><summary>¿Qué formato descargo del banco?</summary><p>El mejor es <b>Norma 43</b> (también llamado Cuaderno 43 o «formato AEB»): es estándar en la banca española, trae los importes con su signo y el saldo inicial, y no depende de columnas. Si su banco no lo ofrece, descargue el extracto en <b>Excel (.xlsx)</b> o <b>CSV</b>; la aplicación reconoce las columnas de fecha, concepto e importe (o cargo y abono) y le deja corregirlas. Los Excel antiguos (.xls binarios) no se pueden leer: ábralos y guárdelos como .xlsx.</p></details>`)}
-    <div id="im-paso2"></div><div id="im-paso3"></div>`;
+    <div id="im-paso2"></div><div id="im-paso3"></div>
+    ${card("Reglas de importación de extractos", `<div id="im-reglas">${reglasHtml()}</div>`)}`;
+  bindReglas($("#im-reglas"));
   $("#im-cta").onchange = (e) => { IM.cuenta = e.target.value; recalcular(); renderImportar(view); };
   $("#im-f").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -138,10 +140,10 @@ async function guardar() {
   try { await ctx.save(recs, { log: false }); } catch { return; }
   Object.assign(IM, { archivo: null, lectura: null, movs: null, mapeo: null, error: "" });
   logEvent("actividad", { accion: "Importación de extracto", tipo: "registro", desc: `${n} movimientos en ${cta}` });
-  location.hash = "#/movimientos";
+  location.hash = "#/movimientos/registro";
   toast(`${n} movimiento${n === 1 ? "" : "s"} importado${n === 1 ? "" : "s"} en ${cta}`);
 }
-// Gestión de reglas (Ajustes): lista con borrado
+// Gestión de reglas (al pie de Movimientos › Importar; antes en Ajustes › General): lista con borrado
 export function reglasHtml() {
   const R = S.cat.ajustes.extractos?.reglas || [];
   return R.length ? `<div class="tbl"><table><thead><tr><th>Si la descripción contiene (editable)</th><th>Concepto</th><th></th></tr></thead><tbody>${R.map((r, i) => `<tr><td><input class="rg-t" data-i="${i}" value="${esc(r.texto)}" aria-label="Texto de la regla"></td><td>${esc(r.concepto)}${valido(r.concepto, 1) || valido(r.concepto, -1) ? "" : " " + chip("Concepto no válido", "w")}</td><td><button class="mini danger" data-rdel="${i}">Quitar</button></td></tr>`).join("")}</tbody></table></div>`

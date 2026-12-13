@@ -2,7 +2,7 @@
 // actualiza a mano. Ritmo actual (solo con cuentas): variación media mensual del saldo de esas cuentas en los últimos 6 meses.
 import { $, $$, esc, eur, seur, fdate, pc, round2, uid, today, num } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, toast, modal, closeModal, field, opt, chip, bar, sgn } from "../ui.js";
+import { card, kpi, toast, modal, closeModal, field, opt, chip, bar, sgn, cabecera } from "../ui.js";
 
 const MES = 30.44;
 // fechas en hora local (toISOString usa UTC y en verano desplazaba un día)
@@ -34,7 +34,7 @@ export function renderMetas(view) {
   const E = S.E, L = lista(), R = L.map((m) => ({ m, c: calcMeta(E, m) }));
   const repetidas = (() => { const n = Object.create(null); L.filter((m) => m.modo === "cuentas").forEach((m) => (m.cuentas || []).forEach((c) => (n[c] = (n[c] || 0) + 1))); return Object.keys(n).filter((c) => n[c] > 1); })();
   const ec = { Conseguida: "i", "En plazo": "i", "En riesgo": "w", Vencida: "w", "Sin ritmo": "n", "Sin fecha": "n" };
-  view.innerHTML = `<div class="pagehead"><h1>Metas de ahorro</h1><div class="btns" style="margin:0"><button class="pri" id="mt-new">+ Nueva meta</button></div></div>
+  view.innerHTML = `${cabecera("Metas de ahorro", `<div class="btns" style="margin:0"><button class="pri" id="mt-new">+ Nueva meta</button></div>`)}
     ${repetidas.length ? `<div class="banner warn">${repetidas.map(esc).join(", ")} ${repetidas.length === 1 ? "está vinculada" : "están vinculadas"} a más de una meta: su saldo cuenta entero en cada una, así que el progreso conjunto aparece duplicado. Use una cuenta por meta o el modo «importe a mano».</div>` : ""}
     ${R.length ? `<div class="grid two">${R.map(({ m, c }) => card(`${esc(m.nombre)} ${chip(c.estado, ec[c.estado])}`, `
       <div class="mt-prog"><div class="mt-bar"><i style="width:${(c.pct * 100).toFixed(1)}%"></i></div><b>${pc(c.pct, 0)}</b></div>

@@ -1,7 +1,7 @@
 // Resumen para la declaración de la Renta: cifras del año anotadas en la aplicación, agrupadas como las pide el IRPF.
 import { $, $$, esc, eur, seur, fdate } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, opt, chip, mountTable, sgn, toast } from "../ui.js";
+import { card, kpi, opt, chip, mountTable, sgn, toast, cabecera } from "../ui.js";
 import { resumenRenta, conceptosIntereses } from "../renta.js";
 
 const RN = { y: new Date().getFullYear() - 1 };
@@ -14,7 +14,7 @@ export function renderRenta(view) {
   if (!anos.includes(RN.y) && anos.length) RN.y = anos.find((a) => a < new Date().getFullYear()) ?? anos[0];
   const R = resumenRenta(E, RN.y, cfg);
   const ingConc = E.conceptos.filter((c) => c.transaccion === "Ingreso").map((c) => c.nombre), gasConc = E.conceptos.filter((c) => c.transaccion === "Gasto").map((c) => c.nombre);
-  view.innerHTML = `<div class="pagehead"><h1>Resumen para la Renta</h1><div class="filters" style="margin:0"><label class="sel">Ejercicio <select id="rn-y">${opt(anos.map((a) => [String(a), String(a)]), String(RN.y))}</select></label></div></div>
+  view.innerHTML = `${cabecera("Renta", `<div class="filters" style="margin:0"><label class="sel">Ejercicio <select id="rn-y">${opt(anos.map((a) => [String(a), String(a)]), String(RN.y))}</select></label></div>`)}
     <div class="banner">Cifras del ejercicio ${RN.y} según lo anotado en la aplicación, para cotejarlas con los datos fiscales y el borrador de la Agencia Tributaria. No sustituye al borrador ni es asesoramiento fiscal: lo que vale es lo que comunican los bancos y brókeres a Hacienda.</div>
     <div class="grid kpis k4">${kpi("Intereses", eur(R.intereses.total), `${R.intereses.n} abonos`, "", "#003C32")}${kpi("Dividendos", eur(R.dividendos.bruto), `${R.dividendos.lista.length} cobros`, "", "#73948E")}${kpi("Ganancias y pérdidas", seur(R.saldoGP), `${R.ventas.length} ventas`, sgn(R.saldoGP), "#FF6A13")}${kpi("Retenciones anotadas", eur(R.retenciones.total), R.retenciones.n ? `${R.retenciones.n} cargos` : "Ningún concepto elegido")}</div>
     ${card("Rendimientos del capital mobiliario: intereses", `${R.intereses.n ? `<ul class="rows">${Object.entries(R.intereses.porCuenta).map(([c, v]) => `<li><div><b>${esc(c)}</b></div><span class="amt">${eur(v)}</span></li>`).join("")}</ul>` : `<p class="hint">No hay intereses anotados en ${RN.y} con los conceptos elegidos.</p>`}

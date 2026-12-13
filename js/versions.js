@@ -1,5 +1,12 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.27.0", f: "13/12/2026", t: "Aplicación reorganizada en seis entradas; menú con ilustraciones a todo el panel", items: [
+    "Estructura reducida: Inicio, Movimientos, Análisis, Planificar, Inversión y Ajustes, con sus pestañas. Se conserva toda la información y las direcciones antiguas redirigen solas a su nuevo sitio.",
+    "Menú principal como portada: seis paneles (tres y tres) con la ilustración animada ocupando todo el panel, que se anima al pasar el ratón o al tocarlo, y fondo de gráficas lineales suaves que se desvanece hacia abajo.",
+    "Barra inferior del móvil: Inicio · Movimientos · ＋ Anotar · Análisis · Más, con la hoja «Más» reducida; botón «＋ Nueva anotación» en la barra lateral.",
+    "Pantallas largas (Próximos pagos, Ahorro y metas, Sincronización y diario) con índice «En esta página» y secciones numeradas; las series periódicas detectadas, plegadas.",
+    "Inicio muestra lo esencial y deja el resumen completo del año en un desplegable; reglas de importación junto a Importar; suscripciones junto a los próximos pagos.",
+  ] },
   { v: "2.26.0", f: "11/12/2026", t: "Menú en paneles, animado, y búsqueda global", items: [
     "Menú principal en cinco paneles (tres arriba y dos abajo, centrados y de igual altura en el ordenador): verdes en modo oscuro y grises sobre fondo blanco en modo claro.",
     "Vuelven las ilustraciones animadas con datos reales en la cabecera de cada panel; los iconos de cada sección tienen su propio movimiento al pasar el ratón o pulsar, y el menú aparece de forma escalonada (sin animaciones si el sistema pide reducir movimiento).",

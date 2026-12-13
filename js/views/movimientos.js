@@ -1,6 +1,6 @@
 import { fechaCompleta, $, $$, esc, eur, seur, fdate, stamp, MESES, today } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi, toast } from "../ui.js";
+import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi, toast, cabecera } from "../ui.js";
 
 const F = { tipo: "todos", fv: "", trans: "", cuenta: "", concepto: "", categoria: "", mes: "", desde: "", hasta: "", incid: false, vista: "mes", show: 300, sel: false };
 // Estado de la tabla (grupos plegados, búsqueda, orden): se conserva aunque la vista se vuelva a dibujar
@@ -50,7 +50,7 @@ export function renderMovs(view) {
   const nInc = all.filter((r) => r.control !== "OK").length;
   const activos = Object.values(F).some((v, i) => false) || F.trans || F.cuenta || F.concepto || F.categoria || F.mes || F.desde || F.hasta || F.incid || F.fv || F.tipo !== "todos";
   const nAct = [F.trans, F.cuenta, F.concepto, F.categoria, F.mes || F.desde || F.hasta, F.incid, F.fv, F.tipo !== "todos"].filter(Boolean).length;
-  view.innerHTML = `<div class="pagehead"><h1>Registro contable</h1><div class="btns" style="margin:0"><button id="m-sel" class="${F.sel ? "pri" : ""}">${F.sel ? "Terminar selección" : "☐ Seleccionar"}</button><a class="btn" href="#/importar">Importar extracto</a><button class="pri" id="m-new">+ Anotar</button></div></div>
+  view.innerHTML = `${cabecera("Registro", `<div class="btns" style="margin:0"><button id="m-sel" class="${F.sel ? "pri" : ""}">${F.sel ? "Terminar selección" : "☐ Seleccionar"}</button><a class="btn" href="#/movimientos/importar">Importar extracto</a><button class="pri" id="m-new">+ Anotar</button></div>`)}
   ${F.sel ? `<div class="selbar"><b id="sel-n">${SEL.size} seleccionado${SEL.size === 1 ? "" : "s"}</b><button id="sel-all">Seleccionar los ${rs.length} que se ven</button><button id="sel-none">Quitar selección</button><button class="danger" id="sel-del">Eliminar seleccionados</button></div>` : ""}
   <details class="card filtros fpanel" id="f-panel" ${window.innerWidth >= 760 || FABIERTO ? "open" : ""}>
     <summary><span class="fp-t">Filtros</span>${nAct ? `<em class="fp-n" title="Filtros activos">${nAct}</em>` : ""}<small class="fp-v">${esc(VISTAS.find((v) => v[0] === F.vista)?.[1] || "")} · ${rs.length.toLocaleString("es-ES")} registro${rs.length === 1 ? "" : "s"}</small></summary>

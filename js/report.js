@@ -63,7 +63,7 @@ export function economicReport({ y, registro = true, salida }) {
   const comentMes = (m) => { const xs = E.range(`${y}-${String(m + 1).padStart(2, "0")}-01`, `${y}-${String(m + 1).padStart(2, "0")}-31`).filter(E.isGas); const o = Object.create(null); xs.forEach((x) => (o[x.concepto] = (o[x.concepto] || 0) + x.imp)); const t = Object.entries(o).sort((a, b) => b[1] - a[1])[0]; return t ? `Mayor gasto: ${esc(t[0])} (${eur(t[1])})` : "Sin gastos"; };
   let h = `<div class="portada"><div class="sub">CENTRO FINANCIERO</div><h1>Informe económico ${y}</h1><div class="meta">Periodo: 01/01/${y} – ${fdate(Y.fin)} · Generado el ${gen}</div>
     <div class="big"><div><span>Ingresos</span><b>${eur(Y.ing)}</b></div><div><span>Gastos</span><b>${eur(Y.gas)}</b></div><div><span>Ahorro neto</span><b>${seur(Y.aho)}</b></div><div><span>Patrimonio actual</span><b>${eur(E.patrimonio)}</b></div></div>
-    <div class="meta">Contenido: 1. Resumen general · 2. Evolución mensual · 3. Reparto del gasto y del ingreso · 4. Análisis por categoría · 5. Bancos · 6. Patrimonio · 7. Inversión · 8. Indicadores${registro ? " · 9. Registro contable completo" : ""}</div></div>`;
+    <div class="meta">Contenido: 1. Resumen general · 2. Evolución mensual · 3. Reparto del gasto y del ingreso · 4. Categorías · 5. Cuentas · 6. Patrimonio · 7. Inversión · 8. Salud financiera${registro ? " · 9. Registro completo" : ""}</div></div>`;
   h += `<section><h2>1. Resumen general</h2><p class="txt">${narr}</p>
     <div class="kp">${kp("Ingresos del año", eur(Y.ing))}${kp("Gastos del año", eur(Y.gas))}${kp("Ahorro neto", seur(Y.aho), Y.tasa != null ? "Tasa " + pc(Y.tasa) : "")}${kp("Patrimonio actual", eur(E.patrimonio))}
     ${kp("Variación del patrimonio", seur(Y.varia))}${kp("Salud financiera", K.salud == null ? "—" : Math.round(K.salud * 100) + " %")}${kp("Operaciones", Y.n)}${kp("Mes con más gasto", Y.mmax ? MESES[Y.mmax.m] : "—", Y.mmax ? eur(Y.mmax.gas) : "")}
@@ -79,9 +79,9 @@ export function economicReport({ y, registro = true, salida }) {
     <h3>Regla 50/30/20 (sobre ingresos)</h3><p class="txt">${regla}</p>${staticDonut([{ k: "Necesidades", v: Y.nec, color: "#003C32" }, { k: "Deseos", v: Y.des, color: "#FF6A13" }, { k: "Ahorro", v: Math.max(0, Y.aho), color: "#73948E" }, { k: "Gasto sin clasificar", v: Y.sinBloque, color: "#D9DDE1" }])}</section>`;
   const matrix = (trans, titulo) => { const A = E.analysis({ dim: "categoria", trans, y }); return `<h3>${titulo}</h3>${table([{ t: "Categoría" }, ...MES3.map((m) => ({ t: m, r: 1 })), { t: "Total", r: 1 }, { t: "%", r: 1 }],
     A.list.map((r) => tr([esc(r.k), ...r.m.map((v) => ({ v: v ? Math.round(v).toLocaleString("es-ES") : "·", c: "r" })), { v: eur(r.total), c: "r" }, { v: pc(r.pct), c: "r" }])), tr(["Total", ...A.col.map((v) => ({ v: Math.round(v).toLocaleString("es-ES"), c: "r" })), { v: eur(A.tot), c: "r" }, ""], "tot"))}`; };
-  h += `<section class="ancha"><h2>4. Análisis por categoría</h2><p class="txt">Importes mensuales en euros (redondeados) por categoría. Los totales y porcentajes incluyen céntimos.</p>${matrix("Gasto", "Gastos por categoría y mes")}${matrix("Ingreso", "Ingresos por categoría y mes")}</section>`;
+  h += `<section class="ancha"><h2>4. Categorías</h2><p class="txt">Importes mensuales en euros (redondeados) por categoría. Los totales y porcentajes incluyen céntimos.</p>${matrix("Gasto", "Gastos por categoría y mes")}${matrix("Ingreso", "Ingresos por categoría y mes")}</section>`;
   const bk = E.banks(y);
-  h += `<section class="ancha"><h2>5. Bancos</h2><p class="txt">Movimientos brutos de cada cuenta (incluidos los traspasos entre cuentas) y saldo al cierre de cada mes.</p>
+  h += `<section class="ancha"><h2>5. Cuentas</h2><p class="txt">Movimientos brutos de cada cuenta (incluidos los traspasos entre cuentas) y saldo al cierre de cada mes.</p>
     ${table([{ t: "Cuenta" }, { t: "Tipo" }, { t: "Estado" }, { t: "Saldo 01/01", r: 1 }, { t: "Entradas", r: 1 }, { t: "Salidas", r: 1 }, { t: "Saldo", r: 1 }, { t: "Variación", r: 1 }, { t: "Mov.", r: 1 }],
       bk.map((r) => tr([esc(r.nombre), esc(r.tipoCuenta), esc(r.estado), { v: eur(r.ini), c: "r" }, { v: eur(r.ent), c: "r" }, { v: eur(r.sal), c: "r" }, { v: eur(r.fin), c: "r" }, { v: seur(r.fin - r.ini), c: "r " + sg(r.fin - r.ini) }, { v: r.n, c: "r" }])),
       tr(["Total", "", "", { v: eur(bk.reduce((s, r) => s + r.ini, 0)), c: "r" }, { v: eur(bk.reduce((s, r) => s + r.ent, 0)), c: "r" }, { v: eur(bk.reduce((s, r) => s + r.sal, 0)), c: "r" }, { v: eur(bk.reduce((s, r) => s + r.fin, 0)), c: "r" }, "", ""], "tot"))}
@@ -98,7 +98,7 @@ export function economicReport({ y, registro = true, salida }) {
       ${table([{ t: "Valoración" }, { t: "Valor", r: 1 }, { t: "Aportado", r: 1 }, { t: "Ganancia", r: 1 }], b.historial.slice(-15).reverse().map((v) => tr([fdate(v.fecha) + " " + esc(v.hora || ""), { v: eur(v.valor), c: "r" }, { v: eur(v.aportado), c: "r" }, { v: seur(v.resultado), c: "r " + sg(v.resultado) }])))}`).join("") : `<p class="txt">No hay cuentas de corretaje.</p>`}</section>`;
   const stc = { Óptimo: "ch-ok", Vigilar: "ch-w", Crítico: "ch-c", Informativo: "ch-i", Media: "ch-i", "Sin datos": "" };
   const fv = (r) => (r.v == null || !isFinite(r.v) ? "—" : { pct: pc(r.v), pct2: pc(r.v, 2), spct: pct(r.v, 1), x: r.v.toFixed(2).replace(".", ",") + "x", eur: eur(r.v), int: Math.round(r.v).toLocaleString("es-ES"), meses: r.v.toFixed(1).replace(".", ",") + " meses", dias: Math.round(r.v) + " días" }[r.fmt]);
-  h += `<section><h2>8. Indicadores</h2><p class="txt">Índice de salud financiera: <b>${K.salud == null ? "—" : Math.round(K.salud * 100) + " %"}</b> (óptimo = 1, vigilar = 0,5, crítico = 0, sobre los indicadores con objetivo).</p>
+  h += `<section><h2>8. Salud financiera</h2><p class="txt">Índice de salud financiera: <b>${K.salud == null ? "—" : Math.round(K.salud * 100) + " %"}</b> (óptimo = 1, vigilar = 0,5, crítico = 0, sobre los indicadores con objetivo).</p>
     ${table([{ t: "Cód." }, { t: "Indicador" }, { t: "Valor", r: 1 }, { t: "Referencia" }, { t: "Estado" }], K.rows.map((r) => (r.head ? tr([`<b>${r.code}</b>`, `<b>${r.name}</b>`, "", "", ""], "dh") : tr([r.code, esc(r.name), { v: fv(r), c: "r" }, `<span class="nota">${esc(r.ref)}</span>`, `<span class="chip ${stc[r.st]}">${r.st === "Media" ? (r.pp >= 0 ? "+" : "") + r.pp.toFixed(1).replace(".", ",") + " pp" : r.st}</span>`]))))}</section>`;
   if (registro) {
     const sal = new Map(); for (const c of S.cat.cuentas) for (const x of E.history(c.nombre)) sal.set(x.id, x.saldo);
@@ -110,7 +110,7 @@ export function economicReport({ y, registro = true, salida }) {
       for (const d of days) { const dx = mx.filter((x) => x.fecha === d); const net = dx.reduce((s, x) => s + (x.pat !== "Sin efecto" ? x.flow : 0), 0);
         rows.push(tr([fdate(d), `${dx.length} movimiento${dx.length > 1 ? "s" : ""}`, "", "", "", { v: net ? seur(net) : "", c: "r" }, ""], "dh"));
         dx.forEach((x) => rows.push(tr([esc(x.hora || ""), esc(x.r.titulo || x.concepto), esc(x.concepto), esc(x.cuenta), esc(x.tr), { v: seur(x.flow), c: "r " + (x.pat === "Sin efecto" ? "gris" : sg(x.flow)) }, { v: eur(sal.get(x.id)), c: "r" }]))); } }
-    h += `<section><h2>9. Registro contable completo ${y}</h2><p class="txt">Todos los movimientos del año, agrupados por mes y por día. El importe lleva signo según su efecto en la cuenta; en gris, los no procesables (traspasos y ajustes), que no cuentan como ingreso ni gasto. «Saldo» es el de la cuenta tras cada movimiento.</p>
+    h += `<section><h2>9. Registro completo ${y}</h2><p class="txt">Todos los movimientos del año, agrupados por mes y por día. El importe lleva signo según su efecto en la cuenta; en gris, los no procesables (traspasos y ajustes), que no cuentan como ingreso ni gasto. «Saldo» es el de la cuenta tras cada movimiento.</p>
       ${table([{ t: "Hora" }, { t: "Título" }, { t: "Concepto" }, { t: "Cuenta" }, { t: "Transacción" }, { t: "Importe", r: 1 }, { t: "Saldo", r: 1 }], rows)}</section>`;
   }
   return openPrint(`Informe económico ${y}`, h, salida);
@@ -132,7 +132,7 @@ export function journalReport({ desde, hasta, partes, salida }) {
   return openPrint(`Diario del sistema ${fdate(desde)}–${fdate(hasta)}`, h, salida);
 }
 export function journalEvents() {
-  // Solo eventos con fecha válida (un evento dañado no debe romper el Diario ni Ajustes › Sincronización)
+  // Solo eventos con fecha válida (un evento dañado no debe romper el Diario ni Ajustes › Sincronización y diario)
   return S.recs.filter((r) => r.tipo === "diario" && !r.anulado && Array.isArray(r.items)).flatMap((r) => r.items.filter((it) => it && typeof it.t === "string" && typeof it.k === "string")
     .map((it) => ({ ...it, devName: r.dev || "", devKind: r.devKind || "", devId: r.devId }))).sort((a, b) => b.t.localeCompare(a.t));
 }

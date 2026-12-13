@@ -1,6 +1,6 @@
 import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, mountTable, opt, sgn, OK, RED, MES3, yearOpts, subtabs, modal, estadoChip, chip } from "../ui.js";
+import { card, kpi, mountTable, opt, sgn, OK, RED, MES3, yearOpts, cabecera, modal, estadoChip, chip } from "../ui.js";
 import { combo, donut, PIE } from "../charts.js";
 import { LISTAS } from "../db.js";
 import { patrimonioReal, descargarIPC } from "../inflacion.js";
@@ -12,7 +12,7 @@ const A = { dim: "categoria", trans: "Gasto", y: new Date().getFullYear(), cuent
 const years = () => [...new Set(S.E.L.map((x) => x.y))];
 export function renderAnalisis(view, sub = "general") {
   { const a = new Date().getFullYear(); if (a !== A0) { if (A.y === A0) A.y = a; if (BK.y === A0) BK.y = a; A0 = a; } }
-  const head = `<div class="pagehead"><h1>Análisis</h1></div>${subtabs("analisis", [["general", "Análisis general"], ["bancos", "Bancos"], ["patrimonio", "Patrimonio"]], sub)}`;
+  const head = cabecera({ general: "Categorías", bancos: "Cuentas", patrimonio: "Patrimonio" }[sub] || "Análisis");
   if (sub === "bancos") return bancos(view, head); if (sub === "patrimonio") return patrimonio(view, head); return general(view, head);
 }
 function general(view, head) {
@@ -176,7 +176,7 @@ function patrimonio(view, head) {
 function realCard(el, view, head) {
   const E = S.E, I = S.cat.ajustes.ipc || {}, anual = S.cat.ajustes.indicadores?.ipc ?? 0, R = patrimonioReal(E, I, anual, 36);
   const ref = `${MESES[+R.ref.slice(5) - 1].toLowerCase()} de ${R.ref.slice(0, 4)}`;
-  el.innerHTML = `${R.estimado ? `<p class="banner warn">Estimación: no se ha descargado la serie del IPC, así que se supone una inflación constante del ${pc(anual, 1)} anual (el IPC de Indicadores). Descargue la serie del INE para usar la inflación real de cada mes.</p>` : ""}
+  el.innerHTML = `${R.estimado ? `<p class="banner warn">Estimación: no se ha descargado la serie del IPC, así que se supone una inflación constante del ${pc(anual, 1)} anual (el IPC de Análisis › Salud financiera). Descargue la serie del INE para usar la inflación real de cada mes.</p>` : ""}
     <div class="grid kpis k4">${kpi("Patrimonio hoy", eur(R.pts[R.pts.length - 1].nominal), `En euros de ${ref}`)}
       ${kpi("Variación nominal (12 meses)", R.varNom12 == null ? "—" : pct(R.varNom12, 1), R.hace12 ? `Desde ${eur(R.hace12.nominal)}` : "", sgn(R.varNom12))}
       ${kpi("Variación real (12 meses)", R.varReal12 == null ? "—" : pct(R.varReal12, 1), "Descontada la inflación", sgn(R.varReal12), "#003C32")}

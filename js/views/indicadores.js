@@ -1,6 +1,6 @@
 import { $, esc, eur, pc, num, round2 } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, opt, yearOpts, OK, RED, toast } from "../ui.js";
+import { card, kpi, opt, yearOpts, OK, RED, toast, cabecera } from "../ui.js";
 import { SRC } from "../kpis.js";
 import { kpisFor } from "./home.js";
 import { PROVINCIAS, ipcPorProvincia } from "../indices.js";
@@ -14,7 +14,7 @@ const stc = { Óptimo: "i", Vigilar: "w", Crítico: "g", Informativo: "s", Media
 export function renderIndicadores(view) {
   const P = S.cat.ajustes.indicadores, K = kpisFor(Y), years = [...new Set(S.E.L.map((x) => x.y))];
   const tipos = S.cat.clasif.tipoOp.map((t) => t.nombre);
-  view.innerHTML = `<div class="pagehead"><h1>Indicadores (KPI)</h1></div>
+  view.innerHTML = `${cabecera("Salud financiera")}
   <div class="card"><div class="filters f6">
     <label class="sel">Año <select id="k-y">${yearOpts(years, Y)}</select></label>
     <label class="sel">Su edad (opcional) <input data-p="edad" inputmode="numeric" value="${esc(P.edad ?? "")}"></label>

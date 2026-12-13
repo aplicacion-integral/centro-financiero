@@ -1,6 +1,6 @@
 import { $, esc, fdate, today, fechaCompleta } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, kpi, mountTable, opt, chip, modal, closeModal, toast, OK, RED } from "../ui.js";
+import { card, kpi, mountTable, opt, chip, modal, closeModal, toast, cabecera, OK, RED } from "../ui.js";
 import { journalEvents, journalReport } from "../report.js";
 
 const D = { tipo: "todo", desde: "", hasta: "", dev: "" };
@@ -31,7 +31,7 @@ export function renderDiario(view) {
   if (D.dev) ev = ev.filter((e) => e.devId === D.dev);
   const devs = [...new Map(all.map((e) => [e.devId, `${e.devName || "Dispositivo"} · ${(e.devKind || "").split(" · ")[0]}`])).entries()];
   const ses = ev.filter((e) => e.k === "sesion");
-  view.innerHTML = `<div class="pagehead"><h1>Diario del sistema</h1><button class="pri" id="d-pdf">Descargar informe PDF</button></div>
+  view.innerHTML = `${cabecera("Diario del sistema", `<button class="pri" id="d-pdf">Descargar informe PDF</button>`)}
   <div class="card filtros"><div class="filters f4">
     <label class="sel">Ver <select id="d-t">${opt(TIPOS, D.tipo)}</select></label>
     <label class="sel">Desde <input type="date" id="d-d" value="${esc(D.desde)}"></label><label class="sel">Hasta <input type="date" id="d-h" value="${esc(D.hasta)}"></label>
