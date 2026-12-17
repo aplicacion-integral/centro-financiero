@@ -1,6 +1,6 @@
 // Preferencias de presentación de este dispositivo, aplicadas antes del primer pintado (script clásico en <head>):
 // · Tema: «auto» (sigue el modo claro u oscuro del sistema), «claro» u «oscuro».
-// · Modo discreto: difumina importes, gráficos y los dibujos del menú (como el ojo de las apps bancarias).
+// · Modo discreto: difumina importes, gráficos y las gráficas con datos del menú principal (evolución del patrimonio y anillo del mes), como el ojo de las apps bancarias.
 // Se guardan en localStorage: son de cada dispositivo y no se sincronizan.
 (function () {
   // La aplicación no se deja incrustar en páginas ajenas (clickjacking): GitHub Pages no permite la cabecera X-Frame-Options

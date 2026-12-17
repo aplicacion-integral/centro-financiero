@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { $, $$, esc, uid, testToken } from "./util.js";
+import { $, $$, esc, uid, testToken, plural } from "./util.js";
 import { store } from "./store.js";
 import { auth } from "./auth.js";
 import { readTables } from "./xlsx.js";
@@ -33,6 +33,7 @@ import { renderDatos } from "./views/basedatos.js";
 import { renderAjustes } from "./views/ajustes.js";
 import { renderDiario } from "./views/diario.js";
 import { initLog, logEvent } from "./log.js";
+import { iniciarTirar } from "./tirar.js";
 import { economicReport, journalReport } from "./report.js";
 import { enviarInforme } from "./correo.js";
 import { eur, round2, stamp } from "./util.js";
@@ -116,7 +117,7 @@ function verApartados() {
 function pintarAvisoSeguro() {
   let b = document.getElementById("cf-seguro");
   if (!S.apartados.length || S.fallo) { b?.remove(); return; }
-  if (!b) { b = document.createElement("div"); b.id = "cf-seguro"; b.className = "banner warn"; b.setAttribute("role", "alert"); view().before(b); }
+  if (!b) { b = document.createElement("div"); b.id = "cf-seguro"; b.className = "banner warn"; b.setAttribute("role", "alert"); (document.getElementById("cf-sesion") || view()).before(b); }
   b.innerHTML = `<b>Modo seguro:</b> se ha${S.apartados.length === 1 ? "" : "n"} apartado ${S.apartados.length} registro${S.apartados.length === 1 ? "" : "s"} dañado${S.apartados.length === 1 ? "" : "s"} que no se usa${S.apartados.length === 1 ? "" : "n"} en los cálculos. <button class="mini" id="cf-seguro-ver">Ver y resolver</button>`;
   b.querySelector("#cf-seguro-ver").onclick = verApartados;
 }
@@ -157,6 +158,8 @@ function activity(recs) {
 // conservarMod: al restaurar una copia se mantiene la fecha de modificación de cada registro (si no, lo restaurado pasaría
 // a ser «lo más reciente» y pisaría en la fusión los cambios posteriores hechos en otros dispositivos)
 async function save(recs, { log = true, conservarMod = false } = {}) {
+  // Otra pestaña ha cambiado de cuenta: no se escribe en los datos ni en la cola de la otra cuenta (S2-02)
+  if (S.owner && ((await store.getMeta("owner")) || null) !== S.owner) { toast("La sesión ha cambiado de cuenta en otra pestaña: se recarga la aplicación."); location.reload(); throw Object.assign(new Error("cuenta cambiada"), { avisado: true }); }
   try {
     const now = new Date().toISOString(), dev = (await store.getMeta("device")) || "dispositivo";
     recs = [].concat(recs).map((r) => ({ ...r, mod: conservarMod && typeof r.mod === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(r.mod) && Date.parse(r.mod) <= Date.now() ? r.mod : now, dev, creado: r.creado || now }));
@@ -241,11 +244,11 @@ window.addEventListener("modalcerrado", () => { if (S.pendienteRender) { S.pendi
 function anotar(tab = "movimiento") { modal("Nueva anotación", `<div id="fm-c"></div>`, { small: true, onMount: (d) => renderForm(d.querySelector("#fm-c"), null, tab, { modal: true }) }); }
 function editar(id) { const r = S.recs.find((x) => x.id === id); if (!r) return toast("La anotación no existe.");
   modal("Editar anotación", `<div id="fm-c"></div>`, { small: true, onMount: (d) => renderForm(d.querySelector("#fm-c"), id, null, { modal: true }) }); }
-Object.assign(ctx, { anotar, editar, enviarCorreo, cerrarEjercicio, logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
+Object.assign(ctx, { reconectar: (o) => reconectar(o), anotar, editar, enviarCorreo, cerrarEjercicio, logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
 
 async function logout() {
   const pend = [...S.pending].filter((id) => !id.startsWith("log-")).length;
-  if (pend && !confirm(`Hay ${pend} anotaciones sin enviar a OneDrive que se perderán si cierra la sesión ahora. ¿Cerrar igualmente?`)) return;
+  if (pend && !confirm(`Hay ${pend === 1 ? "1 anotación sin enviar a OneDrive que se perderá" : `${pend} anotaciones sin enviar a OneDrive que se perderán`} si cierra la sesión ahora. ¿Cerrar igualmente?`)) return;
   if (!pend && !confirm("Se cerrará la sesión y se borrarán los datos guardados en este dispositivo (siguen en su OneDrive). ¿Continuar?")) return;
   await auth.logout(); await store.clearAll();
   // También se borra lo que queda en el almacenamiento del navegador (borradores, última pantalla, avisos descartados…),
@@ -290,28 +293,47 @@ function shell() {
   $("#scrim").onclick = () => document.body.classList.remove("navopen");
   window.addEventListener("hashchange", () => { document.body.classList.remove("navopen"); render(); });
   window.addEventListener("online", () => scheduleSync(200)); window.addEventListener("offline", paintSync);
-  // Ojo: modo discreto (difumina importes, gráficos y los dibujos del menú). Se recuerda en este dispositivo.
+  // Ojo: modo discreto (difumina importes, gráficos y las gráficas con datos del menú principal). Se recuerda en este dispositivo.
   const ojo = () => { const on = !!window.cfPrefs?.discreto(), e = $("#eyebtn"); e.setAttribute("aria-pressed", on); e.title = on ? "Mostrar importes" : "Ocultar importes";
     e.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${on ? '<path d="M3 3l18 18"/>' : ""}</svg>`; };
   $("#bellbtn").onclick = () => { location.hash = "#/inicio/avisos"; };
   ojo(); $("#eyebtn").onclick = () => { window.cfPrefs?.setDiscreto(!window.cfPrefs.discreto()); ojo(); toast(window.cfPrefs.discreto() ? "Importes ocultos. Pulse el ojo para mostrarlos." : "Importes visibles"); };
   window.addEventListener("cf-prefs", ojo);
-  $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout") auth.login(auth.account()?.user); else syncNow().then(afterSync); });
+  $("#syncbtn").addEventListener("click", () => { if (S.sync.state === "signedout" || (!S.demo && auth.caducada())) reconectar(); else syncNow().then(afterSync); });
   // Solo se vuelve a dibujar el registro si cambia entre vista de tabla y de lista (no con cada cambio de tamaño)
   let rt, ancho = window.innerWidth >= 760; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const w = window.innerWidth >= 760; if (w !== ancho) { ancho = w; const q = route(); if (q.r === "movimientos" && pestanaDe(q.r, q.a) === "registro") render(); } }, 300); });
   // «＋ Anotar» de la barra inferior del móvil y «＋ Nueva anotación» de la barra lateral abren la ventana emergente
   document.addEventListener("click", (e) => { const a = e.target.closest('#bottom a[data-k="anotar"], #nav-new'); if (a) { e.preventDefault(); document.body.classList.remove("navopen"); anotar(); } });
+}
+// Volver a conectar con Microsoft tras caducar la sesión: a nivel superior, con prompt=none y la cuenta conocida (login_hint),
+// para que vuelva sin pedir nada si la sesión de Microsoft sigue viva. Los datos y la cola de cambios no se tocan.
+function reconectar({ auto = false } = {}) {
+  const hint = auth.account()?.user || "";
+  if (auto) try { localStorage.setItem("cf-recon-auto", String(Date.now())); } catch {}
+  return auth.login(hint, [], { silencioso: !!hint, auto });
+}
+// Aviso fijo mientras la sesión esté caducada
+function pintarAvisoSesion() {
+  let b = document.getElementById("cf-sesion");
+  const ver = !S.demo && auth.configured() && (S.sync.state === "signedout" || auth.caducada()) && !document.body.classList.contains("info-on");
+  if (!ver) { b?.remove(); return; }
+  const n = [...S.pending].filter((id) => !id.startsWith("log-")).length;
+  if (!b) { b = document.createElement("div"); b.id = "cf-sesion"; b.className = "banner warn"; b.setAttribute("role", "alert"); view().before(b); }
+  b.innerHTML = `<strong>La sesión con Microsoft ha caducado</strong> (dura 24 h por norma de Microsoft). ${n === 1 ? "Su cambio pendiente está guardado en este dispositivo y se enviará" : n ? `Sus ${n} cambios pendientes están guardados en este dispositivo y se enviarán` : "Sus datos están guardados en este dispositivo y se sincronizarán"} al volver a conectar. <button class="mini pri" id="cf-sesion-btn" type="button">Volver a conectar</button>`;
+  b.querySelector("#cf-sesion-btn").onclick = () => reconectar();
 }
 function paintSync() {
   const b = $("#syncbtn"); if (!b) return; const n = [...S.pending].filter((id) => !id.startsWith("log-")).length;
   let cls = "ok", txt = "Sincronizado";
   const renovar = "Volver a entrar";
   if (S.demo) { cls = "demo"; txt = "Demostración"; }
+  else if (auth.configured() && auth.caducada() && !testToken()) { cls = "warn"; txt = renovar; }
   else if (!auth.configured() || (!auth.signedIn() && !testToken())) { cls = "off"; txt = n ? `Sin conectar · ${n}` : "Sin conectar"; }
   else if (!navigator.onLine) { cls = "off"; txt = n ? `Sin conexión · ${n} pendiente${n > 1 ? "s" : ""}` : "Sin conexión"; }
   else if (S.sync.state === "syncing") { cls = "busy"; txt = "Sincronizando…"; } else if (S.sync.state === "signedout") { cls = "warn"; txt = renovar; }
   else if (S.sync.state === "error") { cls = "warn"; txt = "Error · reintentar"; } else if (n) { cls = "warn"; txt = `${n} pendiente${n > 1 ? "s" : ""}`; }
   b.className = "sync " + cls; b.innerHTML = `<i></i><span>${txt}</span>`; b.title = S.sync.error || "";
+  pintarAvisoSesion();
   paintFoot(cls, txt);
 }
 // Cabecera: usuario conectado y su estado (bajo los botones de la derecha) y versión (bajo el logotipo)
@@ -500,16 +522,47 @@ const continuidad = { MAX: 30 * 60000,
 // Un fallo que nadie captura (p. ej., IndexedDB rechaza una escritura) se avisa y se anota en el diario, en lugar de perderse.
 window.addEventListener("unhandledrejection", (ev) => { const e = ev.reason; if (e?.avisado) { ev.preventDefault(); return; } if (e?.cancelled) return;
   const msg = String(e?.message || e || "error desconocido").slice(0, 300); toast("Se ha producido un error: " + msg); try { logEvent("error", { error: msg }); } catch {} });
+// ------------------------------------------------------------------ cambio de cuenta (S2-01 y S2-02)
+// Al entrar otra cuenta se borran los datos locales de la anterior (siguen en su nube), conservando el token nuevo, y se avisa
+// a las demás pestañas para que se recarguen y no sigan guardando ni subiendo con la cuenta anterior.
+const canal = "BroadcastChannel" in window ? new BroadcastChannel("cf-sesion") : null;
+canal && (canal.onmessage = (e) => { if (e.data?.tipo === "cuenta" && e.data.owner !== S.owner) location.reload(); });
+async function cambiarDeCuenta(tokNuevo) { const t = tokNuevo || (await store.getMeta("token")); await store.clearAll(); if (t) await auth.setToken(t); }
+// Ha entrado otra cuenta y hay cambios de la anterior sin enviar: por defecto no se pierde nada
+function preguntarCambioCuenta({ anterior, nuevo, pend, me }) {
+  const a = esc(anterior?.user || "la cuenta anterior"), n = esc(nuevo?.account?.user || "otra cuenta");
+  modal("Ha entrado con otra cuenta", `<p>Ha entrado con <b>${n}</b>, pero en este dispositivo hay <b>${pend === 1 ? "1 cambio sin enviar" : `${pend} cambios sin enviar`}</b> de <b>${a}</b>, que todavía no ${pend === 1 ? "está" : "están"} en ningún OneDrive.</p>
+    <p class="hint">Mientras no elija, no se borra nada y se sigue trabajando con ${a} (sin sincronizar).</p>
+    <div class="btns"><button id="cc-copia">Descargar copia de seguridad</button><button class="pri" id="cc-ant">Volver a entrar con ${a}</button></div>
+    <hr><p class="hint">Si descarta, ${pend === 1 ? "el cambio pendiente se borrará" : `los ${pend} cambios pendientes se borrarán`} de este dispositivo y se cargarán los datos de ${n}. Descargue antes la copia si ${pend === 1 ? "lo" : "los"} quiere conservar.</p>
+    <div class="btns"><button class="danger" id="cc-desc">Descartar los cambios y continuar con ${n}</button></div>`,
+  { onMount: (d) => {
+    d.querySelector("#cc-copia").onclick = exportarTodo;
+    d.querySelector("#cc-ant").onclick = () => { closeModal(); auth.login(anterior?.user || "", [], { silencioso: !!anterior?.user }); };
+    d.querySelector("#cc-desc").onclick = async () => { closeModal(); await cambiarDeCuenta(nuevo); await store.setMeta("owner", me); canal?.postMessage({ tipo: "cuenta", owner: me });
+      logEvent("actividad", { accion: "Cambio de cuenta", desc: `${pend} ${plural(pend, "cambio pendiente", "cambios pendientes")} de la cuenta anterior ${plural(pend, "descartado", "descartados")}` }); location.reload(); };
+  } });
+}
 // ------------------------------------------------------------------ arranque
 (async function boot() {
-  shell();
+  shell(); iniciarTirar();
   let loggedIn = null;
-  try { await auth.load(); const t = await auth.handleRedirect(); if (t) { loggedIn = t.account?.user || "";
+  const vueltaMs = /[?&](code|error)=/.test(location.search);   // esta carga es la vuelta de Microsoft: nunca se reintenta sola
+  let autoFallido = false, cambio = null;
+  try { await auth.load(); const anterior = auth.account(); const t = await auth.handleRedirect();
+    // El intento silencioso no ha podido: si lo pidió el usuario, se repite una vez con la selección de cuenta; si fue automático, queda el aviso
+    if (t && "repetir" in t) { if (t.repetir) { await auth.login(t.hint, t.extra, { seleccionar: true }); return; } autoFallido = true; }
+    else if (t) { loggedIn = t.account?.user || "";
       // Si entra otra cuenta en este navegador, se borran los datos locales de la anterior (siguen a salvo en su nube)
       const owner = await store.getMeta("owner"), me = t.account?.id || loggedIn;
-      if (owner && owner !== me) { const guardar = {}; for (const k of ["token"]) guardar[k] = await store.getMeta(k); await store.clearAll(); for (const [k, v] of Object.entries(guardar)) if (v != null) await store.setMeta(k, v); toast("Se ha cambiado de cuenta: se han cargado los datos de la nueva cuenta."); }
-      await store.setMeta("owner", me); if (!(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); } }
+      // Con cambios sin enviar de la cuenta anterior no se borra nada (S2-01): la pestaña sigue con la cuenta anterior (sesión
+      // caducada, sin subir nada) y se pregunta qué hacer en una ventana de la aplicación. El token nuevo solo queda en memoria.
+      const pend = owner && owner !== me ? (await store.outbox()).filter((o) => !String(o.id).startsWith("log-")).length : 0;
+      if (pend) { cambio = { anterior, nuevo: await store.getMeta("token"), pend, me }; await auth.setToken({ access_token: null, refresh_token: null, exp: 0, account: anterior }); loggedIn = null; }
+      else { if (owner && owner !== me) { await cambiarDeCuenta(); canal?.postMessage({ tipo: "cuenta", owner: me }); toast("Se ha cambiado de cuenta: se han cargado los datos de la nueva cuenta."); }
+      await store.setMeta("owner", me); if (!(await store.getMeta("device"))) await store.setMeta("device", /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Móvil" : "Ordenador"); } } }
   catch (e) { toast("Inicio de sesión: " + String(e.message).slice(0, 300)); }
+  S.owner = (await store.getMeta("owner")) || null;   // cuenta con la que trabaja esta pestaña (S2-02)
   await store.delMeta("catalog"); await store.delMeta("excel");
   // Al abrir la aplicación (o al volver de iniciar sesión) sin una sección concreta, se entra por el menú
   // Continuidad: si el sistema cerró la aplicación en segundo plano hace poco (menos de 30 minutos), se vuelve a la
@@ -520,6 +573,7 @@ window.addEventListener("unhandledrejection", (ev) => { const e = ev.reason; if 
   // Pase lo que pase al leer los datos, la bienvenida animada se cierra y se muestra algo (en el peor caso, el modo seguro)
   try { await reload(); } catch (e) { console.error(e); S.fallo = e; if (!S.cat) try { const r0 = construir([]); S.cat = r0.cat; S.E = r0.E; } catch {} }
   try { render(); } catch (e) { console.error(e); } window.cfSplash?.fin();
+  if (cambio) preguntarCambioCuenta(cambio);
   if (sinRuta && C.reciente && C.scroll) requestAnimationFrame(() => window.scrollTo(0, C.scroll));
   // Una anotación que se estaba escribiendo cuando se cerró la aplicación se vuelve a abrir con lo escrito
   const Bo = leerBorrador(); if (!S.fallo && Bo?.modal && Date.now() - Bo.at < continuidad.MAX && S.cat && !S.cat.vacio) (Bo.id ? editar(Bo.id) : anotar(Bo.tab));
@@ -527,20 +581,38 @@ window.addEventListener("unhandledrejection", (ev) => { const e = ev.reason; if 
   await initLog(persistLog); if (loggedIn != null) logEvent("login", { cuenta: loggedIn });
   if (!S.demo && auth.configured() && auth.signedIn() && !auth.account()?.name)   // nombre de la cuenta para el pie y Ajustes
     nube.me().then((me) => auth.setAccount({ name: me.displayName, user: me.userPrincipalName || auth.account()?.user })).then(paintSync).catch(() => {});
-  if (!S.demo && auth.configured() && (auth.signedIn() || testToken())) {
-    if (S.cat?.vacio) view().innerHTML = card("", `<p>Conectando con ${auth.nube()} y descargando sus datos…</p>`);
+  if (!S.demo && auth.configured() && (auth.signedIn() || testToken() || auth.caducada())) {
+    if (S.cat?.vacio && !auth.caducada()) view().innerHTML = card("", `<p>Conectando con ${auth.nube()} y descargando sus datos…</p>`);
     const r = await syncNow(); await reload(); render(); if (r?.ok) afterSync({ ok: true });
-    if (!r.ok && S.cat?.vacio) view().innerHTML = card("No se pudo conectar", `<p>${esc(r.error || r.state)}</p><div class="btns"><button class="pri" id="reintentar">Reintentar</button></div>`), $("#reintentar") && ($("#reintentar").onclick = () => location.reload());
+    if (!r.ok && S.cat?.vacio && r.state !== "signedout") view().innerHTML = card("No se pudo conectar", `<p>${esc(r.error || r.state)}</p><div class="btns"><button class="pri" id="reintentar">Reintentar</button></div>`), $("#reintentar") && ($("#reintentar").onclick = () => location.reload());
+    // Sesión caducada al abrir: un único intento automático y silencioso (prompt=none) por apertura, nunca en la vuelta de
+    // Microsoft ni más de uno cada 15 minutos (sin bucles), y solo con conexión. Si Microsoft no devuelve la sesión sin pedir
+    // nada, se queda el aviso «Volver a conectar»; nunca se abre sola la pantalla de inicio de sesión.
+    let ultimo = 0; try { ultimo = +localStorage.getItem("cf-recon-auto") || 0; } catch {}
+    // S2-05: además, solo si hubo una sesión válida en los últimos 14 días (pasado ese tiempo lo normal es que Microsoft tampoco
+    // tenga la sesión abierta y el viaje sería en balde), con la aplicación a la vista y tras comprobar en 3 s que Microsoft
+    // responde (un portal cautivo o una red sin salida dejarían al usuario en una página de error en lugar de sus datos).
+    const sesionOk = +(await store.getMeta("sesionOk")) || 0, reciente = !sesionOk || Date.now() - sesionOk < 14 * 864e5;
+    if (auth.caducada() && !vueltaMs && !autoFallido && navigator.onLine && reciente && auth.account()?.user && Date.now() - ultimo > 15 * 60000 && document.visibilityState === "visible") {
+      const vivo = await Promise.race([fetch(`${CONFIG.AUTHORITY}/v2.0/.well-known/openid-configuration`, { cache: "no-store", credentials: "omit" }).then((r) => r.ok).catch(() => false), new Promise((ok) => setTimeout(() => ok(false), 3000))]);
+      if (vivo && document.visibilityState === "visible") { const b = document.getElementById("cf-sesion"); if (b) b.innerHTML = "<strong>Reconectando con Microsoft…</strong>";
+        await new Promise((ok) => setTimeout(ok, 400)); reconectar({ auto: true }); return; } }
   }
   // Si se acaba de conceder el permiso de correo, se completa el envío que lo pidió
   const cp = await store.getMeta("correoPendiente");
   if (cp) { await store.delMeta("correoPendiente"); if (loggedIn != null && Date.now() - cp.at < 15 * 60000 && S.cat && !S.cat.vacio) enviarCorreo(cp); }
   setInterval(() => { if (document.visibilityState === "visible") syncNow().then(afterSync); }, 120000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(300); });
+  // Al volver a primer plano: si la vuelta de Microsoft se completó en otra pestaña o ventana, se recoge la sesión nueva
+  document.addEventListener("visibilitychange", async () => { if (document.visibilityState !== "visible") return;
+    if (!S.demo && auth.caducada()) { const antes = auth.account()?.id; if (await auth.recargar()) {
+      // la sesión nueva es de otra cuenta (se entró con otra en otra pestaña): se recarga en vez de adoptarla (S2-02)
+      if (auth.account()?.id !== antes || ((await store.getMeta("owner")) || null) !== S.owner) { location.reload(); return; }
+      S.sync = { state: "idle" }; paintSync(); scheduleSync(100); return; } }
+    scheduleSync(300); });
   if ("serviceWorker" in navigator && !testToken() && (location.protocol === "https:" || location.hostname === "localhost")) {
     // Versión nueva: si la página acaba de abrirse se recarga sola; si ya se está usando, se avisa para no perder lo que se esté haciendo
     const habia = !!navigator.serviceWorker.controller, t0 = Date.now(); let recargada = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!habia || recargada) return;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!habia || recargada) return; S.versionNueva = true;   // «deslizar para actualizar» recarga entonces
       if (Date.now() - t0 < 8000) { recargada = true; location.reload(); return; }
       const b = document.createElement("div"); b.className = "banner"; b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:120px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.2)";
       b.innerHTML = 'Hay una versión nueva de la aplicación. <button class="pri" style="margin-left:8px;padding:6px 12px">Actualizar ahora</button>'; b.querySelector("button").onclick = () => location.reload(); document.body.appendChild(b); });

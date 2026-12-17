@@ -1,5 +1,14 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.28.0", f: "17/12/2026", t: "Valoraciones por importe, patrimonio en el informe, reconexión con OneDrive y menú renovado", items: [
+    "Corregido: anotar el precio o valor de un activo comprado solo por importe (p. ej. criptomonedas o activos del Excel) no cambiaba el valor del bróker ni el patrimonio. Ahora el formulario pide el valor de la posición en euros y se refleja en todas las pantallas desde su fecha.",
+    "Informe PDF: columna «Patrimonio total» en el registro diario (tras cada anotación y al cierre de cada día) y filas propias para las valoraciones.",
+    "OneDrive: cuando la sesión de Microsoft caduca (24 h por norma de Microsoft) la aplicación lo avisa y vuelve a conectar con un toque, o sola al abrir si la sesión de Microsoft sigue viva; los cambios pendientes no se pierden. Corregido que el botón de conectar no hiciera nada y que la vuelta de Microsoft en otra pestaña fallara.",
+    "Deslizar hacia abajo para actualizar en la aplicación instalada: sincroniza y vuelve a cargar la pantalla.",
+    "Menú: tarjeta «Este mes» con un quesito de ingresos, gastos y no procesables; la parte superior queda fija y solo se desplazan los paneles.",
+    "Modo discreto: solo difumina importes, porcentajes y gráficas con datos; los iconos y las ilustraciones se ven con normalidad.",
+    "Icono de la aplicación renovado con los colores actuales.",
+  ] },
   { v: "2.27.0", f: "13/12/2026", t: "Aplicación reorganizada en seis entradas; menú con ilustraciones a todo el panel", items: [
     "Estructura reducida: Inicio, Movimientos, Análisis, Planificar, Inversión y Ajustes, con sus pestañas. Se conserva toda la información y las direcciones antiguas redirigen solas a su nuevo sitio.",
     "Menú principal como portada: seis paneles (tres y tres) con la ilustración animada ocupando todo el panel, que se anima al pasar el ratón o al tocarlo, y fondo de gráficas lineales suaves que se desvanece hacia abajo.",

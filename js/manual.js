@@ -124,13 +124,14 @@ export const MANUAL = [
 <li><b>Ajustes</b> («Configurar y mantener»): General, Mis cuentas, Conceptos, Clasificaciones, Sincronización y diario, y Ayuda (manual, más información e historial de versiones).</li>
 </ul>
 <ul>
-<li><b>Menú principal</b>: la portada de la aplicación y el mapa de las seis entradas, con un panel por entrada (cada uno con su dibujo animado) y sus pestañas como filas. Incluye la búsqueda global, la opción de ordenar alfabéticamente y accesos rápidos («Nueva anotación», la última anotación y el patrimonio). El logotipo de la cabecera lleva siempre al menú principal. En Ajustes › General › Pantalla de inicio se elige si la aplicación se abre en el menú o en el resumen (Inicio).</li>
+<li><b>Menú principal</b>: la portada de la aplicación y el mapa de las seis entradas, con un panel por entrada (cada uno con su dibujo animado) y sus pestañas como filas. Arriba, una <b>zona fija</b> que no se mueve al desplazar (solo pasan los paneles por debajo) con la búsqueda global, la opción de ordenar alfabéticamente, «＋ Nueva anotación» y dos tarjetas: <b>«Este mes»</b> (ingresos, gastos y no procesables del mes en curso en un anillo, con el ahorro neto; cuenta el mes entero, también lo anotado con fecha futura dentro del mes, igual que Movimientos › Mes, a la que lleva al pulsarla) y el <b>patrimonio</b> con su evolución. El logotipo de la cabecera lleva siempre al menú principal. En Ajustes › General › Pantalla de inicio se elige si la aplicación se abre en el menú o en el resumen (Inicio).</li>
 <li><b>Barra lateral</b> (ordenador): «＋ Nueva anotación» y las seis entradas; bajo la entrada en la que se está aparecen sus pestañas.</li>
 <li><b>Barra inferior</b> (móvil): Inicio, Movimientos, <b>＋ Anotar</b>, Análisis y «Más». «Más» abre una hoja corta con el Menú principal, Planificar, Inversión, Ajustes y Ayuda.</li>
+<li><b>Deslizar para actualizar</b> (aplicación instalada en el móvil): con la pantalla arriba del todo, arrastre hacia abajo hasta que el indicador circular gire y suelte. Se sincroniza con OneDrive (si hay sesión y conexión) y se vuelve a mostrar la misma pantalla; si hay una versión nueva de la aplicación, se carga. No se activa en los carriles de pestañas, las tablas que se desplazan de lado, los campos de texto ni con una ventana abierta. En el navegador sigue el gesto propio del navegador, y siempre queda «Sincronizar ahora» (indicador de la cabecera).</li>
 <li><b>＋ Anotar</b>: desde cualquier pantalla se abre la ventana de nueva anotación (barra lateral en el ordenador, barra inferior en el móvil y «Nueva anotación» en el menú principal).</li>
 <li><b>Direcciones antiguas</b>: los enlaces guardados de versiones anteriores (por ejemplo, #/mes, #/diario o #/datos/cuentas) siguen funcionando y llevan a su sitio nuevo.</li>
 <li><b>Cabecera</b>: a la derecha, la <b>campana</b> de avisos (con el número de avisos importantes; abre Inicio › Avisos), el <b>ojo</b> (modo discreto) y el estado de la sincronización. Pulsando el estado se sincroniza manualmente.</li>
-<li><b>Modo discreto</b>: el ojo de la cabecera difumina los importes, los gráficos y los dibujos del menú principal, para poder usar la aplicación en público o enseñarla sin mostrar cifras. Se vuelve a pulsar para verlos. Se recuerda en cada dispositivo.</li>
+<li><b>Modo discreto</b>: el ojo de la cabecera difumina los importes, los gráficos y las gráficas con datos del menú principal (evolución del patrimonio y anillo del mes), para poder usar la aplicación en público o enseñarla sin mostrar cifras. Se vuelve a pulsar para verlos. Se recuerda en cada dispositivo.</li>
 <li><b>Tema claro u oscuro</b>: por defecto sigue el modo del móvil o del ordenador; se puede fijar en Ajustes › General › Apariencia.</li>
 <li><b>Segundo plano</b>: si cambia a otra aplicación, Centro Financiero sigue abierto mientras el sistema lo mantenga en memoria. Si el móvil o el navegador lo cierran para ahorrar memoria o batería (algo que ninguna aplicación web puede impedir), al volver en menos de 30 minutos se abre en la misma pantalla y posición, sin la animación de bienvenida, y una anotación que se estaba escribiendo reaparece con lo escrito.</li>
 <li><b>Pie de página</b>: usuario conectado y estado de la sesión, fecha y hora y versión.</li>
@@ -147,7 +148,12 @@ export const MANUAL = [
 <h3>Compra / venta</h3>
 <p>Operaciones con activos en una cuenta de corretaje: compra, venta parcial, venta total o dividendo. Se indican el activo (o se crea uno nuevo con «＋ Nuevo activo…»), los títulos, el precio por título, el importe (se calcula solo como títulos × precio) y las comisiones. La aplicación muestra el efectivo disponible del bróker y no permite comprar por encima de él ni vender más títulos de los que se tienen.</p>
 <h3>Precio / valoración</h3>
-<p>Registra el precio de un activo en una fecha y hora (para seguir su evolución) o el valor total de una cuenta de corretaje.</p>
+<p>Registra lo que vale un activo en una fecha y hora (para seguir su evolución) o el valor total de una cuenta de corretaje («Valor total de la cuenta»).</p>
+<ul>
+<li><b>Activos llevados por títulos</b> (sus compras se anotaron con el número de títulos): se indica el <b>precio por título</b> y el valor es títulos × precio.</li>
+<li><b>Activos llevados por importe</b> (compras anotadas solo en euros, como suele hacerse con las criptomonedas, o importadas del libro de Excel): se indica el <b>«Valor de la posición (€)»</b>, lo que vale ahora todo lo que tiene de ese activo. La vista previa lo resume, por ejemplo «Bitcoin vale 50,00 € · pierde 50,00 € (−50 %)».</li>
+</ul>
+<p>Desde esa fecha cambian el valor del bróker y el patrimonio en toda la aplicación; antes de ella, no. En «Compra / venta», los títulos son opcionales en los activos llevados por importe.</p>
 <h3>Adjuntos</h3>
 <p>Cualquier anotación puede llevar archivos adjuntos (tiques, facturas, contratos), hasta 25 MB cada uno. En el móvil aparece además «📷 Hacer foto», que abre la cámara. Las fotos se reducen automáticamente para ocupar menos. Los adjuntos se guardan en OneDrive junto a los datos.</p>
 <h3>Ejercicios cerrados</h3>
@@ -195,7 +201,7 @@ export const MANUAL = [
 <p>A la vista: los avisos importantes, los ingresos, gastos, ahorro neto (con la tasa de ahorro) y patrimonio del año elegido, el resumen del mes en curso y dos gráficos (ingresos, gastos y ahorro acumulado; evolución del patrimonio).</p>
 <p>En el plegable <b>«Resumen completo del año»</b>: la variación del patrimonio, el índice de salud financiera, las operaciones, el mes y el día de mayor gasto, las cuentas y suscripciones activas, el presupuesto del año siguiente, la tabla mes a mes, los gastos e ingresos por categoría, la regla 50/30/20 sobre los ingresos, los saldos por cuenta y los ocho conceptos con más gasto.</p>
 <h3>Informe PDF</h3>
-<p>«Informe PDF» genera el informe económico del año (opcionalmente con el registro de movimientos). Se abre en una ventana nueva; para guardarlo, elija «Guardar como PDF» en el destino de impresión. «✉ Enviar a mi correo» lo envía como archivo adjunto al correo de la cuenta de Microsoft con la que se ha iniciado sesión (la primera vez Microsoft pedirá permiso para enviar correo en su nombre).</p>
+<p>«Informe PDF» genera el informe económico del año (opcionalmente con el registro completo: movimientos, operaciones de inversión y valoraciones, por meses y días, con la columna <b>«Patrimonio total»</b> tras cada anotación y al cierre de cada día, para ver su evolución; las valoraciones llevan fila propia porque cambian el patrimonio sin mover dinero). Se abre en una ventana nueva; para guardarlo, elija «Guardar como PDF» en el destino de impresión. «✉ Enviar a mi correo» lo envía como archivo adjunto al correo de la cuenta de Microsoft con la que se ha iniciado sesión (la primera vez Microsoft pedirá permiso para enviar correo en su nombre).</p>
 <h3>Cierre del ejercicio</h3>
 <p>A partir de enero aparece la opción «Cerrar el ejercicio» del año anterior: anota los saldos a 31 de diciembre y agrupa los datos del año en un archivo anual en OneDrive. No se borra nada: el año sigue visible y comparable.</p>` },
 
@@ -322,6 +328,14 @@ export const MANUAL = [
 <p>Cada dispositivo guarda una copia local y la sincroniza con la carpeta de la aplicación en su OneDrive (OneDrive › Aplicaciones). Las anotaciones hechas sin conexión quedan «pendientes» y se envían al recuperarla. El estado se ve en la cabecera y en el pie de página.</p>
 <h3>Archivo</h3>
 <p>Para que la sincronización sea rápida, los datos se agrupan automáticamente en archivos: cada dos meses ya cerrados, en un paquete bimestral, y al cerrar el ejercicio, en un único archivo anual. La tarjeta «Archivo en OneDrive» (Ajustes › Sincronización y diario) muestra el estado y permite «Compactar ahora».</p>
+<h3>Por qué la sesión con Microsoft caduca cada 24 horas</h3>
+<p>La aplicación no tiene servidor ni clave secreta: entra en su OneDrive como una «aplicación de una sola página». Para este tipo de aplicaciones, Microsoft limita la renovación automática del acceso a <b>24 horas fijas</b> desde el último inicio de sesión, sin posibilidad de alargarlo (es una norma de Microsoft, no un ajuste de la aplicación). Pasado ese plazo hay que volver a pasar por la página de Microsoft.</p>
+<ul>
+<li><b>Normalmente no tiene que hacer nada</b>: al abrir la aplicación con la sesión caducada, se intenta una sola vez volver a conectar en silencio. Si su sesión de Microsoft sigue abierta en ese navegador o en el móvil, la aplicación va a Microsoft y vuelve en un momento, sin pedirle nada, y envía lo pendiente.</li>
+<li>Si no lo consigue, aparece arriba el aviso <b>«La sesión con Microsoft ha caducado · Volver a conectar»</b> (y la cabecera dice «Volver a entrar»). Al pulsarlo se vuelve a intentar sin pedir nada y, si Microsoft lo necesita, le muestra su pantalla para elegir la cuenta (y, si hace falta, la contraseña).</li>
+<li><b>No se pierde nada</b>: mientras tanto puede seguir anotando; los cambios se guardan en el dispositivo y se envían a OneDrive en cuanto vuelve a conectar.</li>
+<li>Con la aplicación instalada en el móvil, la vuelta de Microsoft puede abrirse en otra ventana o pestaña: el inicio de sesión se completa igual y, al volver a la aplicación, recoge la sesión nueva y sincroniza.</li>
+</ul>
 <h3>Problemas de conexión</h3>
 <ul>
 <li>«Sincronizar ahora» fuerza una sincronización.</li>
@@ -355,7 +369,7 @@ export const MANUAL = [
   { id: "problemas", t: "25. Solución de problemas", html: `
 <ul>
 <li><b>Se queda «Sincronizando…»</b>: compruebe la conexión y pulse el indicador de la cabecera. Si persiste, Ajustes › Sincronización y diario › «Restablecer conexión».</li>
-<li><b>«Volver a entrar»</b>: la sesión de Microsoft ha caducado; pulse el indicador de la cabecera para continuar. Lo anotado mientras tanto no se pierde.</li>
+<li><b>«Volver a entrar»</b>: la sesión con Microsoft ha caducado (dura 24 horas por norma de Microsoft, véase «Sincronización y archivo»). Pulse «Volver a conectar» en el aviso o el indicador de la cabecera. Lo anotado mientras tanto no se pierde.</li>
 <li><b>No veo los cambios de una versión nueva</b>: cierre y vuelva a abrir la aplicación o pulse «Actualizar ahora» cuando aparezca el aviso.</li>
 <li><b>El saldo de una cuenta no coincide con el banco</b>: revise el capital inicial de la cuenta y que todos los traspasos tengan sus dos filas.</li>
 <li><b>El euríbor o el IPC no se actualizan en línea</b>: el servicio oficial puede no responder en ese momento; se mantiene el último valor y se puede indicar a mano.</li>

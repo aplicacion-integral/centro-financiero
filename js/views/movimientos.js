@@ -1,4 +1,4 @@
-import { fechaCompleta, $, $$, esc, eur, seur, fdate, stamp, MESES, today } from "../util.js";
+import { fechaCompleta, $, $$, esc, eur, seur, fdate, stamp, MESES, today, plural } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { card, mountTable, opt, chip, sgn, OK, RED, avisoChip, kpi, toast, cabecera } from "../ui.js";
 
@@ -119,7 +119,7 @@ export function renderMovs(view) {
     const ids = new Set(SEL), grupos = new Set(S.recs.filter((x) => x.tipo === "registro" && x.grupo && ids.has(x.id)).map((x) => x.grupo));
     for (const r of S.recs) if (r.tipo === "registro" && r.grupo && grupos.has(r.grupo)) ids.add(r.id);
     const recs = S.recs.filter((r) => ids.has(r.id) && !r.anulado), extra = recs.length - SEL.size;
-    if (!confirm(`¿Eliminar ${recs.length} anotación${recs.length === 1 ? "" : "es"}${extra > 0 ? ` (incluye ${extra} fila${extra === 1 ? "" : "s"} de traspasos cuya otra parte estaba seleccionada)` : ""}?\n\nDejarán de contar en los saldos, el patrimonio y los análisis.`)) return;
-    SEL.clear(); F.sel = false; await ctx.save(recs.map((r) => ({ ...r, anulado: true }))); toast(`${recs.length} anotación${recs.length === 1 ? "" : "es"} eliminada${recs.length === 1 ? "" : "s"}`);
+    if (!confirm(`¿Eliminar ${recs.length} ${plural(recs.length, "anotación", "anotaciones")}${extra > 0 ? ` (incluye ${extra} fila${extra === 1 ? "" : "s"} de traspasos cuya otra parte estaba seleccionada)` : ""}?\n\nDejarán de contar en los saldos, el patrimonio y los análisis.`)) return;
+    SEL.clear(); F.sel = false; await ctx.save(recs.map((r) => ({ ...r, anulado: true }))); toast(`${recs.length} ${plural(recs.length, "anotación eliminada", "anotaciones eliminadas")}`);
   });
 }

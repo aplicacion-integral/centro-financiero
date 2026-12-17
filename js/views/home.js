@@ -34,7 +34,7 @@ export function renderHome(view) {
   <h2 class="sec">Resumen de ${MESES[cm].toLowerCase()} ${now.getFullYear()}</h2>
   <div class="grid kpis k5">
     ${kpi("Ingresos", eur(M.ing), "", OK)}${kpi("Gastos", eur(M.gas), "", RED, "#D92D20")}${kpi("Ahorro neto del mes", seur(M.aho), M.ing > 0 ? "Tasa " + pc(M.aho / M.ing) : "", sgn(M.aho), "#73948E")}
-    ${kpi("Día con más gasto", M.dGas ? fdate(M.dGas.fecha) : "—", M.dGas ? eur(M.dGas.v) : "")}${kpi("Día con más operaciones", M.dOps ? fdate(M.dOps.fecha) : "—", M.dOps ? `${M.dOps.v} operaciones` : "")}
+    ${kpi("Día con más gasto", M.dGas ? fdate(M.dGas.fecha) : "—", M.dGas ? eur(M.dGas.v) : "")}${kpi("Día con más operaciones", M.dOps ? fdate(M.dOps.fecha) : "—", M.dOps ? `${M.dOps.v} ${M.dOps.v === 1 ? "operación" : "operaciones"}` : "")}
   </div>
   <h2 class="sec">Evolución · ${Y}</h2>
   <div class="grid two">

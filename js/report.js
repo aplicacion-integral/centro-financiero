@@ -1,5 +1,5 @@
 // Informes imprimibles (Guardar como PDF): informe económico completo y diario del sistema.
-import { esc, eur, seur, pct, pc, fdate, MESES } from "./util.js";
+import { esc, eur, seur, pct, pc, fdate, MESES, plural } from "./util.js";
 import { S } from "./ctx.js";
 import { staticCombo, staticDonut } from "./charts.js";
 import { computeKpis, SRC } from "./kpis.js";
@@ -24,6 +24,7 @@ table{width:100%;border-collapse:collapse;font-size:8.5pt;margin:2mm 0 4mm;font-
 th{background:#003C32;color:#fff;font-weight:600;text-align:left;padding:1.6mm 2mm;font-size:7.5pt;text-transform:uppercase}td{padding:1.3mm 2mm;border-bottom:.5px solid #DFE2E6;vertical-align:top}
 .r{text-align:right;white-space:nowrap}tr.tot td{font-weight:700;background:#F0F1F3;border-top:1.5px solid #003C32}tr.mh td{background:#003C32;color:#fff;font-weight:700;font-size:9pt}tr.dh td{background:#F0F1F3;font-weight:700;color:#003C32}
 .pos{color:#003C32}.neg{color:#D92D20}.gris{color:#55595E}
+.reg table{font-size:7.6pt}.reg th{font-size:6.8pt;padding:1.4mm 1.3mm}.reg td{padding:1mm 1.3mm}.reg td small{display:block;color:#55595E;font-size:6.6pt}.reg td:first-child{white-space:nowrap}.reg tr.mh td{font-size:8pt}
 .pchart{break-inside:avoid;margin:2mm 0 4mm}.pchart .legend{font-size:7.5pt;color:#55595E;margin-bottom:1mm}.lg{margin-right:4mm}.lg i,.pdonut i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:1.5mm}
 .pdonut{display:flex;gap:4mm;align-items:center;break-inside:avoid}.pdonut svg{width:38mm;height:38mm;flex:0 0 auto}.pdonut table{margin:0;flex:1;font-size:7.8pt}.pdonut td{padding:.8mm 1.2mm}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.chip{display:inline-block;padding:0 2mm;border-radius:6px;font-size:7.5pt;font-weight:700}
@@ -102,16 +103,27 @@ export function economicReport({ y, registro = true, salida }) {
     ${table([{ t: "Cód." }, { t: "Indicador" }, { t: "Valor", r: 1 }, { t: "Referencia" }, { t: "Estado" }], K.rows.map((r) => (r.head ? tr([`<b>${r.code}</b>`, `<b>${r.name}</b>`, "", "", ""], "dh") : tr([r.code, esc(r.name), { v: fv(r), c: "r" }, `<span class="nota">${esc(r.ref)}</span>`, `<span class="chip ${stc[r.st]}">${r.st === "Media" ? (r.pp >= 0 ? "+" : "") + r.pp.toFixed(1).replace(".", ",") + " pp" : r.st}</span>`]))))}</section>`;
   if (registro) {
     const sal = new Map(); for (const c of S.cat.cuentas) for (const x of E.history(c.nombre)) sal.set(x.id, x.saldo);
-    const xs = E.L.filter((x) => x.y === y); let rows = [];
-    for (let m = 0; m < 12; m++) { const mx = xs.filter((x) => x.m === m); if (!mx.length) continue;
-      const ing = mx.filter(E.isIng).reduce((s, x) => s + x.imp, 0), gas = mx.filter(E.isGas).reduce((s, x) => s + x.imp, 0);
-      rows.push(tr([{ v: `${MESES[m]} ${y} · ${mx.length} movimientos · ingresos ${eur(ing)} · gastos ${eur(gas)} · ahorro ${seur(ing - gas)}`, c: "" }, "", "", "", "", "", ""], "mh"));
-      const days = [...new Set(mx.map((x) => x.fecha))];
-      for (const d of days) { const dx = mx.filter((x) => x.fecha === d); const net = dx.reduce((s, x) => s + (x.pat !== "Sin efecto" ? x.flow : 0), 0);
-        rows.push(tr([fdate(d), `${dx.length} movimiento${dx.length > 1 ? "s" : ""}`, "", "", "", { v: net ? seur(net) : "", c: "r" }, ""], "dh"));
-        dx.forEach((x) => rows.push(tr([esc(x.hora || ""), esc(x.r.titulo || x.concepto), esc(x.concepto), esc(x.cuenta), esc(x.tr), { v: seur(x.flow), c: "r " + (x.pat === "Sin efecto" ? "gris" : sg(x.flow)) }, { v: eur(sal.get(x.id)), c: "r" }]))); } }
-    h += `<section><h2>9. Registro completo ${y}</h2><p class="txt">Todos los movimientos del año, agrupados por mes y por día. El importe lleva signo según su efecto en la cuenta; en gris, los no procesables (traspasos y ajustes), que no cuentan como ingreso ni gasto. «Saldo» es el de la cuenta tras cada movimiento.</p>
-      ${table([{ t: "Hora" }, { t: "Título" }, { t: "Concepto" }, { t: "Cuenta" }, { t: "Transacción" }, { t: "Importe", r: 1 }, { t: "Saldo", r: 1 }], rows)}</section>`;
+    // Cada día: movimientos, operaciones de inversión y valoraciones en el orden en que ocurrieron. «Patrimonio total» es el de
+    // después de cada anotación (E.patrimonioMovs, el mismo que la columna del Registro de la aplicación) y, en la cabecera del día,
+    // el del cierre del día (E.patrimonioDay). Las valoraciones llevan fila propia: cambian el patrimonio sin mover dinero.
+    const pat = E.patrimonioMovs(), sb = (c, st) => E.balanceAt(c, st);
+    const evs = [...E.L.filter((x) => x.y === y).map((x) => ({ k: "m", st: x.st, fecha: x.fecha, x })),
+      ...E.ops.filter((o) => (o.fecha || "").startsWith(y + "-")).map((o) => ({ k: "o", st: o.st, fecha: o.fecha, o })),
+      ...E.vals.filter((v) => (v.fecha || "").startsWith(y + "-")).map((v) => ({ k: "v", st: v.st, fecha: v.fecha, v }))].sort((a, b) => a.st - b.st);
+    const fila = (e) => { if (e.k === "m") { const x = e.x; return tr([esc(x.hora || ""), `${esc(x.r.titulo || x.concepto)}<small>${esc(x.concepto)}</small>`, esc(x.cuenta), esc(x.tr), { v: seur(x.flow), c: "r " + (x.pat === "Sin efecto" ? "gris" : sg(x.flow)) }, { v: eur(sal.get(x.id)), c: "r" }, { v: eur(pat.get(x.id)), c: "r" }]); }
+      if (e.k === "o") { const o = e.o, f = o.operacion === "Compra" ? -(o.importe + (o.comisiones || 0)) : o.importe - (o.comisiones || 0);
+        return tr([esc(o.hora || ""), `${esc(o.operacion)} · ${esc(o.activo)}<small>${o.unidades > 0 ? `${String(Math.round(o.unidades * 1e6) / 1e6).replace(".", ",")} títulos` : "Por importe"}${o.comisiones ? ` · comisiones ${eur(o.comisiones)}` : ""}</small>`, esc(o.cuenta), "Inversión", { v: seur(f), c: "r gris" }, { v: eur(sb(o.cuenta, o.st)), c: "r" }, { v: eur(pat.get(o.id)), c: "r" }]); }
+      const v = e.v, que = v.activo ? (v.precio != null && E.conTitulos(v.activo) ? `precio ${eur(v.precio)} por título` : `vale ${eur(v.valor ?? v.precio)}`) : `la cuenta vale ${eur(v.valor)}`;
+      return tr([esc(v.hora || ""), `Valoración · ${esc(v.activo || "Total de la cuenta")}<small>${que}</small>`, esc(v.cuenta), "Valoración", { v: "—", c: "r gris" }, { v: eur(sb(v.cuenta, v.st)), c: "r" }, { v: eur(pat.get(v.id)), c: "r" }]); };
+    const rows = [];
+    for (let m = 0; m < 12; m++) { const mm = `${y}-${String(m + 1).padStart(2, "0")}`, me = evs.filter((e) => e.fecha.startsWith(mm)); if (!me.length) continue;
+      const mx = me.filter((e) => e.k === "m").map((e) => e.x), ing = mx.filter(E.isIng).reduce((s, x) => s + x.imp, 0), gas = mx.filter(E.isGas).reduce((s, x) => s + x.imp, 0), otras = me.length - mx.length;
+      rows.push(`<tr class="mh"><td colspan="7">${MESES[m]} ${y} · ${mx.length} movimientos${otras ? ` y ${otras} de inversión` : ""} · ingresos ${eur(ing)} · gastos ${eur(gas)} · ahorro ${seur(ing - gas)}</td></tr>`);
+      for (const d of [...new Set(me.map((e) => e.fecha))]) { const de = me.filter((e) => e.fecha === d), net = de.reduce((s, e) => s + (e.k === "m" && e.x.pat !== "Sin efecto" ? e.x.flow : 0), 0);
+        rows.push(tr([fdate(d), `${de.length} ${plural(de.length, "anotación", "anotaciones")}`, "", "", { v: net ? seur(net) : "", c: "r" }, { v: "Cierre", c: "r" }, { v: eur(E.patrimonioDay(d)), c: "r" }], "dh"));
+        de.forEach((e) => rows.push(fila(e))); } }
+    h += `<section class="reg"><h2>9. Registro completo ${y}</h2><p class="txt">Todas las anotaciones del año (movimientos, operaciones de inversión y valoraciones), agrupadas por mes y por día. El importe lleva signo según su efecto en la cuenta; en gris, lo que no es ingreso ni gasto (traspasos, ajustes y operaciones dentro del bróker). «Saldo» es el de la cuenta tras cada anotación (en un bróker, efectivo más inversiones). «Patrimonio total» es la suma de todas las cuentas tras cada anotación; en la fila de cada día, el patrimonio al cierre de ese día. Las valoraciones no mueven dinero, pero cambian el valor del bróker y el patrimonio.</p>
+      ${table([{ t: "Hora" }, { t: "Título · concepto" }, { t: "Cuenta" }, { t: "Transacción" }, { t: "Importe", r: 1 }, { t: "Saldo", r: 1 }, { t: "Patrimonio total", r: 1 }], rows)}</section>`;
   }
   return openPrint(`Informe económico ${y}`, h, salida);
 }

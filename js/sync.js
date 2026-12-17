@@ -24,8 +24,15 @@ export async function syncNow({ reason = "", compactar: forzar = false } = {}) {
   running = (async () => {
     if (await store.getMeta("demo")) return { ok: false, state: "demo" };
     if (!auth.configured()) return { ok: false, state: "noconfig" };
-    if (!auth.signedIn() && !testToken()) return { ok: false, state: "signedout" };
+    // Sesión caducada (había cuenta y ya no hay token válido): se avisa también aquí, no solo cuando falla una petición.
+    // Antes, al reabrir la aplicación con la sesión caducada, el estado se quedaba «en espera» y el botón de la cabecera
+    // («Sin conectar») volvía a llamar a la sincronización, que salía sin hacer nada: nunca se volvía a enlazar.
+    if (!auth.signedIn() && !testToken()) { if (auth.caducada()) emit({ state: "signedout", error: "La sesión con Microsoft ha caducado (dura 24 h por norma de Microsoft)." }); return { ok: false, state: "signedout" }; }
     if (!navigator.onLine) return { ok: false, state: "offline" };
+    // Los datos y la cola de este dispositivo son de la cuenta «owner»: nunca se suben con el token de otra cuenta (S2-02)
+    { const owner = await store.getMeta("owner"), acc = auth.account();
+      if (owner && acc && !testToken() && ![acc.id, acc.user].includes(owner)) { const msg = "Los datos de este dispositivo son de otra cuenta de Microsoft: no se sincronizan con la cuenta actual. Vuelva a abrir la aplicación.";
+        emit({ state: "error", error: msg }); return { ok: false, state: "error", error: msg }; } }
     t0 = Date.now(); setStep("Preparando");
     let wd;
     try {

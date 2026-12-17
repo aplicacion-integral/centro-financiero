@@ -359,11 +359,11 @@ button.eye:hover{background:rgba(255,255,255,.22)}button.eye[aria-pressed="true"
 .ms-top .rows{max-height:330px;overflow:auto}
 
 /* ---- Modo discreto: se difuminan los importes, los gráficos y los dibujos del menú ---- */
-html.discreto :is(.kpi b,.kpi small,.amt,td.r,.total,.result,.donut li b,.donut li small,.chart .tip,.lg-sum,.gsub,.mn-card small,.mn-card b,.mn-prev,.cf-imp,#pa-gt td,.reco b,.banner b){filter:blur(7px);user-select:none;transition:filter .2s}
+html.discreto :is(.kpi b,.kpi small,.amt,td.r,.total,.result,.donut li b,.donut li small,.chart .tip,.lg-sum,.gsub,.mn-card small,.mn-card b,.cf-imp,#pa-gt td,.reco b,.banner b){filter:blur(7px);user-select:none;transition:filter .2s}
 /* El gráfico entero se difumina en el elemento <svg>: Safari (iPhone, iPad) no aplica filtros CSS a las piezas internas de un SVG */
 html.discreto :is(.chart svg,.donut svg){filter:blur(6px);-webkit-filter:blur(6px)}
 html.discreto .chart,html.discreto .donut{overflow:hidden}
-html.discreto .mn-prev{filter:blur(9px)}
+/* 2.28.0: los iconos del menú ya no se difuminan en modo discreto (petición del usuario) */
 html.discreto td.r .fvb{filter:none}
 @media print{html.discreto *{filter:none!important}}
 
@@ -1071,7 +1071,7 @@ html.dark .mn-deco{background:rgba(255,255,255,.04)}
 .mn-tile:active,.mn-new:active,.mn-card:active{transform:scale(.975)}
 @media (max-width:699px){.mn-shead{min-height:66px}.mn-deco{flex-basis:112px;width:112px;height:66px}}
 /* Modo discreto: las ilustraciones llevan datos (porcentajes, gastos), así que se difuminan enteras */
-html.discreto .mn-deco{filter:blur(6px);-webkit-filter:blur(6px)}
+html.discreto .mn-deco-pat{filter:blur(6px);-webkit-filter:blur(6px)}
 /* Sin movimiento: ilustraciones quietas y completas */
 @media (prefers-reduced-motion:reduce){.mn-deco *{animation:none!important;stroke-dasharray:none!important}.mn-tile:active,.mn-new:active,.mn-card:active{transform:none}}
 /* Los resultados de búsqueda (o el aviso sin resultados) ocupan todo el ancho de la rejilla del menú */
@@ -1138,7 +1138,7 @@ html.dark .mn-sec .mn-tile{background:rgba(20,51,46,.8)}
 html.dark .mn-sec .mn-tile:hover{background:#1A3D37}
 .mn-sec .mn-gn{background:rgba(255,255,255,.8)}html.dark .mn-sec .mn-gn{background:rgba(255,255,255,.06)}
 /* Modo discreto: las ilustraciones llevan datos (gasto por día, por categoría y por mes) y se difuminan */
-html.discreto .mn-sec>.mn-sbg{filter:blur(6px);-webkit-filter:blur(6px)}
+/* 2.28.0: las ilustraciones de fondo de los paneles son decoración (sin cifras): no se difuminan en modo discreto */
 
 /* ---- Fondo del Menú principal: gráficas lineales tenues en movimiento lento, en la mitad superior, que se difuminan hacia abajo ---- */
 body.menu-on main{position:relative}
@@ -1358,3 +1358,125 @@ html.dark #view>.tabs[role="navigation"]{background:
    escritorio y tableta; si aun así no cabe (móvil), se desplaza con la sombra de «hay más» de .tbl. */
 #h-mm th{white-space:normal;vertical-align:bottom;line-height:1.25;min-width:0}
 #h-mm td .mbar{min-width:64px}
+
+/* =====================================================================================================
+   2.28.0 · MENÚ PRINCIPAL: ZONA FIJA y TARJETA «ESTE MES» (maquetación)
+   ===================================================================================================== */
+/* ---- Zona fija: fondo animado, título, saludo, buscador y las tres tarjetas. Es pegajosa justo bajo la cabecera de la aplicación
+   desde el primer momento (main pierde su relleno superior en el Menú y la zona lo lleva dentro), así que no se mueve nada al
+   desplazar: solo los paneles (o los resultados de la búsqueda), que pasan por debajo y se desvanecen en su borde inferior. ---- */
+body.menu-on main{padding-top:calc(var(--hdr) + env(safe-area-inset-top))}
+.mn-top{position:sticky;top:calc(var(--hdr) + env(safe-area-inset-top));z-index:6;isolation:isolate;padding-top:20px;background:var(--mn-bg)}
+.mn-top>.mn{position:relative;z-index:1}
+.mn-top>.mn-bgfx{inset:0;height:auto;min-height:0;max-height:none;
+  -webkit-mask:linear-gradient(180deg,#000 0,#000 50%,rgba(0,0,0,.4) 100%);mask:linear-gradient(180deg,#000 0,#000 50%,rgba(0,0,0,.4) 100%)}
+.mn-top::after{content:"";position:absolute;left:0;right:0;top:100%;height:30px;pointer-events:none;background:linear-gradient(180deg,#fff 0,rgba(255,255,255,.85) 35%,rgba(255,255,255,0) 100%)}
+html.dark .mn-top::after{background:linear-gradient(180deg,#0E1413 0,rgba(14,20,19,.85) 35%,rgba(14,20,19,0) 100%)}
+.mn-top .mn-quick{padding-bottom:18px}
+.mn-buscando .mn-quick{display:none!important}
+.mn-gridwrap{padding-top:18px}
+/* El foco del teclado y las anclas no quedan bajo la zona fija (ni bajo la barra inferior del móvil); --mn-fijo lo mide menu.js */
+html:has(body.menu-on){scroll-padding-top:calc(var(--hdr) + env(safe-area-inset-top) + var(--mn-fijo,300px) + 12px)}
+@media (max-width:959px){html:has(body.menu-on){scroll-padding-bottom:calc(74px + env(safe-area-inset-bottom))}}
+/* Ventanas muy bajas (móvil apaisado): la zona fija ocuparía casi todo; se desplaza con lo demás */
+@media (max-height:560px){.mn-top{position:relative;top:auto}html:has(body.menu-on){scroll-padding-top:calc(var(--hdr) + 12px)}}
+
+/* ---- Tarjeta «Este mes»: quesito (anillo) con ingresos netos, gastos netos y no procesables del mes, leyenda y ahorro neto ---- */
+.mn-card.mn-mes{flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;padding:14px 18px;--mq-ing:#003C32;--mq-gas:#D92D20;--mq-np:#4F7A9A}
+html.dark .mn-card.mn-mes{--mq-ing:#8CD1BD;--mq-gas:#FF6B5E;--mq-np:#8FB3CF}
+.mq-ring{position:relative;flex:0 0 auto;width:84px;height:84px}
+.mq-ring svg{display:block;width:100%;height:100%}
+.mq-ring circle{fill:none;stroke-width:5.6}
+.mq-pista{stroke:rgba(0,60,50,.1)}
+html.dark .mq-pista{stroke:rgba(255,255,255,.09)}
+.mq-arc{stroke-linecap:butt;animation:mqArc .9s var(--ease) both;animation-delay:calc(.2s + var(--i,0) * .14s)}
+.mq-arc.mq-ing{stroke:var(--mq-ing)}.mq-arc.mq-gas{stroke:var(--mq-gas)}.mq-arc.mq-np{stroke:var(--mq-np)}
+@keyframes mqArc{from{stroke-dasharray:0 100}}
+.mq-ring em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+.mq-txt{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1 1 auto}
+.mq-t{font-size:15px;font-weight:800;line-height:1.2;color:var(--verde)}
+.mq-lg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:2px;animation:mqFade .5s ease-out .35s both}
+.mq-f{display:contents}
+.mn-mes .mq-f>i{display:block;width:9px;height:9px;margin:0;border-radius:50%;color:inherit}
+.mq-f.mq-ing>i{background:var(--mq-ing)}.mq-f.mq-gas>i{background:var(--mq-gas)}.mq-f.mq-np>i{background:var(--mq-np)}
+.mq-l{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mq-f .amt{font-size:13.5px;font-weight:700;color:var(--offb);text-align:right;white-space:nowrap}
+.mq-pie{font-size:12.5px;color:var(--muted);animation:mqFade .5s ease-out .5s both}
+.mq-pie .amt{font-weight:800}
+.mq-pos{color:var(--verde)}.mq-neg{color:var(--rojo-txt)}
+.mq-nada{font-size:13.5px;font-weight:700;color:var(--offb)}
+@keyframes mqFade{from{opacity:0;transform:translateY(4px)}}
+html.discreto .mn-mes .mq-ring svg{filter:blur(5px);-webkit-filter:blur(6px)}
+@media (prefers-reduced-motion:reduce){.mq-arc,.mq-lg,.mq-pie{animation:none!important}}
+
+/* Distribución de la zona fija: rejilla de tres columnas; «Nueva anotación» va fuera de .mn-quick en el marcado para poder
+   colocarla junto al buscador en el móvil. En escritorio y tableta, .mn-quick «desaparece» (display: contents) y las tres tarjetas
+   forman la fila de siempre. */
+.mn-top>.mn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:14px}
+.mn-top .mn-head{grid-column:1 / -1}
+.mn-top .mn-quick{display:contents}
+.mn-top .mn-new,.mn-top .mn-quick>*{margin-bottom:18px}
+.mn-buscando .mn-new{display:none!important}
+
+/* ---- Móvil: zona fija compacta. Título y saludo; debajo, el buscador con el botón de orden y «＋ Nueva anotación» como botón
+   redondo naranja a su derecha; debajo, «Este mes» y «Patrimonio» en una fila que se desplaza en horizontal con imán (asoma la
+   segunda tarjeta). La zona fija mide unos 240 px y deja más del 60 % de la altura útil para los paneles. ---- */
+@media (max-width:759px){
+  .mn-top{padding-top:12px}
+  .mn-top>.mn{grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+  .mn-top .mn-head{display:contents}
+  .mn-top .mn-head>div:first-child{grid-column:1 / -1;margin-bottom:10px}
+  .mn-top .mn-head h1{font-size:24px}
+  .mn-top .mn-head p{margin-top:2px;font-size:13.5px}
+  .mn-top .mn-tools{grid-column:1;flex:none;margin:0 0 10px;min-width:0}
+  .mn-top .mn-new{grid-column:2;align-self:start;width:46px;height:46px;min-height:0;margin:0 0 10px;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;font-size:0;line-height:0}
+  .mn-top .mn-new span{width:46px;height:46px;font-size:24px;line-height:1;box-shadow:0 4px 12px rgba(255,106,19,.3)}
+  .mn-top .mn-new:focus-visible{outline:3px solid var(--verde);outline-offset:2px}
+  .mn-top .mn-quick{grid-column:1 / -1;display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:14px;scrollbar-width:none;margin:0 -14px;padding:2px 14px 12px}
+  .mn-top .mn-quick::-webkit-scrollbar{display:none}
+  .mn-top .mn-quick>*{flex:0 0 auto;scroll-snap-align:start;min-height:92px;margin:0}
+  .mn-top .mn-mes{width:calc(100vw - 72px);max-width:340px;padding:10px 14px;gap:12px}
+  .mn-top .mq-ring{width:64px;height:64px}
+  .mn-top .mq-ring em{font-size:11px}
+  .mn-top .mq-txt{gap:3px}
+  .mn-top .mn-card-pat{width:min(64vw,250px);padding:12px 14px}
+  .mn-gridwrap{padding-top:14px}
+}
+@media (max-width:379px){.mn-top .mn-quick{margin:0 -12px;padding-left:12px;padding-right:12px}.mn-top .mn-mes{padding:10px 12px;gap:10px}.mn-top .mq-ring{width:58px;height:58px}}
+/* ===== 2.28.0 tirar · «deslizar para actualizar» en la aplicación instalada (básico; lo pule maquetación) ===== */
+html.tirar-on,html.tirar-on body{overscroll-behavior-y:contain}
+.tirar{position:fixed;left:50%;top:calc(var(--hdr, 64px) + env(safe-area-inset-top));z-index:45;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card, #fff);color:var(--verde, #003C32);box-shadow:0 4px 14px rgba(0,0,0,.18);transform:translate(-50%,-48px);opacity:0;pointer-events:none;transition:opacity .15s}
+.tirar.tirar-listo{color:var(--naranja-txt, #B24A0D)}
+.tirar.tirar-gira svg{animation:tirarGira .8s linear infinite}
+@keyframes tirarGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.tirar.tirar-gira svg{animation:none}.tirar{transition:none}}
+
+/* ---- 2.28.0 · logotipo nuevo en la pantalla de bienvenida: tres barras que suben (se vuelven blancas al aparecer el cuadro)
+   y, después, la línea de tendencia naranja se dibuja y aparece su punto ---- */
+#splash .sp-b3{stroke:#003C32;animation:spBarra .42s cubic-bezier(.2,.9,.3,1.3) .7s both,spBlanca .35s ease-out 1s both}
+#splash .sp-tr{stroke-dasharray:1;stroke-dashoffset:1;animation:spTraza .45s ease-out 1.2s both}
+#splash .sp-dot{opacity:0;transform-box:fill-box;transform-origin:50% 50%;animation:spPunto .35s cubic-bezier(.2,.9,.3,1.4) 1.55s both}
+@keyframes spTraza{to{stroke-dashoffset:0}}
+@keyframes spPunto{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
+html.splash-quieto #splash .sp-b3{stroke:#fff}
+html.splash-quieto #splash .sp-tr{stroke-dashoffset:0;animation:none}
+html.splash-quieto #splash .sp-dot{opacity:1;transform:none;animation:none}
+@media (prefers-reduced-motion:reduce){#splash .sp-tr{stroke-dashoffset:0;animation:none}#splash .sp-dot{opacity:1;transform:none;animation:none}}
+/* ===== 2.28.0 · aviso de sesión caducada (#cf-sesion, antes de <main>, como la franja de modo seguro): en el flujo, con el hueco
+   bajo la cabecera fija reservado por su propio margen superior, y alineado con la columna de contenido. No es pegajoso (el Menú
+   tiene su zona fija pegajosa bajo la cabecera y se solaparían); el botón «Volver a entrar» de la cabecera sigue siempre a la vista. */
+#cf-sesion{position:relative;z-index:18;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;
+  margin:calc(var(--hdr) + 12px + env(safe-area-inset-top)) max(14px,calc((100vw - 1120px) / 2 + 16px)) 0;padding:10px 12px 10px 14px;
+  border:1px solid rgba(178,74,13,.28);border-left:4px solid var(--naranja);border-radius:12px;box-shadow:var(--sh-1);font-size:14px;line-height:1.45}
+#cf-sesion strong{color:inherit}
+#cf-sesion #cf-sesion-btn{margin-left:auto;min-height:36px;background:var(--naranja);border-color:var(--naranja);color:#000}
+#cf-sesion + #view{padding-top:var(--sp-4)}
+#cf-seguro + #cf-sesion{margin-top:8px}
+html.dark #cf-sesion{border-color:rgba(255,159,102,.3);border-left-color:var(--naranja)}
+@media (max-width:759px){#cf-sesion{font-size:13.5px}#cf-sesion #cf-sesion-btn{flex:1 1 100%;margin-left:0;justify-content:center}}
+@media (min-width:960px){#cf-sesion{margin:calc(var(--hdr) + 20px) max(28px,calc((100vw - 1500px) / 2 + 28px)) 0 max(248px,calc((100vw - 1500px) / 2 + 248px))}#cf-sesion + #view{padding-top:var(--sp-5)}
+  #cf-seguro + #cf-sesion{margin-top:8px}}
+body.menu-on #cf-sesion{margin-left:max(24px,calc((100vw - 1480px) / 2 + 24px));margin-right:max(24px,calc((100vw - 1480px) / 2 + 24px))}
+@media (max-width:759px){body.menu-on #cf-sesion{margin-left:14px;margin-right:14px}}
+body.menu-on #cf-sesion + #view{padding-top:0}
+@media print{#cf-sesion{display:none}}

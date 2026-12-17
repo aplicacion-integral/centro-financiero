@@ -1,6 +1,6 @@
 // Menú principal: portada de la aplicación con buscador global, accesos rápidos y el mapa de las seis entradas (js/nav.js):
 // un panel por entrada (Inicio, Movimientos, Análisis, Planificar, Inversión, Ajustes) con sus pestañas como filas.
-import { $, esc, eur, MESES } from "../util.js";
+import { $, esc, eur, seur, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { auth } from "../auth.js";
 import { buscar, htmlResultados } from "../buscar.js";
@@ -134,6 +134,37 @@ function datos() {
   };
 }
 
+// ---- «Este mes» (2.28.0): ingresos, gastos y no procesables del mes en curso, del día 1 al último día del mes (incluidas las
+// anotaciones con fecha futura dentro del mes), igual que Movimientos › Mes, para que la tarjeta y la pantalla a la que lleva coincidan;
+// con los criterios de la app:
+// ingresos y gastos con E.totals (E.isIng / E.isGas: efecto en el patrimonio «Suma» / «Resta», sin no procesables) y, para los
+// no procesables, la suma de importes de los movimientos cuyo concepto tiene la transacción «No procesable» (como el filtro
+// «Transacción» del Registro y de Análisis), sin los de importe no válido. Un traspaso completo cuenta sus dos partes.
+function mesActual() {
+  const E = S.E, hoy = E.today, a = `${hoy.slice(0, 8)}01`, [yy, mm] = hoy.split("-").map(Number), b = `${hoy.slice(0, 8)}${String(new Date(yy, mm, 0).getDate()).padStart(2, "0")}`, T = E.totals(a, b);
+  const np = Math.round(E.range(a, b).filter((x) => x.tr === "No procesable" && x.imp > 0).reduce((s, x) => s + x.imp, 0) * 100) / 100;
+  return { mes: MESES[+hoy.slice(5, 7) - 1], ing: T.ing, gas: T.gas, aho: T.aho, np };
+}
+// Quesito (anillo) de tres partes; circunferencia 100 (r = 15,915) para que cada trazo mida su porcentaje
+function quesito(M) {
+  const tot = M.ing + M.gas + M.np, partes = [["ing", M.ing], ["gas", M.gas], ["np", M.np]].filter(([, v]) => v > 0), hueco = partes.length > 1 ? 1.4 : 0;
+  let acc = 0; const arcos = tot > 0 ? partes.map(([k, v], i) => { const p = (v / tot) * 100, largo = Math.max(0.6, p - hueco), o = 25 - acc; acc += p;
+    return `<circle class="mq-arc mq-${k}" cx="21" cy="21" r="15.915" pathLength="100" stroke-dasharray="${largo.toFixed(2)} ${(100 - largo).toFixed(2)}" stroke-dashoffset="${o.toFixed(2)}" style="--i:${i}"/>`; }).join("") : "";
+  return `<svg viewBox="0 0 42 42" aria-hidden="true"><circle class="mq-pista" cx="21" cy="21" r="15.915"/>${arcos}</svg>`;
+}
+function tarjetaMes() {
+  const M = mesActual(), vacio = !(M.ing || M.gas || M.np), corto = M.mes.slice(0, 3).toUpperCase();
+  const fila = (k, t, v) => `<span class="mq-f mq-${k}"><i aria-hidden="true"></i><span class="mq-l">${t}</span><span class="amt">${eur(v)}</span></span>`;
+  const etiqueta = vacio ? `Este mes, ${M.mes.toLowerCase()}: sin movimientos todavía. Abrir Movimientos, Mes.`
+    : `Este mes, ${M.mes.toLowerCase()}: ingresos ${eur(M.ing)}, gastos ${eur(M.gas)}, no procesables ${eur(M.np)}; ahorro neto ${seur(M.aho)}. Abrir Movimientos, Mes.`;
+  return `<a class="mn-card mn-mes${vacio ? " mq-vacio" : ""}" href="#/movimientos/mes" aria-label="${esc(etiqueta)}">
+    <span class="mq-ring">${quesito(M)}<em aria-hidden="true">${corto}</em></span>
+    <span class="mq-txt" aria-hidden="true"><span class="mq-t">Este mes · ${esc(M.mes.toLowerCase())}</span>
+      ${vacio ? `<span class="mq-nada">Sin movimientos todavía</span><span class="mq-pie">Pulse para ver el mes</span>`
+        : `<span class="mq-lg">${fila("ing", "Ingresos netos", M.ing)}${fila("gas", "Gastos netos", M.gas)}${fila("np", "No procesables", M.np)}</span>
+      <span class="mq-pie">Ahorro neto <span class="amt ${M.aho < 0 ? "mq-neg" : "mq-pos"}">${seur(M.aho)}</span></span>`}</span></a>`;
+}
+
 // ---- fondo del menú: gráficas lineales que se desplazan muy despacio (capas SVG que solo se mueven con transform, en su propia capa de composición).
 // Cada capa animada mide el doble del ancho y su dibujo se repite a mitad de camino (periodo de 1440), así el desplazamiento es continuo y sin saltos.
 function fondoMenu() {
@@ -153,18 +184,18 @@ function fondoMenu() {
 
 export function renderMenu(view) {
   const D = datos(), acc = auth.account(), nombre = (acc?.name || "").split(" ")[0];
-  const ult = S.recs.filter((r) => r.tipo === "registro" && !r.anulado).sort((a, b) => (`${b.fecha} ${esc(b.hora || "")}` > `${a.fecha} ${esc(a.hora || "")}` ? 1 : -1))[0];
   const h = new Date().getHours(), saludo = h < 7 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
-  const fecha = (f) => { const [yy, mm, dd] = f.split("-"); return `${Number(dd)} ${MESES[Number(mm) - 1].slice(0, 3).toLowerCase()} '${yy.slice(2)}`; };
-  view.innerHTML = `${fondoMenu()}<div class="mn">
+  // 2.28.0: zona fija (.mn-top: fondo animado, título, saludo, buscador y las tres tarjetas) y debajo la zona que se desplaza (paneles
+  // o resultados de la búsqueda), que pasa por debajo de la fija (position: sticky en styles.css).
+  view.innerHTML = `<div class="mn-top">${fondoMenu()}<div class="mn">
     <div class="mn-head"><div><h1>Menú principal</h1><p>${saludo}${nombre ? ", " + esc(nombre) : ""}. ¿Qué quiere consultar?</p></div>
       <div class="mn-tools"><label class="mn-search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="mn-q" placeholder="Búsqueda" value="${esc(filtro)}" autocomplete="off"></label>
       <button id="mn-sort" class="mn-round" title="${orden === "seccion" ? "Ordenar alfabéticamente" : "Ordenar por sección"}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 20V4M3 8l4-4 4 4M14 6h7M14 12h5M14 18h3"/></svg></button></div></div>
+    <a class="mn-new" href="#anotar" aria-label="Nueva anotación"><span aria-hidden="true">＋</span> Nueva anotación</a>
     <div class="mn-quick">
-      <a class="mn-new" href="#anotar"><span>＋</span> Nueva anotación</a>
-      ${ult ? `<a class="mn-card" href="#editar" data-edit="${esc(ult.id)}"><i>★</i><b>${esc(ult.titulo || ult.concepto)}</b><small>${esc(ult.cuenta)}, ${eur(ult.importe)} • ${fecha(ult.fecha)}</small></a>` : ""}
+      ${tarjetaMes()}
       <a class="mn-card mn-card-pat" href="#/analisis/patrimonio"><span class="mn-deco mn-deco-pat" aria-hidden="true">${svg(spark(D.serie.length > 1 ? D.serie : [3, 4, 3.6, 5, 5.4, 6.2, 6, 7.4]))}</span><i>◆</i><b>Patrimonio ${esc(D.pat)}</b><small>Ahorro ${new Date().getFullYear()}: ${esc(D.aho)}</small></a>
-    </div></div>
+    </div></div></div>
   <div class="mn-band"></div>
   <div class="mn mn-gridwrap"><div class="mn-grid" id="mn-grid"></div></div>`;
   const tactil = matchMedia("(hover: none)").matches; let vista = null;
@@ -188,6 +219,9 @@ export function renderMenu(view) {
       view.querySelectorAll(".mn-sec:has(>.mn-sbg)").forEach((s) => vista.observe(s)); }
   };
   pinta();
+  // Altura de la zona fija en --mn-fijo (styles.css la usa en scroll-padding-top: un elemento enfocado con el teclado no queda tapado)
+  const top = view.querySelector(".mn-top"), fija = () => document.documentElement.style.setProperty("--mn-fijo", `${Math.round(top.getBoundingClientRect().height)}px`);
+  fija(); if ("ResizeObserver" in window) { view._mnRO?.disconnect(); view._mnRO = new ResizeObserver(fija); view._mnRO.observe(top); }
   // «Anotar» y la última anotación se abren en ventana emergente, sin salir del menú
   // (#view es persistente: el oyente se pone una sola vez y solo actúa sobre los enlaces del menú)
   // Al entrar el puntero en un panel (o en la tarjeta de patrimonio) su ilustración se vuelve a animar una vez (clase .rep; ver styles.css)

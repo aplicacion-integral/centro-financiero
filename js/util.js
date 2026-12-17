@@ -1,5 +1,7 @@
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+// Plural en español: plural(2, "anotación", "anotaciones") → «anotaciones». Sin forma plural, se añade «s».
+export const plural = (n, sing, pl = sing + "s") => (Math.abs(Number(n)) === 1 ? sing : pl);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nf2 = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 export const eur = (n) => (n == null || isNaN(n) ? "—" : nf2.format(n) + " €");

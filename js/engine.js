@@ -73,13 +73,17 @@ export function engine(recs, cat, nowD = new Date()) {
     }
     return { u, coste: coste < 0.005 ? 0 : coste, comprado, realizado, div, com, nops: os.length };
   }
+  // Activo llevado por importe (sin títulos: compras anotadas solo en euros, como suele hacerse con las criptomonedas, o importadas
+  // del libro de Excel): cada valoración es lo que vale la posición en euros. Si es un «precio» (la 2.27 lo guardaba así desde
+  // «Precio de un activo», y se ignoraba), ese número es el valor de la posición: es lo único que puede significar sin títulos.
+  const valorDe = (v) => (v.precio != null && v.valor == null ? v.precio : v.valor);
   function valorActivo0(a, T) {
     const st = estadoActivo(a, T); if (st.coste <= 0 && st.u <= 0) return 0;
-    const leg = ultimo(valsA.get(a) || [], T, (v) => v.precio == null), lp = ultimo(preciosDe(a), T);
-    if (conTitulos(a) && lp && (!leg || lp.st >= leg.st)) return st.u * lp.precio;
+    const tit = conTitulos(a), lp = tit ? ultimo(preciosDe(a), T) : null, leg = ultimo(valsA.get(a) || [], T, (v) => !tit || v.precio == null);
+    if (tit && lp && (!leg || lp.st >= leg.st)) return st.u * lp.precio;
     if (!leg) return st.coste;
     const os = (opsA.get(a) || []).filter((o) => o.st > leg.st && o.st <= T);
-    return Math.max(0, leg.valor + sum(os.filter((x) => x.operacion === "Compra"), (x) => x.importe) - sum(os.filter((x) => x.operacion.startsWith("Venta")), (x) => x.importe));
+    return Math.max(0, (Number(valorDe(leg)) || 0) + sum(os.filter((x) => x.operacion === "Compra"), (x) => x.importe) - sum(os.filter((x) => x.operacion.startsWith("Venta")), (x) => x.importe));
   }
   const actC = new Map(); for (const x of cat.activos) { if (!actC.has(x.cuenta)) actC.set(x.cuenta, []); actC.get(x.cuenta).push(x.nombre); }
   const activosDe = (c) => actC.get(c) || [];
@@ -313,8 +317,8 @@ export function engine(recs, cat, nowD = new Date()) {
       efectivo: round2(efectivo), noAsignado: round2(valor - efectivo - sum(posiciones, (p) => p.valor)), movimientos: flows.map((x) => ({ ...x })) };
   });
   function position(a) {
-    const st = estadoActivo(a.nombre, 1e12), valor = valorActivo(a.nombre, 1e12), lp = ultimo(preciosDe(a.nombre), 1e12), leg = ultimo(valsA.get(a.nombre) || [], 1e12, (v) => v.precio == null);
-    const latente = st.coste <= 0 && st.u <= 0 ? 0 : valor - st.coste, tit = conTitulos(a.nombre);
+    const st = estadoActivo(a.nombre, 1e12), valor = valorActivo(a.nombre, 1e12), tit = conTitulos(a.nombre), lp = ultimo(preciosDe(a.nombre), 1e12), leg = ultimo(valsA.get(a.nombre) || [], 1e12, (v) => !tit || v.precio == null);
+    const latente = st.coste <= 0 && st.u <= 0 ? 0 : valor - st.coste;
     const valorado = tit && lp && (!leg || lp.st >= leg.st) ? { fecha: lp.fecha, hora: lp.hora } : leg ? { fecha: leg.fecha, hora: leg.hora } : null;
     return { ...a, unidades: tit ? round2(st.u * 1e6) / 1e6 : null, precioMedio: tit && st.u > 0 ? st.coste / st.u : null, ultimoPrecio: tit && lp ? lp.precio : null,
       comprado: round2(st.comprado), coste: round2(st.coste), valor: round2(valor), latente: round2(latente), realizado: round2(st.realizado), dividendos: round2(st.div), comisiones: round2(st.com), total: round2(latente + st.realizado + st.div),

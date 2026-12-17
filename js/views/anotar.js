@@ -25,6 +25,9 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
   const brokers = cat.cuentas.filter((c) => c.tipoCuenta === "Corretaje" && c.estado !== "Baja").map((c) => c.nombre);
   const concAct = cat.conceptos.filter((c) => c.estado === "Activo" || c.nombre === rec?.concepto);
   const last = (await store.getMeta("ultimaCuenta")) || cuentasAct[0];
+  // Un activo se valora en euros (valor de la posición) si se lleva por importe: sin títulos en sus compras (cripto, fondos, datos del Excel)
+  // o si la anotación que se edita ya era un valor en euros; si se lleva por títulos, con el precio por título.
+  const porImporte = (a) => !!a && ((rec?.tipo === "valoracion" && rec.activo === a && rec.precio == null) || !E.conTitulos(a));
   const tabs = [["movimiento", "Movimiento"], ["traspaso", "Traspaso"], ["operacion", "Compra / venta"], ["valoracion", "Precio / valoración"]];
   const sen = (c) => effects(cat, cat.concepto.get(c)).sen;
   let body = "";
@@ -52,12 +55,13 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
     <div class="total" id="op-total"></div>
     <div class="row2">${field("Fecha", dateIn("fecha", rec?.fecha))}${field("Hora", timeIn("hora", rec?.hora))}</div>
     ${field("Notas", `<input name="notas" value="${esc(rec?.notas || "")}">`)}`; }
-  else if (tab === "valoracion") { const modo0 = rec ? (rec.activo ? "precio" : "cuenta") : cat.activos.length ? "precio" : "cuenta"; const legado = rec?.activo && rec.precio == null;
+  else if (tab === "valoracion") { const modo0 = rec ? (rec.activo ? "precio" : "cuenta") : cat.activos.length ? "precio" : "cuenta";
     const actOpts = cat.activos.map((a) => [a.nombre, `${a.nombre}${a.identificador ? " (" + a.identificador + ")" : ""} · ${a.cuenta || "sin cuenta"}`]);
     body = !brokers.length ? `<p class="hint">No hay cuentas de tipo «Corretaje». Créela en <a href="#/ajustes/cuentas">Ajustes › Mis cuentas</a>.</p>` : `
     ${rec ? `<input type="hidden" name="modo" value="${modo0}">` : fieldDiv("¿Qué quiere anotar?", `<div class="seg"><label><input type="radio" name="modo" value="precio" ${modo0 === "precio" ? "checked" : ""} ${cat.activos.length ? "" : "disabled"}><span>Precio de un activo</span></label><label><input type="radio" name="modo" value="cuenta" ${modo0 === "cuenta" ? "checked" : ""}><span>Valor total de la cuenta</span></label></div>`, "Si no tiene el precio de cada activo, anote lo que vale la cuenta entera del bróker.")}
     <div id="m-precio" ${modo0 === "precio" ? "" : "hidden"}>${field("Activo", `<select name="vactivo">${opt(actOpts, rec?.activo, "Elija…")}</select>`)}
-      ${legado ? field(`Valor de la posición (€)`, money("valor", rec.valor), "Anotación antigua en euros (sin precio por título)") : field("Precio por título (€)", money("precio", rec?.precio, false))}</div>
+      <div id="v-precio">${field("Precio por título (€)", money("precio", rec?.activo && !porImporte(rec.activo) ? rec?.precio : "", false))}</div>
+      <div id="v-valor" hidden>${field("Valor de la posición (€)", money("valor", rec?.activo ? (rec.valor ?? rec.precio) : "", false), "Lo que vale ahora todo lo que tiene de este activo. Se pide en euros porque sus compras se anotaron por importe, sin títulos.")}</div></div>
     <div id="m-cuenta" ${modo0 === "cuenta" ? "" : "hidden"}>${field("Cuenta de corretaje", `<select name="cuenta">${opt(brokers, rec?.cuenta || brokers[0])}</select>`)}
       ${field("Valor total de la cuenta (€)", money("vtotal", rec && !rec.activo ? rec.valor : "", false), "Lo que le muestra el bróker en este momento: posiciones + efectivo")}</div>
     <div class="row2">${field("Fecha", dateIn("fecha", rec?.fecha))}${field("Hora", timeIn("hora", rec?.hora))}</div>
@@ -95,13 +99,17 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
       if (op !== "Dividendo" && u > 0 && pr > 0 && (ev?.target?.name === "unidades" || ev?.target?.name === "precio" || ev?.target?.name === "operacion" || !val("importe"))) F.elements.importe.value = String(round2(u * pr)).replace(".", ",");
       const i = num(val("importe")) || 0, coste = op === "Compra" ? i + c : 0;
       $("#cash-info").innerHTML = `Efectivo disponible en el bróker ${val("fecha") ? "ese día" : ""}: <b style="color:${ef - coste < -0.005 ? RED : OK}">${eur(ef)}</b>${op === "Compra" && i ? ` · tras la compra: ${eur(ef - coste)}` : ""}`;
-      $("#act-info").innerHTML = nuevo ? "Se dará de alta en Inversión › Activos." : a ? `${esc(a.tipoActivo || "")}${a.identificador ? " · " + esc(a.identificador) : ""} · en cartera: <b>${String(Math.round(uIni * 1e6) / 1e6).replace(".", ",")} títulos</b>` : "";
+      $("#act-info").innerHTML = nuevo ? "Se dará de alta en Inversión › Activos. Los títulos son opcionales: si solo anota el importe (lo habitual en criptomonedas), el activo se valora en euros. Elija también su tipo (por ejemplo, «Criptomoneda»)." : a ? `${esc(a.tipoActivo || "")}${a.identificador ? " · " + esc(a.identificador) : ""} · ${porImporte(a.nombre) ? `se lleva por importe (títulos opcionales) · invertido: <b>${eur(E.estadoActivo(a.nombre, st).coste)}</b>` : `en cartera: <b>${String(Math.round(uIni * 1e6) / 1e6).replace(".", ",")} títulos</b>`}` : "";
       $("#op-total").innerHTML = i ? `${op === "Compra" ? "Total cargado por el bróker" : "Total abonado por el bróker"}: <b>${eur(op === "Compra" ? i + c : i - c)}</b>` : ""; }
     if (tab === "valoracion" && $("#val-res")) {
       const modo = F.elements.modo?.value || (F.querySelector("input[name=modo]:checked")?.value) || "cuenta"; $("#m-precio").hidden = modo !== "precio"; $("#m-cuenta").hidden = modo !== "cuenta";
       const st = stamp(val("fecha"), val("hora"));
-      if (modo === "precio") { const a = cat.activo.get(val("vactivo")), pr = num(val("precio"));
-        if (a && pr != null) { const u = E.estadoActivo(a.nombre, st).u, prev = E.preciosDe(a.nombre).filter((p) => p.st < st && p.id !== rec?.id).pop(), cost = E.estadoActivo(a.nombre, st).coste;
+      if (modo === "precio") { const a = cat.activo.get(val("vactivo")), pr = num(val("precio")), enEuros = porImporte(a?.nombre);
+        $("#v-precio").hidden = enEuros; $("#v-valor").hidden = !enEuros;
+        if (a && enEuros) { const v = num(val("valor")), cost = E.estadoActivo(a.nombre, st).coste, antes = rec ? null : E.valorActivo(a.nombre, st - 1);
+          $("#val-res").innerHTML = v == null ? "" : `<div class="big" style="color:${cost > 0 ? sgn(v - cost) : ""}">${esc(a.nombre)} vale ${eur(v)}${cost > 0 ? ` · ${v - cost >= 0 ? "gana" : "pierde"} ${eur(Math.abs(v - cost))} (${pct((v - cost) / cost, 0)})` : ""}</div>`
+            + `<div>${cost > 0 ? `Invertido: ${eur(cost)}` : "Sin inversión viva en esa fecha"}${antes != null && cost > 0 ? ` · antes valía ${eur(antes)}` : ""} · en «${esc(a.cuenta || "")}»</div>`; }
+        else if (a && pr != null) { const u = E.estadoActivo(a.nombre, st).u, prev = E.preciosDe(a.nombre).filter((p) => p.st < st && p.id !== rec?.id).pop(), cost = E.estadoActivo(a.nombre, st).coste;
           $("#val-res").innerHTML = `<div>${String(Math.round(u * 1e6) / 1e6).replace(".", ",")} títulos × ${eur(pr)} = <b>${eur(u * pr)}</b> en «${esc(a.cuenta || "")}»</div>${prev ? `<div>Precio anterior: ${eur(prev.precio)} (${fdate(prev.fecha)}) · <span style="color:${sgn(pr - prev.precio)}">${pct((pr - prev.precio) / prev.precio)}</span></div>` : ""}${cost > 0 ? `<div class="big" style="color:${sgn(u * pr - cost)}">${u * pr - cost >= 0 ? "Gana" : "Pierde"} ${eur(Math.abs(u * pr - cost))} <small>${pct((u * pr - cost) / cost)} sobre lo invertido</small></div>` : ""}`; }
         else $("#val-res").innerHTML = ""; }
       else { const cta = val("cuenta"), v = num(val("vtotal"));
@@ -118,12 +126,15 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
     F.insertAdjacentHTML("afterbegin", `<p class="banner" id="borr">Se ha recuperado lo que estaba escribiendo (${new Date(B.at).toLocaleString("es-ES", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}). <button type="button" class="mini" id="borr-x">Descartar</button></p>`);
     $("#borr-x").onclick = () => { borrarBorrador(); renderForm(view, editId, tab, opciones); };
   }
-  let bT; const guardaB = () => { clearTimeout(bT); bT = setTimeout(() => { const vals = {}; for (const el of F.elements) { if (!el.name || el.type === "file" || el.type === "hidden") continue; if (el.type === "radio") { if (el.checked) vals[el.name] = el.value; } else vals[el.name] = el.type === "checkbox" ? el.checked : el.value; }
+  // (el guardado del borrador espera 400 ms: al guardar, cancelar o cerrar se anula, o volvería a escribirse después de borrarlo
+  // y la siguiente anotación nacería con lo de esta, p. ej. su fecha futura: S-2 de la revisión de la 2.28.0)
+  let bT, terminado = false; const fuera = () => { terminado = true; clearTimeout(bT); borrarBorrador(); };
+  const guardaB = () => { clearTimeout(bT); if (terminado) return; bT = setTimeout(() => { if (terminado) return; const vals = {}; for (const el of F.elements) { if (!el.name || el.type === "file" || el.type === "hidden") continue; if (el.type === "radio") { if (el.checked) vals[el.name] = el.value; } else vals[el.name] = el.type === "checkbox" ? el.checked : el.value; }
     try { localStorage.setItem(BKEY, JSON.stringify({ tab, id: editId || null, at: Date.now(), modal: enModal, vals })); } catch {} }, 400); };
   F.addEventListener("input", guardaB); F.addEventListener("change", guardaB);
-  if (enModal) window.addEventListener("modalcerrado", borrarBorrador, { once: true });
+  if (enModal) window.addEventListener("modalcerrado", fuera, { once: true });
   live();
-  $("#cancel", view)?.addEventListener("click", () => { borrarBorrador(); fin(); });
+  $("#cancel", view)?.addEventListener("click", () => { fuera(); fin(); });
   $("#del", view)?.addEventListener("click", async () => { if (!confirm(`¿Eliminar esta anotación${pair ? " (y la otra fila del traspaso)" : ""}? Dejará de contar en los saldos.`)) return; borrarBorrador(); await ctx.save((pair || [rec]).map((r) => ({ ...r, anulado: true }))); toast("Anotación eliminada"); if (enModal) closeModal(); else location.hash = "#/movimientos"; });
   F.addEventListener("submit", async (e) => {
     e.preventDefault(); const err = (m) => { $("#err").textContent = m; return false; };
@@ -147,24 +158,28 @@ export async function renderForm(view, editId, tabArg, opciones = {}) {
         extra.push({ id: uid("ka"), tipo: "activo", nombre: nm, identificador: val("an_id"), tipoActivo: val("an_tipo"), cuenta: cta, notas: "", anulado: false }); }
       if (!a) return err("Elija el activo.");
       const u = num(val("unidades")), pr = num(val("precio")), imp = num(val("importe"));
-      if (op !== "Dividendo" && !(u > 0)) return err("Indique el número de títulos.");
+      // Por importe (activo nuevo o sin títulos en sus compras, como suele hacerse con las criptomonedas) basta el importe;
+      // un activo que se lleva por títulos los necesita en cada compra y venta, para no perder el precio medio
+      if (op !== "Dividendo" && !(u > 0) && !(extra.length || porImporte(a))) return err("Indique el número de títulos (este activo se lleva por títulos).");
       if (!(imp > 0)) return err("El importe debe ser mayor que cero."); if (com < 0) return err("Las comisiones no pueden ser negativas.");
       const st = stamp(fecha, hora), recSt = rec ? stamp(rec.fecha, rec.hora) : Infinity, recEf = !rec || recSt > st ? 0 : rec.operacion === "Compra" ? rec.importe + (rec.comisiones || 0) : -(rec.importe - (rec.comisiones || 0));
       const ef = E.efectivoAt(cta, st) + recEf;
       if (op === "Compra" && imp + com > ef + 0.005) return err(`No hay efectivo suficiente en «${cta}»: dispone de ${eur(ef)} y la compra cuesta ${eur(imp + com)}. Anote antes un traspaso al bróker (pestaña Traspaso).`);
       if (op.startsWith("Venta") && extra.length === 0) { let held = E.estadoActivo(a, st).u; if (rec && rec.activo === a && recSt <= st && rec.unidades) held += rec.operacion === "Compra" ? -rec.unidades : rec.unidades;
         if (E.conTitulos(a) && u > held + 1e-9) return err(`Solo tiene ${String(Math.round(held * 1e6) / 1e6).replace(".", ",")} títulos de «${a}» en esa fecha.`); }
-      out = [{ ...(rec || { id: uid("o") }), tipo: "operacion", fecha, hora, activo: a, operacion: op, ...(op !== "Dividendo" ? { unidades: u, precio: pr ?? round2(imp / u) } : {}), importe: round2(imp), comisiones: round2(com), notas, anulado: false }, ...extra]; }
+      const { unidades: _u, precio: _p, ...recOp } = rec || {};
+      out = [{ ...(rec ? recOp : { id: uid("o") }), tipo: "operacion", fecha, hora, activo: a, operacion: op, ...(op !== "Dividendo" && u > 0 ? { unidades: u, precio: pr ?? round2(imp / u) } : {}), importe: round2(imp), comisiones: round2(com), notas, anulado: false }, ...extra]; }
     if (tab === "valoracion") { const modo = F.elements.modo?.value || F.querySelector("input[name=modo]:checked")?.value || "cuenta";
       if (modo === "precio") { const a = cat.activo.get(val("vactivo")); if (!a) return err("Elija el activo.");
-        if (rec?.activo && rec.precio == null) { const v = num(val("valor")); if (v == null || v < 0) return err("Indique el valor en euros."); out = [{ ...rec, fecha, hora, cuenta: a.cuenta, activo: a.nombre, valor: round2(v), notas, anulado: false }]; }
+        if (porImporte(a.nombre)) { const v = num(val("valor")); if (v == null || v < 0) return err("Indique lo que vale la posición en euros."); const { precio, ...base } = rec || {};
+          out = [{ ...(rec ? base : { id: uid("v") }), tipo: "valoracion", fecha, hora, cuenta: a.cuenta, activo: a.nombre, valor: round2(v), notas, anulado: false }]; }
         else { const pr = num(val("precio")); if (!(pr >= 0) || pr == null) return err("Indique el precio por título."); const { valor, ...base } = rec || {};
           out = [{ ...(rec ? base : { id: uid("v") }), tipo: "valoracion", fecha, hora, cuenta: a.cuenta, activo: a.nombre, precio: pr, notas, anulado: false }]; } }
       else { const cta = val("cuenta"), v = num(val("vtotal")); if (v == null || v < 0) return err("Indique el valor total de la cuenta en euros.");
         out = [{ ...(rec || { id: uid("v") }), tipo: "valoracion", fecha, hora, cuenta: cta, activo: "", valor: round2(v), notas, anulado: false }]; } }
     if (!out.length) return;
     if (ADJ) { const dest = out.find((r) => r.id === rec?.id) || out[0]; for (const r of out) if (r !== dest && r.adjuntos) r.adjuntos = []; dest.adjuntos = ADJ.finales(); await confirmar(ADJ.nuevos, ADJ.quitados); }
-    borrarBorrador(); await ctx.save(out); toast(rec ? "Cambios guardados" : "Anotación guardada");
+    fuera(); try { await ctx.save(out); } catch (e) { terminado = false; guardaB(); throw e; } toast(rec ? "Cambios guardados" : "Anotación guardada");
     if (enModal) closeModal(); else if (rec) history.back(); else renderForm(view, null, tab);
   });
 }
