@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Centro Financiero</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.1drv.com https://*.microsoftpersonalcontent.com https://data-api.ecb.europa.eu https://api.onedrive.com https://app.bde.es https://servicios.ine.es https://api.github.com; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; form-action https://login.microsoftonline.com; base-uri 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Centro Financiero: aplicación gratuita para llevar las finanzas personales (cuentas, gastos, inversiones, presupuesto, ahorro e hipotecas) con los datos guardados en el OneDrive del propio usuario.">
+<link rel="privacy-policy" href="privacidad.html">
+<link rel="terms-of-service" href="condiciones.html">
+<meta name="theme-color" content="#003C32" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B2A24" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg?v=2.28.0" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-180.png?v=2.28.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css">
+<script src="js/prefs.js"></script>
+<script src="js/splash.js"></script>
+</head>
+<body>
+<a class="skip" href="#view" id="saltar">Saltar al contenido</a>
+<div id="splash" aria-hidden="true" title="Pulse para continuar">
+  <div class="sp-row">
+    <svg class="sp-logo" viewBox="0 0 32 32" width="150" height="150"><rect class="sp-sq" width="32" height="32" rx="7.2" fill="#003C32"/>
+      <g transform="translate(0 1.4)"><path class="sp-b sp-b1" d="M9.5 23v-4.5" stroke-width="3.8" stroke-linecap="round"/><path class="sp-b sp-b2" d="M15.5 23v-8" stroke-width="3.8" stroke-linecap="round"/>
+      <path class="sp-b sp-b3" d="M21.5 23v-12" stroke-width="3.8" stroke-linecap="round"/>
+      <path class="sp-tr" d="M8.6 13.9L15.5 10.2L21.5 6.7" pathLength="1" fill="none" stroke="#FF6A13" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle class="sp-dot" cx="21.5" cy="6.7" r="2.7" fill="#FF6A13"/></g></svg>
+    <div class="sp-txt"><div class="sp-name"><span style="--i:0">C</span><span style="--i:1">e</span><span style="--i:2">n</span><span style="--i:3">t</span><span style="--i:4">r</span><span style="--i:5">o</span><span style="--i:6">&nbsp;</span><span style="--i:7">F</span><span style="--i:8">i</span><span style="--i:9">n</span><span style="--i:10">a</span><span style="--i:11">n</span><span style="--i:12">c</span><span style="--i:13">i</span><span style="--i:14">e</span><span style="--i:15">r</span><span style="--i:16">o</span></div><div class="sp-load"><span class="sp-spin"></span>Cargando…</div></div>
+  </div>
+</div>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7.2" fill="#fff"/><g transform="translate(0 1.4)"><path d="M9.5 23v-4.5M15.5 23v-8M21.5 23v-12" stroke="#003C32" stroke-width="3.8" stroke-linecap="round"/><path d="M8.6 13.9L15.5 10.2L21.5 6.7" fill="none" stroke="#FF6A13" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.5" cy="6.7" r="2.7" fill="#FF6A13"/></g></svg><span class="brand-txt"><span class="brand-name">Centro Financiero</span><span class="brand-meta"><span id="f-clock"></span><span class="bm-sep" aria-hidden="true">·</span><a id="f-ver" href="#/ajustes/ayuda/versiones" title="Historial de versiones"></a><span class="bm-sep" aria-hidden="true">·</span><a href="#/info/sobre" class="brand-info" title="Sobre la herramienta, manual, privacidad y condiciones" aria-label="Más información">ⓘ<span class="bi-txt"> Más información</span></a></span></span></div>
+  <div class="top-r"><div class="top-btns"><button id="bellbtn" class="eye bell" type="button" title="Avisos" aria-label="Avisos" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg></button><button id="eyebtn" class="eye" type="button" aria-pressed="false" title="Ocultar importes"></button><button id="syncbtn" class="sync"><i></i>…</button></div><div id="f-user" class="top-user"></div></div>
+</header>
+<nav id="nav"></nav>
+<div id="scrim"></div>
+<nav id="bottom"></nav>
+<main id="view" tabindex="-1"><noscript><h1>Centro Financiero</h1><p>Aplicación gratuita para llevar las finanzas personales (cuentas, gastos, ingresos, inversiones, presupuesto, ahorro e hipotecas) en el móvil y en el ordenador. Los datos se guardan en el OneDrive del propio usuario. Necesita JavaScript activado.</p><p><a href="privacidad.html">Política de privacidad</a> · <a href="condiciones.html">Condiciones del servicio</a></p></noscript></main>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

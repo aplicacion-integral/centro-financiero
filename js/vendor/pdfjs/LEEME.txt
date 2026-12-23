@@ -1,0 +1,2 @@
+pdf.js (paquete npm pdfjs-dist 6.5.438, compilación «legacy»), de Mozilla y colaboradores. Licencia Apache-2.0: LICENSE.txt.
+Archivos sin cambios, salvo la extensión (.mjs → .js) y la línea sourceMappingURL. Solo se carga al elegir un PDF en Movimientos › Importar.
