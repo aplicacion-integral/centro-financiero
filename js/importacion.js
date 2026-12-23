@@ -10,7 +10,7 @@ import { buildCatalog, effects, cascadeRename } from "./db.js";
 import { limpiarRegistro } from "./numeros.js";
 import { engine } from "./engine.js";
 import { leerArchivo, huella, huellaLarga, normTexto, sinNumeros } from "./extracto.js";
-import { PEND, esPendiente, MAX_LOTES, MAX_DESCARTES, LOTES_DETALLE, MAX_FORMATOS, bloquesDe, elegirCuenta, marcarDups, comprobarSaldo, preparar, clasificar, aprender, mismaDescripcion, buscarPareja, pruebaDeTraspaso,
+import { PEND, esPendiente, MAX_LOTES, MAX_DESCARTES, LOTES_DETALLE, MAX_FORMATOS, bloquesDe, elegirCuenta, marcarDups, comprobarSaldo, senalaPorSaldo, tramosDe, preparar, clasificar, aprender, mismaDescripcion, buscarPareja, pruebaDeTraspaso,
   nombraCuenta, esTransferencia, esGenerico, transferenciaGenerica, anteriorIgual, reglaImporte, evaluar, lado, mismoAMano, clavesDe, claveCuenta, nuevaSal, porImporteYDia } from "./autoimport.js";
 import { porComercio } from "./comercios.js";
 import { auth } from "./auth.js";
@@ -28,9 +28,9 @@ let fila = Promise.resolve();
 // Constancia de lo que un extracto ya encontró anotado (S5-01): 8 cifras hexadecimales por movimiento descartado, calculadas con el identificador del
 // registro que ya estaba. Con ella se sabe, al deshacer otra importación, qué movimientos traía también esta. Se guarda completa o no se guarda:
 // si entre todos los lotes pasan de MAX_VISTOS caracteres, los más antiguos se quedan sin constancia, y al deshacer se avisa
-const MAX_VISTOS = 200000;
+const MAX_VISTOS = 200000, MAX_PROPIOS = 300;
 const marcaDe = (id) => { let h = 0x811c9dc5; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0).toString(16).padStart(8, "0"); };
-const conConstancia = (lotes) => { let n = 0; return lotes.map((L) => { if (!L.vistos) return L; n += L.vistos.length; if (n <= MAX_VISTOS) return L; const { vistos, ...o } = L; return o; }); };
+const conConstancia = (lotes) => { let n = 0; return lotes.map((L) => { if (!L.vistos) return L; n += L.vistos.length; if (n <= MAX_VISTOS) return L; const { vistos, propios, ...o } = L; return o; }); };
 const enFila = (fn) => { const p = fila.then(fn, fn); fila = p.catch(() => {}); return p; };
 
 // Números de cuenta aprendidos (S4-04): la sal y las comprobaciones se guardan solo en este dispositivo (meta «cuentasBanco»), nunca en el ajuste que
@@ -102,17 +102,19 @@ export function poolDe(cuenta, E, lotes, pareja = () => "") {
   const xs = E.L.filter((x) => x.cuenta === cuenta).map((x) => { const e = delBanco(x.r), lote = x.r.ligado || x.r.lote || "", fecha = (e && x.r.fechaBanco) || x.fecha; if (e) pon(lote, fecha);
     return { id: x.id, fecha, dia: x.fecha, real: x.flow, flow: e ? x.r.importeBanco ?? x.flow : x.flow, titulo: x.r.titulo || x.concepto, texto: (e && x.r.textoBanco) || x.r.titulo || "", saldo: e ? x.r.saldoBanco ?? null : null, fk: e ? x.r.formatoBanco || "" : "", ext: x.r.ext, huella: x.r.huella, origen: e ? "extracto" : x.r.origen, lote, contra: !e && x.r.origen === "extracto", pareja: pareja(x) }; });
   for (const x of xs) if (x.origen === "extracto" && !x.contra) x.periodo = per.get(x.lote);
+  const sin = new Map(); for (const x of xs) if (x.periodo && !x.periodo.id && x.saldo != null) { if (!sin.has(x.fk)) sin.set(x.fk, []); sin.get(x.fk).push(x); }   // de la revisión manual: los días y los saldos se deducen de las filas
+  for (const [fk, l] of sin) for (const { filas, ...t } of tramosDe(l)) { const p = { ...t, fk }; for (const x of filas) x.periodo = p; }
   return xs;
 }
 // Las importaciones vivas de cada cuenta con las filas que listaba cada una: las que anotó y las que ya estaban (constancia)
 function lotesConFilas(st, A) {
   const out = new Map(), por = new Map(), suyos = new Map();
-  for (const L of A.lotes) { if (L.deshecho || !L.desde) continue; const o = { id: L.id, archivo: L.archivo, desde: L.desde, hasta: L.hasta, saldoAntes: L.saldoAntes ?? null, saldoFin: L.saldo?.saldoFin ?? null, roto: !!L.roto, fk: L.fk || "", fiable: ["elegida", "detectada"].includes(L.origenCuenta), espera: (L.anadidos || 0) + (L.descartadosN || 0), sabe: typeof L.vistos === "string", filas: [] };
+  for (const L of A.lotes) { if (L.deshecho || !L.desde) continue; const o = { id: L.id, archivo: L.archivo, desde: L.desde, hasta: L.hasta, saldoAntes: L.saldoAntes ?? null, saldoFin: L.saldo?.saldoFin ?? null, roto: !!L.roto, fk: L.fk || "", fiable: ["elegida", "detectada"].includes(L.origenCuenta), espera: (L.anadidos || 0) + (L.descartadosN || 0), sabe: typeof L.vistos === "string", ...(L.propios ? { propios: new Map(L.propios.map((q) => [q[0], q])) } : {}), filas: [] };
     por.set(L.id, o); if (!out.has(L.cuenta)) out.set(L.cuenta, []); out.get(L.cuenta).push(o); if (L.vistos) { if (!suyos.has(L.cuenta)) suyos.set(L.cuenta, []); suyos.get(L.cuenta).push([o, new Set(L.vistos.match(/.{8}/g))]); } }
   for (const r of st.recs) { if (r.tipo !== "registro" || !out.has(r.cuenta)) continue;
     if (r.anulado) { if (r.lote && por.has(r.lote) && r.origen === "extracto" && r.importeBanco != null) por.get(r.lote).filas.push(filaDe(st.cat, r)); continue; }   // lo borró el usuario, pero el extracto lo listaba
     const x = filaDe(st.cat, r), en = new Set(); if (delBanco(r) && por.has(r.lote)) en.add(por.get(r.lote)); if (r.ligado && por.has(r.ligado)) en.add(por.get(r.ligado));
-    const vs = suyos.get(r.cuenta); if (vs) { const k = marcaDe(r.id); for (const [o, s] of vs) if (s.has(k)) en.add(o); } for (const o of en) o.filas.push(x); }
+    const vs = suyos.get(r.cuenta); if (vs) { const k = marcaDe(r.id); for (const [o, s] of vs) if (s.has(k)) en.add(o); for (const o of en) { const q = o.propios?.get(k); o.filas.push(q ? { ...x, saldo: q[1], fecha: q[2] } : x); } } else for (const o of en) o.filas.push(x); }
   for (const o of por.values()) o.completo = o.sabe && o.filas.length >= o.espera * 0.95;
   return out;
 }
@@ -122,6 +124,16 @@ const evalua = (b, claves, st, A) => { const origenDe = new Map(A.lotes.map((L) 
 function capitalDe(ancla, D, xs) { return ancla ? round2(ancla.saldo - xs.reduce((s, x) => s + (!x.miembro && (x.p !== undefined ? lado(x.fecha, D, x.p) : x.fecha < D.desde ? -1 : 0) < 0 ? x.real : 0), 0)) : 0; }
 const periodoDe = (L) => ({ desde: L.desde, hasta: L.hasta, saldoAntes: L.saldoAntes ?? null, saldoFin: L.saldo?.saldoFin ?? null });
 const claveFormato = (b) => sinNumeros(b.formatoKey).slice(0, 140);
+// Marca en movs lo que ya está anotado en la cuenta. La usan igual la importación automática y «Revisar antes de importar» (Q-16). b: { formatoKey, saldoAntes,
+// saldoFin, roto }
+export function duplicados(b, movs, cuenta, st, A) {
+  const tc = st.cat.ajustes.traspaso || {}, tr = (x) => !!x.r.grupo && !!x.concepto && (x.concepto === tc.salida || x.concepto === tc.entrada), porGrupo = new Map(), lotes = A.lotes || [];
+  for (const x of st.E.L) if (tr(x)) { if (!porGrupo.has(x.r.grupo)) porGrupo.set(x.r.grupo, []); porGrupo.get(x.r.grupo).push(x); }
+  const pool = poolDe(cuenta, st.E, lotes, (x) => (tr(x) ? porGrupo.get(x.r.grupo).find((y) => y.id !== x.id)?.cuenta || "" : ""));
+  const { desde, hasta } = movs.reduce((o, m) => ({ desde: m.fecha < o.desde ? m.fecha : o.desde, hasta: m.fecha > o.hasta ? m.fecha : o.hasta }), { desde: "9999-12-31", hasta: "0000-01-01" });
+  const D = { desde, hasta, saldoAntes: b.saldoAntes ?? null, saldoFin: b.saldoFin ?? null, fk: marcaDe(claveFormato(b)), roto: b.roto, lotes: lotesConFilas(st, { ...A, lotes }).get(cuenta) || [] };
+  marcarDups(movs, pool, cuenta, st.cat.cuentas, D); return { pool, D };
+}
 // Un bloque (los movimientos de una cuenta de un archivo) → un lote guardado. Con «sustituye», deshace antes ese lote y guarda las
 // dos cosas a la vez: o se hace todo o no cambia nada (S3-15)
 async function procesarBloque(b, archivo, formato, { forzada = "", sustituye = "", soloSegura = false } = {}) {
@@ -149,7 +161,6 @@ async function procesarBloque(b, archivo, formato, { forzada = "", sustituye = "
   const A = { ...ajusteDe(st), ...(previo ? { ibans: previo.ibans } : {}) }, { cat, E } = st, lote = uid("l"), ahora = new Date().toISOString();
   if (!cat.cuenta.has(cuenta)) return { archivo: sinNumeros(archivo), error: `La cuenta ${cuenta} ya no existe.` };
   const tc = cat.ajustes.traspaso || {}, trasp = (c) => !!c && (c === tc.salida || c === tc.entrada);
-  const porGrupo = new Map(); for (const x of E.L) if (x.r.grupo && trasp(x.concepto)) { if (!porGrupo.has(x.r.grupo)) porGrupo.set(x.r.grupo, []); porGrupo.get(x.r.grupo).push(x); }
   // Alta y saldo inicial (R2). El saldo inicial de la cuenta ya incluye lo anterior a su alta: no se anota otra vez. Si la cuenta está sin
   // estrenar (saldo inicial 0 y nada anotado), se importa todo y el alta y el saldo inicial se ponen según el extracto
   const cta = cat.cuenta.get(cuenta), estrenada = !!Number(cta.capital) || st.recs.some((r) => !r.anulado && (r.tipo === "registro" || r.tipo === "valoracion" || r.tipo === "operacion") && (r.cuenta === cuenta || cat.activo.get(r.activo)?.cuenta === cuenta));
@@ -167,9 +178,7 @@ async function procesarBloque(b, archivo, formato, { forzada = "", sustituye = "
   if (!estrenada && cta.tipoCuenta !== "Corretaje") { const f0 = primera(movs), alta = !cta.alta || f0 < cta.alta ? f0 : cta.alta, capital = b.saldoAntes ?? 0;
     if (alta !== (cta.alta || "") || capital !== (Number(cta.capital) || 0)) nuevaCta = ponInicio(alta, capital, b.saldoAntes == null ? null : { lote, desde: f0, saldo: capital }); }
   const tramo = { saldoFin: b.saldoFin, saldoAntes: b.saldoAntes == null ? null : round2(b.saldoAntes + suma(viejos)) };
-  const pool = poolDe(cuenta, E, A.lotes, (x) => (trasp(x.concepto) && x.r.grupo ? porGrupo.get(x.r.grupo)?.find((y) => y.id !== x.id)?.cuenta || "" : ""));
-  const { desde, hasta } = movs.reduce((o, m) => ({ desde: m.fecha < o.desde ? m.fecha : o.desde, hasta: m.fecha > o.hasta ? m.fecha : o.hasta }), { desde: "9999-12-31", hasta: "0000-01-01" }), fk = marcaDe(claveFormato(b));
-  const D = { desde, hasta, ...tramo, fk, roto: b.roto, lotes: lotesConFilas(st, A).get(cuenta) || [] }; marcarDups(movs, pool, cuenta, cat.cuentas, D);
+  const { pool, D } = duplicados({ ...b, ...tramo }, movs, cuenta, st, A), { desde, hasta, fk } = D;
   // cómo queda la cuenta: lo que hay antes, dentro y después de este extracto
   const cuentas_ = () => { const mios = new Set(movs.map((m) => m.dup?.id).filter(Boolean)), nuevas = movs.filter((m) => !m.dup); let cta_ = nuevaCta;
     if (auto) { const a = anclaDe(cta), ancla = a || (tramo.saldoAntes == null ? null : { lote, desde, saldo: tramo.saldoAntes }), alta = desde < cta.alta ? desde : cta.alta, La = ancla && A.lotes.find((x) => x.id === ancla.lote), Da = !ancla ? null : ancla.lote === lote ? D : La ? periodoDe(La) : { desde: ancla.desde, hasta: "9999-12-31" };
@@ -180,7 +189,7 @@ async function procesarBloque(b, archivo, formato, { forzada = "", sustituye = "
   let q = cuentas_();
   // algo anotado a mano antes de este extracto que hacía falta para llegar a su saldo de partida no puede ser uno de sus movimientos: era otro, y se incluye
   if (tramo.saldoAntes != null && Math.abs(q.antes - tramo.saldoAntes) >= 0.005) for (const m of movs) if (m.dup?.tipo === "similar" && m.dup.x.origen !== "extracto" && m.dup.x.dia < desde && Math.abs(q.antes + m.dup.x.real - tramo.saldoAntes) < 0.005) { m.reincluido = m.dup.motivo; delete m.dup; q = cuentas_(); break; }
-  nuevaCta = q.cta_; const saldo = comprobarSaldo(tramo, movs, q.sobra);
+  nuevaCta = q.cta_; const saldo = comprobarSaldo(tramo, movs, q.sobra); if (saldo.estado === "no cuadra") senalaPorSaldo(movs, pool, saldo.dif);
   const P = preparar({ cat, E }), nuevos = movs.filter((m) => !m.dup), recs = [], modificados = [], usados = new Set(), conceptosNuevos = [];
   const pend = (imp) => pendienteDe(imp > 0 ? "+" : "-", st, conceptosNuevos);
   for (const m of nuevos) { m.porImporte = reglaImporte(m, cuenta, cat, A); m.clasif = m.porImporte ? null : clasificar(m, P); m.regla = m.clasif?.concepto || ""; }
@@ -237,10 +246,13 @@ async function procesarBloque(b, archivo, formato, { forzada = "", sustituye = "
   // 4. Resumen del lote y un único guardado
   // nunca «cuadra» con un posible duplicado de otro extracto (Q-11). Si las filas del archivo no encadenan entre sí, no se puede comprobar una a una (Q-13)
   const estadoSaldo = saldo.estado === "sin datos" ? "sin datos" : saldo.estado === "no cuadra" && b.roto ? "sin orden" : saldo.estado === "cuadra" && movs.some((m) => m.posibleX?.periodo) ? "posible" : saldo.estado;
+  // lo que este extracto lista con otro saldo que el anotado (el banco reordenó el día, o lo anotado entró con un extracto de otra cuenta): su saldo, para que
+  // la fila se reconozca por él si lo anotado pasa a esta importación al deshacer la otra (Q-15)
+  const propios = movs.filter((m) => m.dup && m.corre != null && m.dup.x.saldo != null && Math.abs(m.corre - m.dup.x.saldo) >= 0.005).slice(0, MAX_PROPIOS).map((m) => [marcaDe(m.dup.id), round2(m.corre), m.fecha]);
   const breve = (m, motivo) => ({ fecha: m.fecha, importe: m.importe, texto: m.texto.slice(0, 80), motivo: motivo.slice(0, 160) });
   const dups = movs.filter((m) => m.dup), posibles = nuevos.filter((m) => m.posible), nombre = sinNumeros(archivo).slice(0, 120);
   const L = { id: lote, fecha: ahora, archivo: nombre, formato: String(formato).slice(0, 10), cuenta, origenCuenta: origen, motivoCuenta: motivo.slice(0, 250), desde, hasta, saldoAntes: tramo.saldoAntes, fk, ...(b.roto ? { roto: true } : {}),
-    leidos, anteriores, comercio, ...(nuevaCta ? { inicio: { alta: cta.alta || "", capital: Number(cta.capital) || 0, puestaAlta: nuevaCta.alta, puestoCapital: nuevaCta.capital } } : {}), anadidos: nuevos.length, contrapartidas, descartadosN: dups.length, vistos: dups.map((m) => marcaDe(m.dup.id)).join(""), descartados: dups.slice(0, MAX_DESCARTES).map((m) => breve(m, m.dup.motivo)), posiblesN: posibles.length, posibles: posibles.slice(0, MAX_DESCARTES).map((m) => breve(m, m.posible)),
+    leidos, anteriores, comercio, ...(nuevaCta ? { inicio: { alta: cta.alta || "", capital: Number(cta.capital) || 0, puestaAlta: nuevaCta.alta, puestoCapital: nuevaCta.capital } } : {}), anadidos: nuevos.length, contrapartidas, descartadosN: dups.length, vistos: dups.map((m) => marcaDe(m.dup.id)).join(""), ...(propios.length ? { propios } : {}), descartados: dups.slice(0, MAX_DESCARTES).map((m) => breve(m, m.dup.motivo)), posiblesN: posibles.length, posibles: posibles.slice(0, MAX_DESCARTES).map((m) => breve(m, m.posible)),
     reincluidos: movs.filter((m) => m.reincluido).length, pendientes, sugeridos, traspasos, ilegibles: (b.descartadas?.length || 0) + (b.avisos?.length || 0),
     saldo: { estado: estadoSaldo, ...(saldo.dif != null ? { dif: saldo.dif } : {}), ...(b.saldoFin != null ? { saldoFin: b.saldoFin, finalApp, difFinal } : {}) }, modificados: modificados.slice(0, MAX_MODIFICADOS).map((x) => x.antes), aprendido, deshecho: "" };
   // el detalle de lo descartado solo se conserva en los últimos lotes: el ajuste se sincroniza entero con cada cambio (S3-13)
@@ -274,10 +286,10 @@ function planDeshacer(id) {
   const A = ajusteDe(S), L = A.lotes.find((x) => x.id === id), tc = S.cat.ajustes.traspaso || {}, conceptosNuevos = [], H = historial();
   const otras = H.filter((x) => x.id !== id && !x.deshecho), vistos = new Map(otras.map((x) => [x.id, new Set(String(x.vistos || "").match(/.{8}/g) || [])]));
   const cubre = (r) => otras.find((x) => x.cuenta === r.cuenta && vistos.get(x.id).has(marcaDe(r.id)));
-  const suyos = S.recs.filter((r) => deLote(r, id));
+  const suyos = S.recs.filter((r) => deLote(r, id)), suyo = (c, r, sin) => { const q = (c.propios || []).find((y) => y[0] === marcaDe(r.id)); return c.saldoAntes == null ? sin : q ? { ...r, saldoBanco: q[1], ...(r.fechaBanco ? { fechaBanco: q[2] } : {}) } : r; };
   const quitar = [], cambios = [], pasan = new Map(), confirmados = new Map(); let restaurados = 0, liberados = 0, respetados = 0;
   const grupoPasa = new Set();
-  for (const r of suyos) if (!r.contra) { const c = cubre(r); if (c) { const { saldoBanco, ...sin } = r; cambios.push({ ...(c.saldoAntes == null ? sin : r), lote: c.id }); pasan.set(c.id, c); if (r.grupo) grupoPasa.add(`${r.grupo}|${c.id}`); } else quitar.push(r); }
+  for (const r of suyos) if (!r.contra) { const c = cubre(r); if (c) { const { saldoBanco, ...sin } = r; cambios.push({ ...suyo(c, r, sin), lote: c.id }); pasan.set(c.id, c); if (r.grupo) grupoPasa.add(`${r.grupo}|${c.id}`); } else quitar.push(r); }
   for (const r of suyos) if (r.contra) {
     const g = [...grupoPasa].find((x) => x.startsWith(`${r.grupo}|`)); if (g) { cambios.push({ ...r, lote: g.slice(r.grupo.length + 1) }); continue; }   // su pareja se queda: el traspaso sigue entero
     const c = cubre(r); if (!c) { quitar.push(r); continue; }
@@ -320,7 +332,7 @@ function planDeshacer(id) {
   // lo anotado a mano que este extracto había reconocido queda ligado a otro que también lo listaba, o libre. Si otra importación posterior trajo ese
   // movimiento y lo anotó aparte (o se queda con uno de este lote que habría reconocido en lo anotado a mano), los dos son el mismo: se queda lo anotado a mano, como si este lote no hubiera existido
   const nuevosVistos = new Map(), puesto = new Map(A.lotes.map((x, i) => [x.id, i])); { const ya = new Map(cambios.map((r, i) => [r.id, i])), tomados = new Set(), pon = (r) => { const i = ya.get(r.id); if (i == null) { ya.set(r.id, cambios.length); cambios.push(r); } else cambios[i] = r; };
-    for (const r0 of S.recs) { if (r0.ligado !== id || fuera.has(r0.id)) continue; const r = cambios[ya.get(r0.id)] || r0, c = cubre(r0), { ligado, fechaBanco, textoBanco, importeBanco, formatoBanco, saldoBanco, huella, ...o } = r; if (c) { const { saldoBanco: _, ...sin } = r; pon({ ...(c.saldoAntes == null ? sin : r), ligado: c.id }); continue; }
+    for (const r0 of S.recs) { if (r0.ligado !== id || fuera.has(r0.id)) continue; const r = cambios[ya.get(r0.id)] || r0, c = cubre(r0), { ligado, fechaBanco, textoBanco, importeBanco, formatoBanco, saldoBanco, huella, ...o } = r; if (c) { const { saldoBanco: _, ...sin } = r; pon({ ...suyo(c, r, sin), ligado: c.id }); continue; }
       const gem = r.contra ? null : S.recs.find((x) => x.tipo === "registro" && !x.anulado && !fuera.has(x.id) && !tomados.has(x.id) && (x.lote === id ? cambios[ya.get(x.id)]?.lote !== id && ya.has(x.id) : !ya.has(x.id) && puesto.get(x.lote) < puesto.get(id)) && x.cuenta === r.cuenta && x.origen === "extracto" && !x.contra && !x.grupo && !x.ligado && x.lote && mismoAMano({ fecha: x.fechaBanco || x.fecha, importe: x.importeBanco ?? flujoDe(S.cat, x), texto: x.textoBanco || x.titulo || "" }, { fecha: o.fecha, flow: flujoDe(S.cat, o), texto: o.titulo || "" }));
       if (!gem) { pon(o); continue; } const suLote = cambios[ya.get(gem.id)]?.lote || gem.lote; tomados.add(gem.id); pon({ ...gem, anulado: true }); pon({ ...o, ligado: suLote, fechaBanco: gem.fechaBanco || gem.fecha, textoBanco: gem.textoBanco || gem.titulo, importeBanco: gem.importeBanco, formatoBanco: gem.formatoBanco, saldoBanco: gem.saldoBanco, huella: gem.huella });
       for (const x of A.lotes) if (x.id === suLote || vistos.get(x.id)?.has(marcaDe(gem.id))) nuevosVistos.set(x.id, (nuevosVistos.get(x.id) || "") + marcaDe(o.id)); } }

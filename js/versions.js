@@ -1,5 +1,11 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.31.1", f: "23/12/2026", t: "Extractos: sin repetidos si el banco cambia el orden", items: [
+    "Corregido: si el banco ordena de otra manera los movimientos de un mismo día, o añade alguno, entre dos descargas, lo que ya estaba anotado se reconoce y no se repite.",
+    "Corregido: «Revisar antes de importar» reconoce lo ya importado aunque los dos extractos solo compartan unos días, y señala los posibles duplicados. Lo mismo con lo importado en versiones anteriores.",
+    "Corregido: si el extracto trae la comisión y el impuesto en columnas aparte del importe, se suman, y el saldo sale bien.",
+    "Al preguntar de qué cuenta es un extracto, ya no se destaca una cuenta con la que no encaja.",
+  ] },
   { v: "2.31.0", f: "22/12/2026", t: "Importación automática de extractos", items: [
     "Movimientos › Importar es automático: elija o suelte uno o varios extractos (CSV, PDF, Excel, Norma 43) y la aplicación hace el resto, sin pantallas de revisión. La revisión paso a paso queda como opción avanzada «Revisar antes de importar».",
     "Detecta la cuenta por el IBAN, por lo ya anotado, por su saldo o por el nombre que usted le puso; si no hay ninguna pista, no anota nada y le pregunta con un toque de qué cuenta es. Si algo lo contradice (otro número de cuenta, un saldo que no encadena o días comunes con otros movimientos), pregunta siempre, y le avisa si elige esa cuenta. Solo recuerda el número si usted elige la cuenta o si el saldo o lo ya anotado la confirman, y se puede cambiar o quitar en las opciones avanzadas. El número de cuenta no se guarda, ni entero ni en parte; lo que sirve para reconocerlo se queda en el dispositivo.",

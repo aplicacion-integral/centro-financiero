@@ -68,6 +68,14 @@ function casaFilas(bs, xs) {
   const flojas = new Set(); for (const w of [0, 1, 2, 3]) for (const m of bs) if (!de.has(m) && !flojas.has(m)) for (const d of w ? [w, -w] : [0]) { const x = (ix.get(`d${cent(m.imp)}|${otroDia(m.fecha, d)}`) || []).slice(0, 200).find((y) => !usadas.has(y) && (m.saldo == null || y.saldo == null) && (parecidos(m.texto, y.texto) || normTexto(m.texto).slice(0, 5) === normTexto(y.texto).slice(0, 5))); if (x) { usadas.add(x); flojas.add(m); break; } }
   return { de, usadas, porSaldo, flojas };
 }
+// Saldos con los que pudo empezar (−1) o acabar (1) un día, según de qué saldo parte y a cuál llega cada fila; si vuelve al mismo, puede ser cualquiera
+const extremo = (xs, que) => { if (!xs.length || xs.some((x) => x.saldo == null)) return new Set(); const g = new Map(), n = (k, d) => g.set(k, (g.get(k) || 0) + d); for (const x of xs) { n(cent(x.saldo), 1); n(cent(x.saldo - x.imp), -1); } const f = [...g].filter(([, d]) => d === que).map(([k]) => k); return new Set(f.length ? f : [...g.values()].every((d) => !d) ? g.keys() : []); };
+const mismoExtremo = (as, bs, que) => { const a = extremo(as, que), z = extremo(bs, que); return [...a].some((k) => z.has(k)); };
+// Dos extractos listan los días comunes con los mismos movimientos y el mismo saldo al cerrar cada día, aunque el banco los haya ordenado de otra manera (Q-15).
+// El primer día o el último de uno de los dos puede estar a medias: basta con que lo que hay esté en el otro y coincida el saldo de partida o el de cierre
+const mismosDias = (as, bs, corte) => { const G = new Map(); [as, bs].forEach((xs, i) => { for (const x of xs) { if (!G.has(x.fecha)) G.set(x.fecha, [[], []]); G.get(x.fecha)[i].push(x); } });
+  const k = (x) => `${cent(x.imp)}|${normTexto(x.texto)}`, dentro = (a, z) => { const c = new Map(); for (const x of z) c.set(k(x), (c.get(k(x)) || 0) + 1); return a.every((x) => { const n = c.get(k(x)) || 0; c.set(k(x), n - 1); return n > 0; }); };
+  return G.size > 0 && [...G].every(([f, [a, z]]) => (a.length === z.length ? dentro(a, z) && mismoExtremo(a, z, 1) : corte(f) && a.length > 0 && z.length > 0 && (a.length < z.length ? dentro(a, z) : dentro(z, a)) && (mismoExtremo(a, z, -1) || mismoExtremo(a, z, 1)))); };
 export function evaluar(b, cuentas, E, { lotes = new Map(), ib = {}, claves = [], fk = "", fiable = () => true } = {}) {
   const act = cuentas.filter((c) => c.estado !== "Baja" && c.tipoCuenta !== "Corretaje"), B = b.movs.map((m) => ({ fecha: m.fecha, imp: m.importe, texto: m.texto, saldo: m.corre ?? null })), { desde, hasta } = extremos(b.movs), conSaldo = B.some((x) => x.saldo != null);
   const hall = [...new Set(claves.flatMap((k) => ib[k] || []))], clave = (x) => `${cent(x.imp)}|${normTexto(x.texto)}`;
@@ -88,7 +96,7 @@ export function evaluar(b, cuentas, E, { lotes = new Map(), ib = {}, claves = []
     if (claves.length && !o.num && hall.length) di(`su número de cuenta se recuerda como ${hall.join(" o ")}`); else if (claves.length && !o.num && suyos.length) di(`trae un número de cuenta distinto del que se recuerda para ${c.nombre}`);
     let vecinos = []; const solapa = []; let conFilas = false;
     for (const L of Ls) {
-      const enc = (igual(b.saldoAntes, L.saldoFin) && desde >= otroDia(L.hasta, -BORDE) && hasta > L.hasta) || (igual(b.saldoFin, L.saldoAntes) && hasta <= otroDia(L.desde, BORDE) && desde <= L.desde && hasta < L.hasta), z1 = desde > L.desde ? desde : L.desde, z2 = hasta < L.hasta ? hasta : L.hasta;
+      const nuevo = () => !casaFilas(B, L.filas).porSaldo, enc = (igual(b.saldoAntes, L.saldoFin) && desde >= otroDia(L.hasta, -BORDE) && (hasta > L.hasta || (hasta === L.hasta && desde >= L.desde && nuevo()))) || (igual(b.saldoFin, L.saldoAntes) && hasta <= otroDia(L.desde, BORDE) && desde <= L.desde && (hasta < L.hasta || (hasta === L.hasta && nuevo()))), z1 = desde > L.desde ? desde : L.desde, z2 = hasta < L.hasta ? hasta : L.hasta;
       if (enc) { if (L.fiable && Math.abs(desde >= L.desde ? b.saldoAntes : b.saldoFin) >= 0.01) o.saldo = true; vecinos.push({ d: 0, enc: true }); continue; }
       if (z1 > z2) { const d = desde > L.hasta ? dif(desde, L.hasta) : dif(L.desde, hasta), sabe = desde > L.hasta ? b.saldoAntes != null && L.saldoFin != null : b.saldoFin != null && L.saldoAntes != null; 
         // con otra fecha de operación o de valor pueden compartir el día del corte: si alguna fila coincide en importe y saldo, se solapan
@@ -102,8 +110,9 @@ export function evaluar(b, cuentas, E, { lotes = new Map(), ib = {}, claves = []
       const que = `comparte días con «${L.archivo}», ya importado en ${c.nombre}, y no lista lo mismo`;
       // con el mismo formato y saldo en los dos, son tramos de la misma lista: o se alinean fila a fila o son de cuentas distintas
       const al = mismoF && dosSaldos && !b.roto && b.movs.every((m) => m.corre != null) ? alinea([...b.movs].sort((x, y) => (x.ord ?? 0) - (y.ord ?? 0)), L, fk) : null;
-      if (al?.nada || (dosSaldos && L.completo && !porSaldo) || (L.completo || !sinB.length ? (b1.length + l1.length) > 0.15 * (n + b1.length + l1.length) : false)) { di(que); continue; }
-      if (n) solapa.push(L); if (porSaldo) conFilas = true;
+      const otroOrden = dosSaldos && L.completo && (!al || al.nada || !porSaldo) && mismosDias(B.filter(en), enL, (f) => [desde, hasta, L.desde, L.hasta].includes(f));
+      if (!otroOrden && (al?.nada || (dosSaldos && L.completo && !porSaldo) || (L.completo || !sinB.length ? (b1.length + l1.length) > 0.15 * (n + b1.length + l1.length) : false))) { di(que); continue; }
+      if (n) solapa.push(L); if (porSaldo || otroOrden) conFilas = true;
       if (!L.fiable) continue;
       const vale = new Set(); for (const x of de.keys()) { if (!corriente(x, c.nombre)) vale.add(clave(x)); }
       if (porSaldo >= 2 || (porSaldo === 1 && de.size === B.length) || vale.size >= 3 || (entero(de.size) && !B.some((x) => enOtra(clave(x), c.nombre)))) o.fuerte = `${n === 1 ? "1 movimiento del extracto ya estaba" : `${n} movimientos del extracto ya estaban`} en ${n === 1 ? "otro" : "otros"} de esta cuenta, y los días comunes coinciden`;
@@ -135,7 +144,7 @@ export function elegirCuenta({ archivo, cabecera, formatoKey, ev, numero }, cuen
     return fr.some((f) => txt.includes(` ${f} `)); }).map((c) => c.nombre);
   // cuentas que usted eligió para este mismo formato; la última, al final
   const uls = [A.ultimas?.[formatoKey] || []].flat().filter((c) => ev.has(c)), ult = uls.at(-1), nom = cand.length === 1 ? cand[0] : "", una = bancarias.length === 1 ? bancarias[0].nombre : "";
-  const pregunta = (motivo, propuesta = "") => ({ cuenta: "", origen: "", motivo, propuesta }), si = (o, motivo) => ({ cuenta: o.cuenta, origen: "detectada", prueba: true, motivo });
+  const pregunta = (motivo, propuesta = "") => ({ cuenta: "", origen: "", motivo, propuesta: ev.get(propuesta)?.contra ? "" : propuesta }), si = (o, motivo) => ({ cuenta: o.cuenta, origen: "detectada", prueba: true, motivo });
   const hall = todas.filter((o) => o.num), fuertes = todas.filter((o) => o.fuerte && !o.contra), saldo = todas.filter((o) => (o.saldo || o.app) && !o.contra),
     // que encadene con otro extracto y el formato bastan; que coincida con el saldo que hay en la aplicación (a menudo, uno redondo puesto a mano), no
     pista = (o) => cand.includes(o.cuenta) || una === o.cuenta || (o.saldo && uls.includes(o.cuenta));
@@ -170,6 +179,18 @@ function sano(m, avisos) {
   m.texto = String(m.texto || "Movimiento").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_TEXTO) || "Movimiento";
   return true;
 }
+export const claveTabla = (formato, filas, cabecera) => `${formato}:${firmaFila(filas, cabecera).slice(0, 120)}`;
+// Pone en cada fila el saldo del banco (corre) y su orden (ord). Devuelve el saldo antes de la primera y tras la última (el archivo puede ser descendente)
+export function ordenaPorSaldo(movs) {
+  let saldoAntes = null, saldoFin = null, serie = [], roto = false; const cs = movs.filter((m) => m.saldo != null);
+  if (cs.length >= 1) { // el orden lo dicen los saldos (cada fila parte del saldo de la anterior); si no lo aclaran, las fechas
+    const pasos = (xs) => xs.reduce((n, m, i) => n + (i && m.saldo != null && xs[i - 1].saldo != null && Math.abs(round2(xs[i - 1].saldo + m.importe) - m.saldo) < 0.005 ? 1 : 0), 0), rev = [...movs].reverse(), pa = pasos(movs), pd = pasos(rev);
+    const desc = pa !== pd ? pd > pa : movs.length > 1 && movs[0].fecha > movs[movs.length - 1].fecha, asc = desc ? rev : movs;
+    roto = cs.length === movs.length && Math.max(pa, pd) < movs.length - 1; for (const m of movs) m.corre = m.saldo; asc.forEach((m, i) => { m.ord = i; });
+    serie = asc.map((m) => ({ fecha: m.fecha, importe: m.importe, corre: m.saldo }));
+    if (asc[0].saldo != null) saldoAntes = round2(asc[0].saldo - asc[0].importe); if (asc[asc.length - 1].saldo != null) saldoFin = round2(asc[asc.length - 1].saldo); }
+  return { saldoAntes, saldoFin, serie, roto };
+}
 export function bloquesDe(lectura, archivo, A) {
   const out = [];
   if (lectura.formato === "n43") {
@@ -188,7 +209,7 @@ export function bloquesDe(lectura, archivo, A) {
   }
   const cands = lectura.tablas.map((t, i) => ({ i, m: detectarColumnas(t.filas), n: t.filas.length })).filter((x) => x.m).sort((a, b) => b.n - a.n);
   if (!cands.length) throw new Error("No se reconocen las columnas de fecha e importe del extracto. Active «Revisar antes de importar» para indicarlas a mano.");
-  const t = lectura.tablas[cands[0].i], firma = firmaFila(t.filas, cands[0].m.cabecera), formatoKey = `${lectura.formato}:${firma.slice(0, 120)}`;
+  const t = lectura.tablas[cands[0].i], firma = firmaFila(t.filas, cands[0].m.cabecera), formatoKey = claveTabla(lectura.formato, t.filas, cands[0].m.cabecera);
   const guardado = Object.values(A.mapeos || {}).find((g) => g && g.firma === firma && Number.isInteger(g.cabecera));
   const M = guardado ? { ...guardado, cabecera: cands[0].m.cabecera } : { ...cands[0].m };
   if (t.filas.length - M.cabecera - 1 > MAX_MOVS) throw new Error(`El extracto tiene más de ${MAX_MOVS.toLocaleString("es-ES")} filas: impórtelo por periodos.`);
@@ -198,16 +219,7 @@ export function bloquesDe(lectura, archivo, A) {
     const imp = (inv ? -1 : 1), d1 = round2(a.saldo + imp * b.importe - b.saldo), d2 = round2(b.saldo + imp * a.importe - a.saldo); if (Math.abs(d1) < 0.01 || Math.abs(d2) < 0.01) ok++; } return ok; };
   if (!guardado && r.movs.some((m) => m.saldo != null) && ajuste(r.movs, true) > ajuste(r.movs, false)) { M.invertir = !M.invertir; r = aplicarMapeo(t.filas, M); }
   const avisos = [], movs = r.movs.filter((m) => sano(m, avisos));
-  // saldo antes del primer movimiento y después del último (el orden del archivo puede ser descendente)
-  let saldoAntes = null, saldoFin = null, serie = [];
-  const cs = movs.filter((m) => m.saldo != null);
-  let roto = false;
-  if (cs.length >= 1) { // el orden lo dicen los saldos (cada fila parte del saldo de la anterior); si no lo aclaran, las fechas
-    const pasos = (xs) => xs.reduce((n, m, i) => n + (i && m.saldo != null && xs[i - 1].saldo != null && Math.abs(round2(xs[i - 1].saldo + m.importe) - m.saldo) < 0.005 ? 1 : 0), 0), rev = [...movs].reverse(), pa = pasos(movs), pd = pasos(rev);
-    const desc = pa !== pd ? pd > pa : movs.length > 1 && movs[0].fecha > movs[movs.length - 1].fecha, asc = desc ? rev : movs;
-    roto = cs.length === movs.length && Math.max(pa, pd) < movs.length - 1; for (const m of movs) m.corre = m.saldo; asc.forEach((m, i) => { m.ord = i; });
-    serie = asc.map((m) => ({ fecha: m.fecha, importe: m.importe, corre: m.saldo }));
-    if (asc[0].saldo != null) saldoAntes = round2(asc[0].saldo - asc[0].importe); if (asc[asc.length - 1].saldo != null) saldoFin = round2(asc[asc.length - 1].saldo); }
+  const { saldoAntes, saldoFin, serie, roto } = ordenaPorSaldo(movs);
   out.push({ serie, banco: numerosDeCuenta(textoCabecera(t.filas, M.cabecera)), cabecera: textoCabecera(t.filas, M.cabecera).slice(0, 400), formatoKey, movs, descartadas: r.descartadas, saldoAntes, saldoFin, roto, avisos, mapeo: M, firma });
   return out;
 }
@@ -258,7 +270,8 @@ function emparejaExtractos(movs, ix, dias, valen, solo, marca) {   // valen(m, x
 // Lo de otro extracto (también lo anotado a mano que un extracto reconoció, Q-12) lleva la fecha, el importe, el texto y el saldo que dio el banco, y en
 // «periodo» los datos de ese extracto. b: { desde, hasta, saldoAntes, saldoFin, fk } del que se importa. Por orden:
 //  1) importe y saldo tras el movimiento, que identifican la fila; dos extractos que encadenan son contiguos y no comparten nada;
-//  2) misma fecha, importe y descripción, tantas veces como se repita, salvo que el saldo diga que es otra;
+//  2) misma fecha, importe y descripción, tantas veces como se repita ese día en los dos: que el saldo coincida confirma la fila, pero que sea distinto no
+//     demuestra que sea otra, porque el banco puede reordenar el día o añadir un movimiento entre dos descargas (Q-15). Solo el exceso es nuevo;
 //  3) lo anotado a mano, con el margen de días; 4) el mismo día con un texto de otro formato;
 //  5) otra fecha, solo entre formatos distintos y si se demuestra que uno la da corrida: el movimiento falta en su día en un extracto que abarca ese día.
 // Lo que queda parecido sin poder demostrarlo se añade y se señala. Marca m.dup = { motivo, tipo: "huella" | "similar", id } o m.posible
@@ -268,11 +281,21 @@ export function marcarDups(movs, pool, cuenta, cuentas, b = {}) {
     // dos extractos encadenan también si comparten el día del corte y sus movimientos se compensan: si todo lo que lista el primero de su último día está al
     // principio del segundo, con los mismos saldos, se solapan
     comparten = (p) => { const mias = movs.map((m) => ({ fecha: m.fecha, imp: m.importe, saldo: m.corre ?? null, texto: m.texto, fk: D.fk })), luego = D.desde > p.desde, [a, z] = luego ? [deP(p), mias] : [mias, deP(p)], fin = luego ? p.hasta : D.hasta, ini = luego ? D.desde : p.desde, s = a.filter((x) => x.fecha === fin);
+      // o lo mismo en otro orden, si ese día parten del mismo saldo (con otro formato no: puede ser la fecha valor)
+      if (s.length && fin >= ini && p.fk && p.fk === D.fk && mismosDias(s, z.filter((x) => x.fecha === fin), () => true) && mismoExtremo(s, z.filter((x) => x.fecha === fin), -1)) return true;
       return s.length > 0 && s.every((x) => x.saldo != null && z.some((y) => y.saldo != null && cent(y.imp) === cent(x.imp) && cent(y.saldo) === cent(x.saldo) && mismoTexto(x.texto, y.texto) && dif(y.fecha, ini) <= BORDE && (y.fecha === x.fecha || (x.fk !== y.fk && Math.abs(dif(y.fecha, x.fecha)) <= BORDE)))); },
-    contiguo = memo1((p) => !comparten(p) && ((igual(D.saldoAntes, p.saldoFin) && D.desde >= otroDia(p.hasta, -BORDE) && D.desde >= p.desde && D.hasta > p.hasta) || (igual(D.saldoFin, p.saldoAntes) && D.hasta <= otroDia(p.desde, BORDE) && D.hasta < p.hasta && D.desde <= p.desde)));
+    contiguo = memo1((p) => !comparten(p) && ((igual(D.saldoAntes, p.saldoFin) && D.desde >= otroDia(p.hasta, -BORDE) && D.desde >= p.desde && D.hasta >= p.hasta) || (igual(D.saldoFin, p.saldoAntes) && D.hasta <= otroDia(p.desde, BORDE) && D.hasta <= p.hasta && D.desde <= p.desde)) && (D.hasta !== p.hasta || !yaEstan(p))),
+    // si acaban el mismo día (Q-19), son seguidos salvo que todas estas filas, con su importe y su saldo, ya estén en el otro
+    yaEstan = (p) => { const k = (f, i, z) => `${f}|${cent(i)}|${z == null ? "" : cent(z)}`, s = new Set(deP(p).map((x) => k(x.fecha, x.imp, x.saldo))); return movs.every((m) => m.corre != null && s.has(k(m.fecha, m.importe, m.corre))); };
+  // los que encadenan con uno contiguo, y así sucesivamente: tampoco comparten nada (un día repartido en tres descargas)
+  const seguidos = new Set(pool.filter((x) => x.origen === "extracto" && !x.contra).map(P).filter(contiguo)), va = (p, c) => igual(p.saldoFin, c.saldoAntes) && c.desde >= otroDia(p.hasta, -BORDE) && c.desde >= p.desde && c.hasta >= p.hasta;
+  if (seguidos.size) { const ps = [...new Set(pool.filter((x) => x.periodo).map(P))]; const antes = new Map([...seguidos].map((c) => [c, igual(D.saldoAntes, c.saldoFin) && c.desde <= D.desde && c.hasta <= D.hasta])); for (const c of seguidos) for (const p of ps) if (!seguidos.has(p) && p !== c && (antes.get(c) ? va(p, c) : va(c, p))) { antes.set(p, antes.get(c)); seguidos.add(p); } }
+  // distinto: los dos formatos se conocen y no son el mismo. Lo importado con la 2.30.x no lo guarda, y de lo que no se sabe no se exige nada (Q-16, Q-17)
+  const distinto = (x) => { const f = x.fk || P(x).fk; return !!D.fk && !!f && f !== D.fk; };
   const otroFormato = (x) => !D.fk || !(x.fk || P(x).fk) || (x.fk || P(x).fk) !== D.fk;
+  const ic = new Indice();   // de los contiguos, lo de los días comunes
   for (const x of pool) {
-    const e = x.origen === "extracto" && !x.contra, I = e ? ie : ix; if (e && contiguo(P(x))) continue;
+    const e = x.origen === "extracto" && !x.contra, I = e ? ie : ix; if (e && contiguo(P(x))) { if (x.fecha >= D.desde && x.fecha <= D.hasta) ic.texto(x.flow, x.fecha, x.texto, x); continue; }
     I.texto(x.flow, x.fecha, x.texto, x); I.mete(x.flow, x.fecha, "#", x); if (x.contra) ix.mete(x.flow, x.fecha, "#creada", x); if (x.pareja) { I.mete(x.flow, x.fecha, "#pareja", x); I.mete(x.flow, x.fecha, "#pareja:" + x.pareja, x); }
     if (e) { const l = literal(x.texto); if (l) ie.mete(x.flow, x.fecha, "~" + l, x); if (x.saldo != null) { const k = `${cent(x.flow)}|${cent(x.saldo)}`; if (!porSaldo.has(k)) porSaldo.set(k, []); porSaldo.get(k).push(x); } const q = x.lote || ""; if (!deLote.has(q)) deLote.set(q, []); deLote.get(q).push(x); }
     if (x.origen !== "extracto") { ix.mete(x.flow, x.fecha, "#mano", x); if (!concretas(x.texto).length) ix.mete(x.flow, x.fecha, "#mano0", x); }
@@ -281,7 +304,7 @@ export function marcarDups(movs, pool, cuenta, cuentas, b = {}) {
   const fuera = new Set(), porId = new Map(pool.map((x) => [x.id, x])), sobre = [], vistas = new Map();
   if (!D.roto && movs.length && movs.every((m) => m.corre != null)) { const bs = [...movs].sort((a, z) => (a.ord ?? 0) - (z.ord ?? 0));
     for (const L of D.lotes || []) { if (L.hasta < otroDia(D.desde, -CERCA) || L.desde > otroDia(D.hasta, CERCA)) continue; const r = alinea(bs, L, D.fk); if (!r) continue;
-      if (r.nada) { const s = new Set(L.filas.map((x) => `${cent(x.imp)}|${cent(x.saldo)}`)), en = bs.filter((m) => m.fecha >= L.desde && m.fecha <= L.hasta); if (en.filter((m) => s.has(`${cent(m.importe)}|${cent(m.corre)}`)).length > en.length * 0.5) continue; }   // el otro formato ordena el día de otra manera
+      if (r.nada) continue;   // no se alinean: el banco ha podido reordenar o cambiar algo; se decide fila a fila
       for (const x of L.filas) vistas.set(x.id, (vistas.get(x.id) || 0) + 1); sobre.push(r); }
     // una fila puede estar en varios extractos: solo queda decidida si se ha podido alinear con todos ellos
     const enN = new Map(); for (const L of D.lotes || []) for (const x of L.filas) enN.set(x.id, (enN.get(x.id) || 0) + 1); for (const [k, n] of vistas) if (n === enN.get(k)) fuera.add(k); }
@@ -289,24 +312,45 @@ export function marcarDups(movs, pool, cuenta, cuentas, b = {}) {
   const conS = (m, x) => m.corre != null && x.saldo != null, dentroDe = (f, p) => f > p.desde && f < p.hasta, porS = new Map(), 
     // dos formatos sin saldo que solo se tocan en los días del corte: igual fecha, importe y texto no demuestran que sea el mismo (uno puede dar la fecha valor)
     soloBorde = memo1((p) => dif(D.hasta < p.hasta ? D.hasta : p.hasta, D.desde > p.desde ? D.desde : p.desde) <= BORDE && (D.desde > p.desde) === (D.hasta > p.hasta) && D.desde !== p.desde),
-    vale = (m, x) => !fuera.has(x.id) && (!m.otra || m.otra !== x.id) && (conS(m, x) || !x.periodo || !otroFormato(x) || !soloBorde(P(x))) && (!conS(m, x) || igual(m.corre, x.saldo) || (porS.get(x.lote || "") > 0 && otroFormato(x) && dentroDe(m.fecha, P(x)) && dentroDe(x.fecha, D)));
+    // lo importado sin lote (2.30.x o revisión manual) no dice qué días abarcaba. Si con ese formato no hay nada en medio de estas fechas, solo se tocan en el corte:
+    // vale si no se sabe el formato y los días comunes listan los mismos importes (el título pudo cambiarlo el usuario); si no, se añade y se señala
+    todas = (a, z) => { const c = new Map(); for (const v of z) c.set(v, (c.get(v) || 0) + 1); return a.every((v) => { const n = c.get(v) || 0; c.set(v, n - 1); return n > 0; }); },   // o el extracto entero ya estaba
+    sinLote = new Map(), delCorte = (x) => { const f = x.fk || ""; if (!sinLote.has(f)) { const xs = pool.filter((y) => y.periodo && !y.periodo.id && (y.fk || "") === f && y.fecha >= D.desde && y.fecha <= D.hasta), k = (y) => `${y.fecha}|${cent(y.importe ?? y.flow)}`, ds = new Set(xs.map((y) => y.fecha));
+      sinLote.set(f, xs.some((y) => dif(y.fecha, D.desde) > BORDE && dif(D.hasta, y.fecha) > BORDE) ? false : f || (xs.map(k).sort().join("\n") !== movs.filter((m) => ds.has(m.fecha)).map(k).sort().join("\n") && !todas(movs.filter((m) => !m.ext || !exts.has(m.ext)).map(k), xs.map(k)))); } return sinLote.get(f); },
+    dudoso = (m, x) => !conS(m, x) && !!x.periodo && !x.periodo.id && otroFormato(x) && delCorte(x),
+    vale = (m, x) => !fuera.has(x.id) && !dudoso(m, x) && (!m.otra || m.otra !== x.id) && (conS(m, x) || !x.periodo || !distinto(x) || !soloBorde(P(x))) && (!conS(m, x) || igual(m.corre, x.saldo) || (mismaFecha(x.lote || "") && otroFormato(x) && dentroDe(m.fecha, P(x)) && dentroDe(x.fecha, D)));
+  const iguales = new Map(), mismaFecha = (q) => { if (!iguales.has(q)) iguales.set(q, movs.some((o) => o.dup?.x.origen === "extracto" && (o.dup.x.lote || "") === q && o.fecha === o.dup.x.fecha && igual(o.corre, o.dup.x.saldo))); return iguales.get(q); };   // alguna fila que coincide por saldo lleva la misma fecha
   const marca = (m, x, firme, ya) => { usados.add(x.id); m.dup = { tipo: ya ? "huella" : "similar", id: x.id, firme, x, motivo: ya ? `Ya importado antes (mismo movimiento del extracto, ${fecha(x.fecha)})` : `Ya anotado el ${fecha(x.fecha)} («${String(x.titulo || "").slice(0, 60)}»${x.origen === "extracto" ? ", de otro extracto" : ""})` }; };
   sobre.sort((a, z) => z.de.size - a.de.size);   // primero el que más comparte: si es el mismo archivo otra vez, decide él solo
   for (const r of sobre) for (const [m, f] of r.de) { if (m.dup) continue; let x = porId.get(f.id); if (!x) continue; if (usados.has(x.id)) x = (porSaldo.get(`${cent(m.importe)}|${cent(m.corre)}`) || []).find((y) => !usados.has(y.id) && Math.abs(dif(y.fecha, m.fecha)) <= CERCA); if (!x) continue;   // dos filas con el mismo saldo: vale la otra
     marca(m, x, true, true); m.alineada = true; if (x.origen === "extracto") porS.set(x.lote || "", (porS.get(x.lote || "") || 0) + 1); }
   for (const r of sobre) for (const [m, f] of r.duda) if (!m.dup && porId.get(f.id)) m.dudaX = porId.get(f.id);
-  { const G = new Map(), sello = (m, x) => { marca(m, x, true, true); if (x.origen === "extracto") porS.set(x.lote || "", (porS.get(x.lote || "") || 0) + 1); };
+  let casaSaldo; { const G = new Map(), sello = (m, x) => { marca(m, x, true, true); if (x.origen === "extracto") porS.set(x.lote || "", (porS.get(x.lote || "") || 0) + 1); };
     for (const m of movs) if (m.corre != null) { const k = `${cent(m.importe)}|${cent(m.corre)}`; if (porSaldo.has(k)) { if (!G.has(k)) G.set(k, []); G.get(k).push(m); } }
-    // con el mismo formato, el mismo día; con otro, a pocos días y en el mismo orden, porque un saldo puede repetirse
-    for (const [k, ms] of G) { const xs = porSaldo.get(k); for (const m of ms) { const l = xs.filter((x) => !usados.has(x.id) && !fuera.has(x.id) && !otroFormato(x) && x.fecha === m.fecha), x = l.find((y) => mismoTexto(y.texto, m.texto)) || l[0]; if (x) sello(m, x); }
-      for (const [m, x] of casaPorFecha(ms.filter((m) => !m.dup), xs.filter((x) => !usados.has(x.id) && !fuera.has(x.id) && otroFormato(x)), CERCA)) sello(m, x); } }
+    // con el mismo formato, el mismo día; con otro, a pocos días y en el mismo orden, porque un saldo puede repetirse. Primero las que tienen el mismo texto;
+    // las que no, después de mirar si hay otra igual ese día (si aparece una compra anterior, otra fila puede llegar a ese mismo saldo)
+    // el mismo saldo con otro texto solo es la misma fila si también coinciden la anterior y la siguiente; si no, se añade y se señala
+    const orden = movs.filter((m) => m.corre != null).sort((a, z) => (a.ord ?? 0) - (z.ord ?? 0)), pos = new Map(orden.map((m, i) => [m, i])), vecinas = (m, x) => [-1, 1].every((d) => { const y = orden[pos.get(m) + d]; return !y || (m.fecha === x.fecha && (y.fecha < P(x).desde || y.fecha > P(x).hasta)) || porSaldo.has(`${cent(y.importe)}|${cent(y.corre)}`); });
+    casaSaldo = (texto) => { for (const [k, ms0] of G) { const ms = ms0.filter((m) => !m.dup), xs = porSaldo.get(k), va = (m, x) => mismoTexto(m.texto, x.texto) || (!texto && vecinas(m, x)), libre = (x) => !usados.has(x.id) && !fuera.has(x.id);
+      for (const m of ms) { const l = xs.filter((x) => libre(x) && !otroFormato(x) && x.fecha === m.fecha), x = l.find((y) => mismoTexto(y.texto, m.texto)) || (texto ? null : l.find((y) => vecinas(m, y))); if (x) sello(m, x); }
+      for (const [m, x] of casaPorFecha(ms.filter((m) => !m.dup), xs.filter((x) => libre(x) && otroFormato(x)), CERCA)) if (va(m, x)) sello(m, x); } }; casaSaldo(true); }
   // entre dos formatos, las parejas por saldo van en el mismo orden en los dos: si un saldo se repite, sobra la que se cruza con las demás
   if (!D.roto) for (const [q, n] of porS) { const ps = movs.filter((m) => m.dup && !m.alineada && m.dup.x.origen === "extracto" && (m.dup.x.lote || "") === q).sort((a, z) => (a.ord ?? 0) - (z.ord ?? 0)); if (ps.length < 2 || ps.length > 600 || ps.every((m) => m.fecha === m.dup.x.fecha)) continue;
     const antes = ps[0].dup.x.periodo?.desde < D.desde, T = [], de = []; let fin = -1; ps.forEach((m, i) => { T[i] = 1 + (antes ? -i : i) * 1e-6; de[i] = -1; for (let j = 0; j < i; j++) if (ps[j].dup.x.fecha <= m.dup.x.fecha && T[j] + 1 + (antes ? -i : i) * 1e-6 > T[i]) { T[i] = T[j] + 1 + (antes ? -i : i) * 1e-6; de[i] = j; } if (fin < 0 || T[i] > T[fin]) fin = i; });
     const bien = new Set(); for (let i = fin; i >= 0; i = de[i]) bien.add(ps[i]); for (const m of ps) if (!bien.has(m)) { usados.delete(m.dup.id); m.otra = m.dup.id; delete m.dup; } }
+  const libreQue = (I, k, ok) => { const l = I.m.get(k); if (!l) return null; I.libre(k); for (let i = l.i; i < l.xs.length && i < l.i + MAX_CAND; i++) if (!usados.has(l.xs[i].id) && ok(l.xs[i])) return l.xs[i]; return null; };
+  // en los días comunes, misma fecha, importe y texto: son los mismos, tantas veces como se repitan en los dos, aunque el saldo sea otro. Con dos formatos
+  // que solo se tocan en el corte, hace falta además que otra fila o el cierre del día lo confirmen: uno de ellos puede dar la fecha valor
+  { const cierres = new Map(), cierra = (p, f) => { const k = `${p.id || ""}|${f}`; if (!cierres.has(k)) { cierres.set(k, mismoExtremo(movs.filter((m) => m.fecha === f).map((m) => ({ imp: m.importe, saldo: m.corre ?? null })), deP(p).filter((x) => x.fecha === f), 1)); } return cierres.get(k); };
+    // con saldo en los dos y un solo día en común, puede ser el corte de dos descargas seguidas: hace falta que otra fila, o el saldo al empezar o al cerrar el día, digan que es el
+    // mismo tramo (Q-19, Q-20). Si no, se añade y se señala
+    const parte = (p, f) => mismoExtremo(movs.filter((m) => m.fecha === f).map((m) => ({ imp: m.importe, saldo: m.corre ?? null })), deP(p).filter((x) => x.fecha === f), -1),
+      corte = (m, x) => { const p = P(x); return conS(m, x) && (D.desde > p.desde ? D.desde : p.desde) === (D.hasta < p.hasta ? D.hasta : p.hasta) && !mismaFecha(x.lote || "") && !cierra(p, m.fecha) && !parte(p, m.fecha); };
+    const seguro = (m, x) => !corte(m, x) && (!distinto(x) || !soloBorde(P(x)) || (conS(m, x) && (mismaFecha(x.lote || "") || cierra(P(x), m.fecha))));
+    for (const m of movs) if (!m.dup && normTexto(m.texto)) { const x = libreQue(ie, `${cent(m.importe)}|${m.fecha}|=${normTexto(m.texto)}`, (y) => !fuera.has(y.id) && m.otra !== y.id && !seguidos.has(P(y)) && mismoTexto(m.texto, y.texto) && !dudoso(m, y) && seguro(m, y)); if (x) marca(m, x, true, true); } }
+  casaSaldo(false);
   const larga = (h, m) => { const x = h && largas.get(h); return x && !usados.has(x.id) && vale(m, x) && !(x.origen === "extracto" && !x.contra && contiguo(P(x))) ? x : null; };
   for (const m of movs) { if (m.dup) continue; const x = larga(m.huella, m) || larga(m.huellaAnt, m) || (exts.get(m.ext) || []).find((y) => !usados.has(y.id) && vale(m, y) && mismaAntigua(m, y, cuenta)); if (x) marca(m, x, true, true); }
-  const libreQue = (I, k, ok) => { const l = I.m.get(k); if (!l) return null; I.libre(k); for (let i = l.i; i < l.xs.length && i < l.i + MAX_CAND; i++) if (!usados.has(l.xs[i].id) && ok(l.xs[i])) return l.xs[i]; return null; };
   for (const m of movs) if (!m.dup) { const l = literal(m.texto), x = l && libreQue(ie, `${cent(m.importe)}|${m.fecha}|~${l}`, (y) => vale(m, y)); if (x) marca(m, x, true, true); }
   // si dos o más movimientos que no se repiten aparecen siempre corridos los mismos días, el otro formato da otra fecha: se comparan todos con ese desfase
   for (const [, xs] of deLote) { const p = P(xs[0]); if (!otroFormato(xs[0]) || p.hasta < D.desde || p.desde > D.hasta) continue; const cl = (f, t) => `${cent(f)}|${literal(t)}`;
@@ -324,7 +368,11 @@ export function marcarDups(movs, pool, cuenta, cuentas, b = {}) {
   // En los bordes solo vale si el otro extracto no sigue más allá: si sigue, puede ser de antes o de después
   // si el que falta es el de este extracto y en el otro hay varios iguales esos días, no se sabe cuál es
   const repetido = (m, x) => { let n = 0; for (const d of DIAS) n += (ie.m.get(`${cent(m.importe)}|${otroDia(m.fecha, d)}|=${normTexto(x.texto)}`)?.xs || []).filter((y) => y.lote === x.lote).length; return n > 1; };
-  const cabe = (f, p, o) => f >= p.desde && f < p.hasta && (dif(f, p.desde) > BORDE || o.desde >= p.desde) && (dif(p.hasta, f) > BORDE || o.hasta <= p.hasta), falta = (m, x) => !fuera.has(x.id) && otroFormato(x) && !conS(m, x) && !P(x).corrido && (cabe(x.fecha, D, P(x)) || (cabe(m.fecha, P(x), D) && !repetido(m, x)));
+  const cabe = (f, p, o) => f >= p.desde && f < p.hasta && (dif(f, p.desde) > BORDE || o.desde >= p.desde) && (dif(p.hasta, f) > BORDE || o.hasta <= p.hasta), 
+    // con saldo en los dos y distinto, solo si las filas que sí coinciden por saldo muestran ese mismo desfase entre los dos formatos (Q-15)
+    desfases = new Map(), desf = (m, x) => { const q = x.lote || ""; if (!desfases.has(q)) desfases.set(q, new Set(movs.filter((o) => o.dup && o.corre != null && o.dup.x.origen === "extracto" && (o.dup.x.lote || "") === q && igual(o.corre, o.dup.x.saldo)).map((o) => dif(o.fecha, o.dup.x.fecha)))); return desfases.get(q).has(dif(m.fecha, x.fecha)); },
+    // de lo importado sin lote (con la 2.30.x o con la revisión manual) no se sabe qué días abarcaba cada extracto: no se puede decir que falte en su día
+    falta = (m, x) => !fuera.has(x.id) && otroFormato(x) && !!P(x).id && (!conS(m, x) || (!seguidos.has(P(x)) && desf(m, x))) && !P(x).corrido && (cabe(x.fecha, D, P(x)) || (cabe(m.fecha, P(x), D) && !repetido(m, x)));
   for (const solo of [true, false]) emparejaExtractos(movs, ie, () => 0, vale, solo, marca);
   for (const solo of [true, false]) emparejaExtractos(movs, ie, () => BORDE, falta, solo, marca);
   for (const m of movs) {
@@ -335,11 +383,16 @@ export function marcarDups(movs, pool, cuenta, cuentas, b = {}) {
     const par = !tr ? [] : nm ? ["#pareja:" + nm] : info ? [] : ["#pareja"], k0 = `${cent(m.importe)}|${m.fecha}|`;
     const x = ix.busca(m.importe, m.fecha, 3, [...(RE_APORTE.test(n) && !RE_NO_TR.test(n) ? ["#creada"] : []), ...par, ...(tr && !nm ? ["#creada"] : [])]) || (par.length ? libreQue(ie, k0 + par[0], (y) => vale(m, y)) : null) || ix.busca(m.importe, m.fecha, 0, [info ? "#mano0" : "#mano"]);
     if (x) { marca(m, x, false); continue; }
-    const p = ix.busca(m.importe, m.fecha, 0, ["#"]) || libreQue(ie, k0 + "#", (y) => !fuera.has(y.id) && !conS(m, y)) || ix.busca(m.importe, m.fecha, 3, ["#creada"]); if (p) { m.posible = p.contra ? `Mismo importe que la mitad de un traspaso creada el ${fecha(p.fecha)}, con otra descripción` : `Mismo importe y día que «${String(p.titulo || "").slice(0, 60)}», con otra descripción`; m.posibleX = p; continue; }
+    const p = ix.busca(m.importe, m.fecha, 0, ["#"]) || libreQue(ie, k0 + "#", (y) => !fuera.has(y.id) && !seguidos.has(P(y))) || ix.busca(m.importe, m.fecha, 3, ["#creada"]); if (p) { m.posible = p.contra ? `Mismo importe que la mitad de un traspaso creada el ${fecha(p.fecha)}, con otra descripción` : `${mismoTexto(m.texto, p.texto) ? "Igual que" : "Mismo importe y día que"} «${String(p.titulo || "").slice(0, 60)}»${mismoTexto(m.texto, p.texto) ? ` del ${fecha(p.fecha)}, de otro extracto` : ", con otra descripción"}`; m.posibleX = p; continue; }
     // muy parecido, pero en otra fecha, en un extracto con otro formato que toca estos días y sin saldo para decidir: se añade y se señala
     const g = gemelo(ix, m, (y) => !usados.has(y.id) && !y.contra, CERCA); if (g) { m.posible = `Parecido a «${String(g.titulo || "").slice(0, 60)}», anotado a mano el ${fecha(g.fecha)}`; m.posibleX = g; continue; }
-    const q = gemelo(ie, m, (y) => !fuera.has(y.id) && !conS(m, y) && (otroFormato(y) || (!usados.has(y.id) && cabe(y.fecha, D, P(y)))) && D.desde <= otroDia(P(y).hasta, BORDE) && D.hasta >= otroDia(P(y).desde, -BORDE)); if (q) { m.posible = `Parecido a «${String(q.titulo || "").slice(0, 60)}» del ${fecha(q.fecha)}, de otro extracto`; m.posibleX = q; }
+    const q = gemelo(ie, m, (y) => !fuera.has(y.id) && (!conS(m, y) || (!usados.has(y.id) && !seguidos.has(P(y)))) && (otroFormato(y) || (!usados.has(y.id) && cabe(y.fecha, D, P(y)))) && D.desde <= otroDia(P(y).hasta, BORDE) && D.hasta >= otroDia(P(y).desde, -BORDE)); if (q) { m.posible = `Parecido a «${String(q.titulo || "").slice(0, 60)}» del ${fecha(q.fecha)}, de otro extracto`; m.posibleX = q; }
   }
+  // versiones anteriores no sumaban la comisión ni el impuesto: se añade con el importe bueno y se señala, para que el usuario quite el antiguo
+  for (const m of movs) if (!m.dup && !m.posible && m.sinSumar) { const x = ie.libre(`${cent(m.sinSumar)}|${m.fecha}|=${normTexto(m.texto)}`); if (x) { usados.add(x.id); m.posible = `Ya anotado sin la comisión o el impuesto, por ${String(m.sinSumar).replace(".", ",")} €: quite el anterior`; m.posibleX = x; } }
+  // los saldos dicen que son contiguos, pero comparten un día y tienen un movimiento igual en él: lo normal es que sean dos (Q-01), pero también saldría así si el
+  // banco hubiera añadido otro igual entre las dos descargas. No se puede saber: se añade y se señala
+  for (const m of movs) if (!m.dup && !m.posible) { const x = ic.libre(`${cent(m.importe)}|${m.fecha}|=${normTexto(m.texto)}`); if (x && mismoTexto(m.texto, x.texto)) { ic.usados.add(x.id); m.posible = `Igual que «${String(x.titulo || "").slice(0, 60)}» de ese mismo día, de otro extracto; por el saldo parecen dos`; m.posibleX = x; } }
   return movs;
 }
 // Dos extractos de una cuenta con saldo son tramos seguidos de la misma lista: se alinean fila a fila por importe y saldo. bs: filas del que se importa, en su
@@ -360,6 +413,12 @@ function alinea(bs, L, fk) {
   // también podrían ser contiguos, y lo repetido, otros movimientos iguales que se compensan: con el mismo formato y fecha son los mismos; si no, hay duda
   const total = o.k === Math.min(bs.length, n); pon(sigue && !total && !(L.filas[0].fk === fk) && o.k <= 6 ? duda : de); return { de, duda };
 }
+// El saldo dice que en estas fechas sobra exactamente lo que suman uno o varios de los añadidos que tienen otro igual a pocos días: se señalan (Q-15)
+export function senalaPorSaldo(movs, pool, dif) {
+  if (dif == null || Math.abs(dif) < 0.005) return; const ix = new Indice(); for (const x of pool) ix.texto(x.flow, x.fecha, x.texto, x);
+  const cs = movs.filter((m) => !m.dup && !m.posible).map((m) => ({ m, x: gemelo(ix, m, () => true) })).filter((c) => c.x), una = cs.filter((c) => igual(c.m.importe, dif)), xs = una.length ? una : igual(round2(cs.reduce((t, c) => t + c.m.importe, 0)), dif) ? cs : [];
+  for (const { m, x } of xs) { m.posible = `Igual que «${String(x.titulo || "").slice(0, 60)}» del ${fecha(x.fecha)}, y el saldo cuadraría sin ${xs.length > 1 ? "ellos" : "él"}`; m.posibleX = x; }
+}
 // si un movimiento del banco y algo anotado a mano pueden ser el mismo, con el margen de días de lo anotado a mano
 export const mismoAMano = (m, x) => cent(m.importe) === cent(x.flow) && Math.abs(dif(m.fecha, x.fecha)) <= ventana(m.texto) && parecidos(m.texto, x.texto);
 // Parejas de dos listas de fechas, con w días de margen: las más posibles y, entre ellas, las más cercanas
@@ -377,6 +436,16 @@ function gemelo(ie, m, ok, w = BORDE) { for (const d of [0, -1, 1, -2, 2, -3, 3,
 const fecha = (f) => String(f || "").split("-").reverse().join("/");
 
 // ---------------------------------------------------------------- saldos
+// Tramos seguidos de lo importado con la revisión manual, que no guarda qué días abarcaba cada extracto: cada fila parte del saldo de la anterior (Q-20).
+// xs: [{ fecha, flow, saldo }]. Devuelve [{ filas, desde, hasta, saldoAntes, saldoFin }]
+export function tramosDe(xs) {
+  const sale = new Map(), llegan = new Map(), ini = (x) => cent(x.saldo - x.flow), out = [], ord = [...xs].sort((a, z) => (a.fecha < z.fecha ? 1 : a.fecha > z.fecha ? -1 : 0));
+  for (const x of ord) { const k = ini(x); if (!sale.has(k)) sale.set(k, []); sale.get(k).push(x); llegan.set(cent(x.saldo), (llegan.get(cent(x.saldo)) || 0) + 1); }
+  const camino = (k0) => { const Q = [], pila = [null]; while (pila.length) { const u = pila[pila.length - 1], x = sale.get(u ? cent(u.saldo) : k0)?.pop(); if (x) pila.push(x); else { pila.pop(); if (u) Q.push(u); } } Q.reverse(); if (!Q.length) return; const e = extremos(Q); out.push({ filas: Q, ...e, saldoAntes: k0 / 100, saldoFin: Q[Q.length - 1].saldo }); };
+  for (const [k, l] of [...sale]) for (let n = l.length - (llegan.get(k) || 0); n > 0; n--) camino(k);
+  for (const x of [...ord].reverse()) if (sale.get(ini(x))?.includes(x)) camino(ini(x));   // lo que vuelve al saldo de partida
+  return out;
+}
 // De qué lado de un extracto queda una fila de otro que no está en él: −1 antes, 1 después, 0 en medio (entonces sobra o falta en uno de los dos). En los
 // bordes, el mismo día o unos pocos después, es del extracto vecino. p: el extracto de esa fila, para el caso de dos que empiezan el mismo día (S6-01)
 export function lado(f, D, p) {

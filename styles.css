@@ -433,6 +433,7 @@ button.bell.alto[data-n]:not([data-n=""])::after{background:#D92D20;color:#fff}
 .im-cols{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .im-txt{display:flex;flex-wrap:wrap;gap:6px 14px}
 table.im-rev td{vertical-align:top}table.im-rev tr.off td{opacity:.5}table.im-rev tr.falta td{background:var(--naranja-10)}
+table.im-rev .im-pos{display:none;margin-top:4px}@media(max-width:820px){table.im-rev .im-pos{display:block}}
 table.im-rev select{min-width:170px;padding:6px 8px;font-size:14px}table.im-rev small{display:block}
 .im-or{color:var(--muted);font-style:italic}.im-rec{font-size:12.5px;margin-top:4px}
 .mt-prog{display:flex;align-items:center;gap:12px;margin:4px 0 14px}.mt-prog b{font-size:20px;color:var(--verde)}

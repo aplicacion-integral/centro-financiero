@@ -4,8 +4,8 @@
 import { $, $$, esc, eur, seur, fdate, uid, round2, num } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { card, opt, toast, sgn, chip, cabecera, testigo } from "../ui.js";
-import { importarArchivos, poolDe, deshacer, reimportarEn, leerCuentas, bloqueDeLote, pendientesDeRevisar, historial, asociaciones, asociar, olvidarFormatos, enEspera, responder, reglasImporte, reglaPara, desdePorDefecto, pendientesPorImporte, guardarRegla, quitarRegla, MAX_ARCHIVOS } from "../importacion.js";
-import { PEND, marcarDups } from "../autoimport.js";
+import { importarArchivos, duplicados, deshacer, reimportarEn, leerCuentas, bloqueDeLote, pendientesDeRevisar, historial, asociaciones, asociar, olvidarFormatos, enEspera, responder, reglasImporte, reglaPara, desdePorDefecto, pendientesPorImporte, guardarRegla, quitarRegla, MAX_ARCHIVOS } from "../importacion.js";
+import { PEND, claveTabla, ordenaPorSaldo } from "../autoimport.js";
 import { verRegistro } from "./movimientos.js";
 import { effects } from "../db.js";
 import { logEvent } from "../log.js";
@@ -170,13 +170,16 @@ function recalcular() {
   let movs = [];
   if (L.formato === "n43") { const c = L.n43[IM.n43cta]; movs = c.movs.filter((m) => m.fecha && m.importe).map((m, i) => ({ fecha: m.fecha, texto: m.texto, importe: round2(m.importe), saldo: null, fila: i + 1 })); IM.descartadas = [];
     IM.saldoBanco = c.saldoIni != null && c.hasta ? { fecha: c.hasta, saldo: round2(c.saldoIni + movs.reduce((s, m) => s + m.importe, 0)), origen: "saldo inicial del fichero más sus movimientos" } : null; }
-  else { const t = L.tablas[IM.tabla]; if (!IM.mapeo) return; const r = aplicarMapeo(t.filas, IM.mapeo); movs = r.movs; IM.descartadas = r.descartadas;
+  else { const t = L.tablas[IM.tabla]; if (!IM.mapeo) return; const r = aplicarMapeo(t.filas, IM.mapeo); movs = r.movs; IM.descartadas = r.descartadas; IM.suman = r.suman;
     // saldo del banco tras el último movimiento: el del movimiento más reciente (según el orden del archivo, que puede ser descendente)
     const cs = movs.filter((m) => m.saldo != null); if (cs.length) { const desc = movs.length > 1 && movs[0].fecha > movs[movs.length - 1].fecha; const ult = desc ? cs[0] : cs[cs.length - 1];
       IM.saldoBanco = { fecha: ult.fecha, saldo: round2(ult.saldo), origen: "columna de saldo del extracto", soloHasta: ult }; } else IM.saldoBanco = null; }
   const reglas = S.cat.ajustes.extractos?.reglas || [], idx = indiceHistorial(S.E), cuenta = Object.create(null);
   movs.forEach((m) => { const k = `${m.fecha}|${m.importe}|${normTexto(m.texto)}`; cuenta[k] = (cuenta[k] || 0) + 1; m.key = `${k}|${cuenta[k]}`; m.ext = huella(IM.cuenta, m, cuenta[k]); });
-  marcarDups(movs, poolDe(IM.cuenta, S.E, S.cat.ajustes.extractos?.lotes || []), IM.cuenta, S.cat.cuentas);   // el mismo criterio que la importación automática (Q-01)
+  // la misma función que la importación automática, con los mismos datos: formato, saldos y orden de las filas (Q-01, Q-16)
+  let b; if (L.formato === "n43") { const c = L.n43[IM.n43cta]; let corre = c.saldoIni ?? null; movs.forEach((m, i) => { m.ord = i; m.corre = corre == null ? null : (corre = round2(corre + m.importe)); }); b = { formatoKey: `n43:${c.entidad}`, saldoAntes: c.saldoIni, saldoFin: c.saldoFin }; }
+  else b = { formatoKey: claveTabla(L.formato, L.tablas[IM.tabla].filas, IM.mapeo.cabecera), ...ordenaPorSaldo(movs) };
+  IM.fk = movs.length ? duplicados(b, movs, IM.cuenta, S, S.cat.ajustes.extractos || {}).D.fk : "";
   for (const m of movs) {
     const p = previos.get(m.key);
     if (p) { Object.assign(m, { concepto: p.concepto, incluir: p.incluir, recordar: p.recordar, tocado: true, origen: p.origen }); continue; }
@@ -205,6 +208,7 @@ function pasoColumnas(el, view, t) {
     <label class="chk"><input type="checkbox" id="im-inv" ${M.invertir ? "checked" : ""}> Invertir el signo (si el banco muestra los gastos en positivo)</label>
     ${prev.length ? `<p class="hint">Así se leen los primeros movimientos:</p><div class="tbl"><table><thead><tr><th>Fecha</th><th>Descripción</th><th class="num">Importe</th>${prev.some((m) => m.saldo != null) ? `<th class="num">Saldo</th>` : ""}</tr></thead><tbody>${prev.map((m) => `<tr><td>${fdate(m.fecha)}</td><td>${esc(m.texto)}</td><td class="r" style="color:${sgn(m.importe)}">${seur(m.importe)}</td>${prev.some((x) => x.saldo != null) ? `<td class="r">${m.saldo != null ? eur(m.saldo) : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : `<p class="banner warn">Con estas columnas no se reconoce ningún movimiento: revise la fila de títulos, la fecha y el importe.</p>`}
     ${IM.descartadas.length ? `<details class="mt"><summary>${IM.descartadas.length} fila${IM.descartadas.length === 1 ? "" : "s"} no se han podido leer</summary><ul class="hint">${IM.descartadas.slice(0, 30).map((d) => `<li>Fila ${d.fila}: ${esc(d.motivo)} (${esc(d.datos)})</li>`).join("")}</ul></details>` : ""}
+    ${IM.suman?.length ? `<p class="hint">Al importe se le suman: ${IM.suman.map((j) => esc(sinNumeros(h[j]).slice(0, 30))).join(" y ")}.</p>` : ""}
     <p class="hint">Las columnas se recuerdan para la próxima importación de esta cuenta.</p>`);
   const upd = () => { const g = (id) => { const v = $(id)?.value; return v === "" || v == null ? -1 : +v; };
     Object.assign(IM.mapeo, { cabecera: Math.max(0, Math.floor(+$("#im-cab").value || 1) - 1), fecha: g("#im-fecha"), saldo: g("#im-saldo"), importe: g("#im-imp"), cargo: g("#im-cargo"), abono: g("#im-abono"),
@@ -219,16 +223,16 @@ function pasoRevision(el, view) {
   if (SB) { const app = round2(E.balanceDay(IM.cuenta, SB.fecha) + inc.filter((m) => m.fecha <= SB.fecha).reduce((s, m) => s + m.importe, 0)), dif = round2(app - SB.saldo);
     cuadre = `<p class="${Math.abs(dif) < 0.005 ? "banner" : "banner warn"}">Saldo según el banco el ${fdate(SB.fecha)}: <b>${eur(SB.saldo)}</b> (${SB.origen}). Saldo de ${esc(IM.cuenta)} en la aplicación ese día, con lo seleccionado: <b>${eur(app)}</b>. ${Math.abs(dif) < 0.005 ? "Cuadran." : `Diferencia de ${seur(dif)}: faltan o sobran movimientos, o el saldo inicial de la cuenta no coincide.`}</p>`; }
   const opts = { "+": conceptosDe(1).map((c) => c.nombre), "-": conceptosDe(-1).map((c) => c.nombre) };
-  el.innerHTML = card(`3. Revisión <span class="gsub">${ms.length} movimientos · ${inc.length} seleccionados · ${dups.length} ya anotados</span>`, `${cuadre}
+  el.innerHTML = card(`3. Revisión <span class="gsub">${ms.length} movimientos · ${inc.length} seleccionados · ${dups.length} ya anotados${ms.some((m) => m.posible) ? ` · ${plu(ms.filter((m) => m.posible).length, "posible duplicado", "posibles duplicados")}` : ""}</span>`, `${cuadre}
     <p class="hint">El concepto se propone con sus reglas («regla») o con lo que usted anotó antes con un texto parecido («historial»). Los movimientos que ya están anotados en la cuenta aparecen desmarcados. Al cambiar un concepto puede marcar «Recordar» para crear una regla con las palabras clave de la descripción.</p>
     <div class="btns"><button class="mini" id="im-all">Seleccionar los nuevos</button><button class="mini" id="im-none">Quitar todos</button></div>
     <div class="tbl"><table class="im-rev"><thead><tr><th></th><th>Fecha</th><th>Descripción del banco</th><th class="num">Importe</th><th>Concepto</th><th>Estado</th></tr></thead><tbody>
     ${ms.map((m, i) => { const ok = valido(m.concepto, m.importe), k = claveTexto(m.texto);
-      return `<tr class="${m.incluir ? "" : "off"}${m.incluir && !ok ? " falta" : ""}" data-i="${i}"><td><input type="checkbox" class="im-inc" ${m.incluir ? "checked" : ""} aria-label="Incluir"></td><td>${fdate(m.fecha)}</td><td>${esc(m.texto)}</td>
+      return `<tr class="${m.incluir ? "" : "off"}${m.incluir && !ok ? " falta" : ""}" data-i="${i}"><td><input type="checkbox" class="im-inc" ${m.incluir ? "checked" : ""} aria-label="Incluir"></td><td>${fdate(m.fecha)}${m.posible ? `<div class="im-pos">${chip("Posible duplicado", "w")}</div>` : ""}</td><td>${esc(m.texto)}</td>
         <td class="r" style="color:${sgn(m.importe)}">${seur(m.importe)}</td>
         <td><select class="im-con">${opt(opts[m.importe > 0 ? "+" : "-"], m.concepto, "— elija concepto —")}</select>${m.origen ? `<small class="im-or">${m.origen === "regla" ? "regla" : m.origen === "historial" ? "historial" : m.origen === "manual" ? "" : ""}</small>` : ""}
           ${m.tocado && k && m.concepto ? `<label class="chk im-rec"><input type="checkbox" class="im-recb" ${m.recordar ? "checked" : ""}> Recordar «${esc(k)}»</label>` : ""}</td>
-        <td>${m.dup ? chip("Ya anotado", "w") + `<small>${esc(m.dup.motivo)}</small>` : chip("Nuevo", "i")}</td></tr>`; }).join("")}</tbody></table></div>
+        <td>${m.dup ? chip("Ya anotado", "w") + `<small>${esc(m.dup.motivo)}</small>` : m.posible ? chip("Posible duplicado", "w") + `<small>${esc(m.posible)}</small>` : chip("Nuevo", "i")}</td></tr>`; }).join("")}</tbody></table></div>
     ${sinC.length ? `<p class="banner warn">${sinC.length} movimiento${sinC.length === 1 ? "" : "s"} seleccionado${sinC.length === 1 ? "" : "s"} sin concepto: elíjalo o desmárquelo para poder guardar.</p>` : ""}
     <div class="btns"><button class="pri" id="im-go" ${!inc.length || sinC.length ? "disabled" : ""}>Importar ${inc.length} movimiento${inc.length === 1 ? "" : "s"}</button></div>`);
   const fila = (e) => IM.movs[+e.target.closest("tr").dataset.i];
@@ -246,7 +250,7 @@ async function guardar() {
   const inc = IM.movs.filter((m) => m.incluir && valido(m.concepto, m.importe)); if (!inc.length) return;
   const vistos = Object.create(null), largas = new Map();   // huella larga (js/extracto.js), con la misma cuenta de repeticiones que la automática
   for (const m of [...IM.movs].sort((a, b) => a.fila - b.fila)) { const k = `${m.fecha}|${m.importe}|${m.texto.slice(0, 200).toUpperCase()}`; vistos[k] = (vistos[k] || 0) + 1; largas.set(m, await huellaLarga(S.cat.cuenta.get(IM.cuenta)?.id || "", { ...m, texto: m.texto.slice(0, 200) }, vistos[k])); }
-  const recs = inc.map((m) => ({ huella: largas.get(m), id: uid("m"), tipo: "registro", titulo: m.texto.slice(0, 120), fecha: m.fecha, hora: "", cuenta: IM.cuenta, concepto: m.concepto, importe: round2(Math.abs(m.importe)), notas: "", fv: "", ext: m.ext, textoBanco: m.texto.slice(0, 200), fechaBanco: m.fecha, origen: "extracto", anulado: false }));
+  const recs = inc.map((m) => ({ huella: largas.get(m), id: uid("m"), tipo: "registro", titulo: m.texto.slice(0, 120), fecha: m.fecha, hora: "", cuenta: IM.cuenta, concepto: m.concepto, importe: round2(Math.abs(m.importe)), notas: "", fv: "", ext: m.ext, textoBanco: m.texto.slice(0, 200), fechaBanco: m.fecha, importeBanco: m.importe, formatoBanco: IM.fk, ...(m.corre != null && Math.abs(m.corre) <= 1e9 ? { saldoBanco: m.corre } : {}), origen: "extracto", anulado: false }));
   // reglas nuevas y columnas recordadas (en el mismo guardado)
   const A = S.cat.ajustes.extractos || { reglas: [], mapeos: {} }, reglas = [...(A.reglas || [])];
   for (const m of inc.filter((x) => x.recordar && x.tocado)) { const k = claveTexto(m.texto); if (!k) continue; const r = reglas.find((x) => normTexto(x.texto) === k);
@@ -255,6 +259,8 @@ async function guardar() {
   if (IM.lectura.formato !== "n43" && IM.mapeo) mapeos[IM.cuenta] = { ...IM.mapeo, firma: firma(IM.lectura.tablas[IM.tabla].filas, IM.mapeo.cabecera) };
   const old = S.recs.find((r) => r.id === "aj-extractos");
   recs.push({ id: "aj-extractos", tipo: "ajuste", clave: "extractos", ...A, reglas, mapeos, anulado: false, ...(old?.creado ? { creado: old.creado } : {}) });
+  // lo anotado a mano que el extracto reconoce queda ligado a ese movimiento, como en la importación automática: no puede ser otro
+  for (const m of IM.movs) if (m.dup && !m.incluir && (m.dup.x.origen !== "extracto" || m.dup.x.contra)) { const r = S.recs.find((y) => y.id === m.dup.id && !y.anulado); if (r) recs.push({ ...r, ligado: "l-revision", fechaBanco: m.fecha, textoBanco: m.texto.slice(0, 200), importeBanco: m.importe, formatoBanco: IM.fk, huella: largas.get(m), ...(m.corre != null && Math.abs(m.corre) <= 1e9 ? { saldoBanco: m.corre } : {}) }); }
   const n = inc.length, cta = IM.cuenta;
   // La revisión del extracto solo se borra cuando lo importado ya está guardado (si el guardado falla, no se pierde)
   try { await ctx.save(recs, { log: false }); } catch { return; }

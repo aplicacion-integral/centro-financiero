@@ -130,6 +130,7 @@ function motivoLote(L) {
   if (noNum(L, ["leidos", "anadidos", "contrapartidas", "descartadosN", "reincluidos", "pendientes", "traspasos", "ilegibles", "posiblesN", "sugeridos", "anteriores", "comercio", "saldoAntes"])) return "número";
   if (L.saldo != null && (!esObj(L.saldo) || corto(L.saldo, ["estado"]) || noNum(L.saldo, ["dif", "saldoFin", "finalApp", "difFinal"]))) return "saldo";
   for (const k of ["descartados", "posibles"]) if (L[k] != null && (!Array.isArray(L[k]) || L[k].length > 400 || !L[k].every(filaLote))) return k;
+  if (L.propios != null && !(Array.isArray(L.propios) && L.propios.length <= 300 && L.propios.every((q) => Array.isArray(q) && q.length === 3 && /^[0-9a-f]{8}$/.test(q[0]) && typeof q[1] === "number" && Math.abs(q[1]) <= 1e9 && /^\d{4}-\d{2}-\d{2}$/.test(q[2])))) return "propios";
   if (L.vistos != null && !(esTxt(L.vistos) && L.vistos.length <= 160000 && /^(?:[0-9a-f]{8})*$/.test(L.vistos))) return "vistos";
   if (L.fk != null && !(esTxt(L.fk) && /^[0-9a-f]{8}$/.test(L.fk))) return "formato";
   if (L.modificados != null && (!Array.isArray(L.modificados) || L.modificados.length > 5000 || L.modificados.some((d) => !esObj(d) || !ID.test(d.id || "") || corto(d, ["concepto", "grupo", "puesto", "puestoGrupo", "notas", "creada"])))) return "modificados";

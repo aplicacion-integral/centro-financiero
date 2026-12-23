@@ -132,19 +132,31 @@ export function parseFecha(v) {
   if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(s))) return ok(+m[1], +m[2], +m[3]);
   return "";
 }
+// Comisión e impuesto en columnas propias, aparte del importe: lo que se mueve en la cuenta es la suma de los tres. Con saldo, decide el encadenado entre filas. Sin
+// él, solo si están las dos columnas y vienen con signo (alguna en negativo y ninguna comisión en positivo). Una columna «comisión» suelta puede ser solo
+// informativa: no se suma sin la prueba del saldo. Devuelve las columnas que hay que sumar
+const RE_COMISION = /^(comision(es)?|fees?|commissions?)$/, RE_IMPUESTO = /^(impuestos?|tax(es)?|retencion(es)?)$/;
+export function columnasQueSuman(filas, M) {
+  const h = (filas[M.cabecera] || []).map(cab), usada = (j) => [M.fecha, M.importe, M.cargo, M.abono, M.saldo, ...M.textos].includes(j), c = h.findIndex((x, j) => RE_COMISION.test(x) && !usada(j)), t = h.findIndex((x, j) => RE_IMPUESTO.test(x) && !usada(j)), cols = [c, t].filter((j) => j >= 0);
+  if (!cols.length || !(M.importe >= 0) || !PISTAS.importe.test(h[M.importe] || "")) return [];
+  const xs = filas.slice(M.cabecera + 1).filter((f) => f && parseFecha(f[M.fecha])), v = (f, j) => parseImporte(f[j]) || 0, extra = (f) => cols.reduce((s, j) => s + v(f, j), 0); if (!xs.some((f) => cols.some((j) => v(f, j)))) return [];
+  if (M.saldo >= 0) { const pasos = (l, con) => l.reduce((n, f, i) => { if (!i) return n; const a = parseImporte(l[i - 1][M.saldo]), b = parseImporte(f[M.saldo]); return n + (a != null && b != null && Math.abs(a + (M.invertir ? -1 : 1) * (v(f, M.importe) + (con ? extra(f) : 0)) - b) < 0.005 ? 1 : 0); }, 0), rev = [...xs].reverse(), mejor = (con) => Math.max(pasos(xs, con), pasos(rev, con)), con = mejor(true), sin = mejor(false); if (con !== sin) return con > sin ? cols : []; }
+  return c >= 0 && t >= 0 && !xs.some((f) => v(f, c) > 0) && xs.some((f) => v(f, c) < 0 || v(f, t) < 0) ? cols : [];
+}
 // Filas → movimientos { fecha, texto, importe (con signo: + entra, − sale), saldo }
 export function aplicarMapeo(filas, M) {
-  const out = [], descartadas = [];
+  const out = [], descartadas = [], suman = columnasQueSuman(filas, M);
   for (let i = M.cabecera + 1; i < filas.length; i++) {
     const f = filas[i] || []; if (!f.some((x) => x != null && x !== "")) continue;
     const fecha = parseFecha(f[M.fecha]);
     let imp = M.importe >= 0 ? parseImporte(f[M.importe]) : (() => { const c = parseImporte(f[M.cargo]), a = parseImporte(f[M.abono]); return c == null && a == null ? null : (a || 0) - Math.abs(c || 0); })();
+    const solo = imp; for (const j of suman) { const x = parseImporte(f[j]); if (x) imp = round2((imp || 0) + x); }
     if (imp != null && M.invertir) imp = -imp;
     const texto = M.textos.map((j) => f[j]).filter((x) => x != null && String(x).trim()).map(String).join(" · ").replace(/\s+/g, " ").trim();
     if (!fecha || imp == null || imp === 0) { if (f.filter((x) => x != null && x !== "").length >= 2) descartadas.push({ fila: i + 1, motivo: !fecha ? "fecha no reconocida" : imp === 0 ? "importe cero" : "importe no reconocido", datos: sinNumeros(f.filter((x) => x != null && x !== "").slice(0, 4).join(" | ")) }); continue; }
-    out.push({ fecha, ...limpiar(texto || "Movimiento"), importe: round2(imp), saldo: M.saldo >= 0 ? parseImporte(f[M.saldo]) : null, fila: i + 1 });
+    out.push({ fecha, ...limpiar(texto || "Movimiento"), importe: round2(imp), ...(solo !== null && suman.some((j) => parseImporte(f[j])) ? { sinSumar: round2(M.invertir ? -solo : solo) } : {}), saldo: M.saldo >= 0 ? parseImporte(f[M.saldo]) : null, fila: i + 1 });
   }
-  return { movs: out, descartadas };
+  return { movs: out, descartadas, suman };
 }
 
 // ---------------------------------------------------------------- conceptos: reglas e historial
