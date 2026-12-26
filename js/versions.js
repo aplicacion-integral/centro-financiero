@@ -1,5 +1,15 @@
 // Historial de versiones (aplicación y libro de Excel).
 export const APP_VERSIONS = [
+  { v: "2.32.0", f: "25/12/2026", t: "Mis bancos: cada cuenta con todos sus movimientos", items: [
+    "Nueva pestaña Movimientos › Mis bancos: elija una cuenta y vea todos sus movimientos, del más reciente al más antiguo, con el saldo tras cada uno, y con búsqueda, mes y «Solo pendientes de revisar».",
+    "«＋ Anotar en…» e «Importar extracto de…» trabajan solo en la cuenta abierta: no hay que elegirla y lo anotado no puede acabar en otra. Al editar desde ahí, la cuenta también es fija.",
+    "Si el extracto parece de otra cuenta (porque la contradice, o porque sus movimientos, su saldo o su número son de otra), la aplicación lo dice antes de anotar nada y deja elegir: importarlo en esa otra, aquí de todos modos o cancelar.",
+    "La tecla decimal del teclado numérico escribe una coma en los importes, como en Excel. Al buscar un importe vale con o sin punto de miles, y con coma o punto decimal.",
+    "«Nueva anotación» no cambia: sigue dejando elegir la cuenta. El buscador lleva de una cuenta a sus movimientos.",
+    "En Análisis › Cuentas, el detalle de una cuenta sigue dentro de cada día el orden del banco, si el extracto trae saldos.",
+    "Corregido: en modo discreto se veía el efectivo del bróker al anotar una compra.",
+    "Corregido: al editar un traspaso cuya cuenta de origen ya no está activa, el formulario mostraba otra cuenta y al guardar lo cambiaba a ella.",
+  ] },
   { v: "2.31.1", f: "23/12/2026", t: "Extractos: sin repetidos si el banco cambia el orden", items: [
     "Corregido: si el banco ordena de otra manera los movimientos de un mismo día, o añade alguno, entre dos descargas, lo que ya estaba anotado se reconoce y no se repite.",
     "Corregido: «Revisar antes de importar» reconoce lo ya importado aunque los dos extractos solo compartan unos días, y señala los posibles duplicados. Lo mismo con lo importado en versiones anteriores.",

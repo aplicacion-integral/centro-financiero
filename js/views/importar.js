@@ -3,8 +3,8 @@
 // La revisión manual de antes (archivo + cuenta → columnas → revisión → guardar) queda como opción avanzada «Revisar antes de importar».
 import { $, $$, esc, eur, seur, fdate, uid, round2, num } from "../util.js";
 import { S, ctx } from "../ctx.js";
-import { card, opt, toast, sgn, chip, cabecera, testigo } from "../ui.js";
-import { importarArchivos, duplicados, deshacer, reimportarEn, leerCuentas, bloqueDeLote, pendientesDeRevisar, historial, asociaciones, asociar, olvidarFormatos, enEspera, responder, reglasImporte, reglaPara, desdePorDefecto, pendientesPorImporte, guardarRegla, quitarRegla, MAX_ARCHIVOS } from "../importacion.js";
+import { modal, closeModal, card, opt, toast, sgn, chip, cabecera, testigo } from "../ui.js";
+import { importarArchivos, avisoPrevio, duplicados, deshacer, reimportarEn, leerCuentas, bloqueDeLote, pendientesDeRevisar, historial, asociaciones, asociar, olvidarFormatos, enEspera, responder, reglasImporte, reglaPara, desdePorDefecto, pendientesPorImporte, guardarRegla, quitarRegla, MAX_ARCHIVOS } from "../importacion.js";
 import { PEND, claveTabla, ordenaPorSaldo } from "../autoimport.js";
 import { verRegistro } from "./movimientos.js";
 import { effects } from "../db.js";
@@ -17,7 +17,7 @@ const conceptosDe = (signo) => S.cat.conceptos.filter((c) => (!c.estado || c.est
 const valido = (c, imp) => { const k = S.cat.concepto.get(c); return !!k && (!k.estado || k.estado === "Activo") && effects(S.cat, k).sen === (imp > 0 ? "Entrada" : "Salida"); };
 
 // ---------------------------------------------------------------- importación automática (2.31.0)
-const AU = { res: [], ocupado: false, aviso: "" };   // resultados de las importaciones de esta sesión
+const AU = { res: [], ocupado: false, aviso: "", donde: "" };   // resultados de las importaciones de esta sesión
 const ORIGEN_CTA = { detectada: "detectada", elegida: "elegida por usted", deducida: "deducida", dudosa: "dudosa" };
 const SALDO = { cuadra: ["El saldo cuadra con el del banco", "i"], "sin orden": ["El saldo final coincide", "i"], posible: ["Revise los posibles duplicados", "w"], "no cuadra": ["El saldo no cuadra", "w"], "sin datos": ["El extracto no trae saldos", "n"] };
 const plu = (n, s, p = s + "s") => `${n} ${n === 1 ? s : p}`;
@@ -70,7 +70,7 @@ function preguntas() {
 }
 function cardAuto() {
   const A = S.cat.ajustes.extractos || {}, lotes = historial(), pend = pendientesDeRevisar();
-  const res = AU.res.filter((r) => !r.pregunta).map((r) => (r.error ? `<p class="banner warn"><b>${esc(r.archivo)}</b>: ${esc(r.error)}</p>` : tarjetaLote(lotes.find((x) => x.id === r.lote.id) || r.lote))).join("");
+  const res = resHtml(AU.res.filter((r) => !r.pregunta), lotes);
   return `${card("Importar extractos", `<label class="drop" id="im-drop" for="im-fa"><b>Elija o suelte aquí sus extractos</b><small>CSV, PDF, Excel (.xlsx), tabla web (.xls/.html) o Norma 43. Puede elegir varios a la vez (hasta ${MAX_ARCHIVOS}). La aplicación detecta la cuenta, clasifica, descarta lo que ya está anotado, empareja los traspasos y comprueba el saldo; si no puede saber de qué cuenta es, se lo pregunta antes de anotar nada.</small></label>
       <input type="file" id="im-fa" hidden multiple accept=".csv,.txt,.pdf,.xlsx,.xls,.htm,.html,.n43,.q43,.aeb,.43">
       ${AU.ocupado ? `<p class="hint" id="im-ocupado">Importando…</p>` : ""}
@@ -82,18 +82,25 @@ function cardAuto() {
     ${res ? card("Resultado de la importación", `<div id="im-res">${res}</div>`) : ""}
     ${lotes.length ? card("Historial de importaciones", `<details${AU.res.length ? "" : " open"}><summary>${plu(lotes.length, "importación reciente", "importaciones recientes")}</summary><div id="im-hist">${lotes.map((L) => tarjetaLote(L)).join("")}</div></details>`) : ""}`;
 }
-async function importarAuto(view, files) {
-  if (AU.ocupado || !files?.length) return; AU.ocupado = true; AU.aviso = ""; files = [...files]; const vig = testigo(); if (vig()) renderImportar(view);
-  try { AU.res = await importarArchivos(files); } catch (e) { AU.res = [{ archivo: "Importación", error: e?.avisado ? "No se ha podido guardar." : sinNumeros(e?.message || String(e)) }]; } finally { AU.ocupado = false; }
+// cta: la cuenta desde la que se importa (Movimientos › Mis bancos), ya elegida; repinta: la pantalla que lo pide
+async function importarAuto(view, files, cta = null, repinta = () => renderImportar(view)) {
+  if (AU.ocupado || !files?.length) return; AU.ocupado = true; AU.aviso = ""; files = [...files]; const vig = testigo(); if (vig()) repinta();
+  try { AU.res = await importarArchivos(files, cta ? { cuenta: cta.id, avisa: preguntaAviso(cta.nombre) } : {}); if (cta) AU.res.forEach((r) => (r.en = cta.id)); } catch (e) { AU.res = [{ archivo: "Importación", error: e?.avisado ? "No se ha podido guardar." : sinNumeros(e?.message || String(e)) }]; } finally { AU.ocupado = false; }
   const ok = AU.res.filter((r) => r.lote), n = ok.reduce((s, r) => s + r.lote.anadidos, 0), d = ok.reduce((s, r) => s + r.lote.descartadosN, 0), p = ok.reduce((s, r) => s + r.lote.pendientes, 0), err = AU.res.filter((r) => r.error).length, q = AU.res.filter((r) => r.pregunta).length;
-  if (q && !ok.length && !err) { toast(q === 1 ? "Indique de qué cuenta es el extracto" : "Indique de qué cuenta es cada extracto"); if (vig()) renderImportar(view); return; }
+  if (q && !ok.length && !err) { toast(q === 1 ? "Indique de qué cuenta es el extracto" : "Indique de qué cuenta es cada extracto"); if (vig()) repinta(); return; }
+  if (!ok.length && !err && AU.res.length) { toast("No se ha importado nada"); if (vig()) repinta(); return; }
   toast(`${plu(n, "movimiento importado", "movimientos importados")}${d ? ` · ${plu(d, "duplicado descartado", "duplicados descartados")}` : ""}${p ? ` · ${plu(p, "pendiente", "pendientes")} de revisar` : ""}${err ? ` · ${plu(err, "archivo con error", "archivos con error")}` : ""}`);
-  if (vig()) renderImportar(view);
+  if (vig()) repinta();
 }
+// Importar desde una cuenta un extracto que parece de otra (Q-22): tres salidas. Cerrar la ventana es cancelar
+const preguntaAviso = (cuenta) => (w, archivo) => new Promise((ok) => { let r = "";
+  modal("¿De qué cuenta es este extracto?", `<div id="im-av"><p><b>${esc(archivo)}</b></p><p>${esc(w.texto)}</p><p class="hint">No se ha anotado nada todavía.</p>
+    <div class="btns im-av-b">${w.otra ? `<button type="button" class="pri" data-av="otra">Importar en ${esc(w.otra)}</button>` : ""}<button type="button" data-av="aqui">Importar en ${esc(cuenta)} de todos modos</button><button type="button" data-av="">Cancelar</button></div></div>`,
+  { small: true, onMount: (d) => { d.querySelectorAll("[data-av]").forEach((b) => (b.onclick = () => { r = b.dataset.av; closeModal(); })); window.addEventListener("modalcerrado", () => ok(r), { once: true }); } }); });
 // Si algo contradice que el extracto sea de esa cuenta, se avisa antes de anotar nada (Q-09)
 const avisar = (cuenta) => (m) => confirm(`Este extracto no parece de ${cuenta}: ${m}.\n\n¿Importarlo en ${cuenta} de todas formas?`);
-function bindAuto(view) {
-  { const vig = testigo(); leerCuentas().then((c) => { if (c && vig() && !AU.ocupado) renderImportar(view); }).catch(() => {}); }   // números reconocidos en este dispositivo
+function bindAuto(view, repinta = () => renderImportar(view)) {
+  { const vig = testigo(); leerCuentas().then((c) => { if (c && vig() && !AU.ocupado) repinta(); }).catch(() => {}); }   // números reconocidos en este dispositivo
   const inp = $("#im-fa"), drop = $("#im-drop");
   if (inp) inp.onchange = (e) => importarAuto(view, e.target.files);
   if (drop) { drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("sobre"); }); drop.addEventListener("dragleave", () => drop.classList.remove("sobre"));
@@ -102,7 +109,7 @@ function bindAuto(view) {
   view.querySelectorAll("[data-verpend]").forEach((b) => (b.onclick = () => verRegistro({ concepto: PEND["-"] }, [PEND["-"], PEND["+"]])));
   // Una acción cada vez: mientras se importa, se deshace o se cambia de cuenta, las demás esperan (S3-14)
   const una = async (fn) => { if (AU.ocupado) { toast("Espere a que termine la operación anterior."); return; } AU.ocupado = true; const vig = testigo();
-    try { await fn(); } catch (e) { if (!e?.avisado) toast(e?.message || String(e)); } finally { AU.ocupado = false; } if (vig()) renderImportar(view); };
+    try { await fn(); } catch (e) { if (!e?.avisado) toast(e?.message || String(e)); } finally { AU.ocupado = false; } AU.donde = location.hash; if (vig()) repinta(); };
   view.querySelectorAll("[data-deshacer]").forEach((b) => (b.onclick = () => { if (!confirm("¿Deshacer esta importación? Se quitarán todos los movimientos que entraron con ella y se restaurará lo que cambió.")) return;
     una(async () => { const r = await deshacer(b.dataset.deshacer); if (r.impide) { AU.aviso = r.impide; toast("No se ha deshecho: lea el aviso"); return; }
       const es = (xs) => `«${xs.slice(0, 3).join("», «")}»`;
@@ -117,12 +124,40 @@ function bindAuto(view) {
         r.hueco ? "Quedan movimientos posteriores a los quitados: si lo quitado era de esta cuenta, el saldo no será el del banco hasta que vuelva a importar ese tramo." : ""].filter(Boolean).join(" ");
       toast(`Importación deshecha: ${plu(r.anulados || 0, "movimiento quitado", "movimientos quitados")}`); }); }));
   view.querySelectorAll("[data-otra]").forEach((sel) => (sel.onchange = () => { if (!sel.value) return; const id = sel.dataset.otra, cta = sel.value;
-    una(async () => { const r = await reimportarEn(id, cta, avisar(cta)); if (!r) { sel.value = ""; return; } if (r.lote) AU.res = AU.res.map((x) => (x.lote?.id === id ? r : x)); toast(r.lote ? `Importado en ${r.lote.cuenta}` : r.error); }); }));
+    una(async () => { const r = await reimportarEn(id, cta, avisar(cta)); if (!r) { sel.value = ""; return; } if (r.lote) AU.res = AU.res.map((x) => (x.lote?.id === id ? { ...r, en: x.en } : x)); toast(r.lote ? `Importado en ${r.lote.cuenta}` : r.error); }); }));
   view.querySelectorAll("[data-resp]").forEach((b) => (b.onclick = () => una(async () => { const id = b.closest("[data-preg]").dataset.preg; const rs = await responder(id, b.dataset.resp, avisar(b.dataset.resp)); if (!rs) return;
     AU.res = [...AU.res.filter((x) => x.pregunta !== id), ...rs]; const L = rs[0]?.lote; toast(L ? `${plu(L.anadidos, "movimiento importado", "movimientos importados")} en ${L.cuenta}` : rs[0]?.error || "Archivo descartado: no se ha importado nada"); })));
   view.querySelectorAll("[data-asoc]").forEach((s) => (s.onchange = () => s.value && una(async () => { await asociar(s.dataset.asoc, s.value); toast("Cuenta cambiada para las próximas importaciones"); })));
   view.querySelectorAll("[data-olvida]").forEach((b) => (b.onclick = () => una(async () => { await asociar(b.dataset.olvida, ""); toast("Número de cuenta olvidado"); })));
   if ($("#im-olvf")) $("#im-olvf").onclick = () => una(async () => { await olvidarFormatos(); toast("Formatos olvidados"); });
+}
+
+// ---------------------------------------------------------------- desde una cuenta (Movimientos › Mis bancos, 2.32.0)
+// La misma importación, con la cuenta ya elegida; el resultado y «Deshacer» se ven en la propia cuenta
+// (el resultado se queda en la cuenta desde la que se importó aunque acabe en otra, con un enlace a ella: Q-24)
+const irA = (r, en) => { const c = en && r.lote && r.lote.cuenta !== S.cat.cuentas.find((x) => x.id === en)?.nombre ? S.cat.cuenta.get(r.lote.cuenta) : null; return c ? `<p class="banner">Importado en <b>${esc(c.nombre)}</b>. <a href="#/movimientos/bancos/${encodeURIComponent(c.id)}" data-ir>Ver sus movimientos</a></p>` : ""; };
+const resHtml = (rs, lotes = historial(), en = "") => rs.map((r) => (r.error || r.omitido ? `<p class="banner warn"><b>${esc(r.archivo)}</b>: ${r.error ? esc(r.error) : `no se ha importado. ${esc(r.omitido)}`}</p>` : irA(r, en) + tarjetaLote(lotes.find((x) => x.id === r.lote.id) || r.lote))).join("");
+export const importando = () => AU.ocupado;
+export function resultadoEn(id) {
+  const rs = AU.res.filter((r) => r.en === id && !r.pregunta);
+  return `${AU.ocupado ? `<p class="hint" id="im-ocupado" role="status">Importando…</p>` : ""}${AU.aviso && AU.donde === location.hash ? `<p class="banner" id="im-aviso">${esc(AU.aviso)}</p>` : ""}${rs.length ? card("Resultado de la importación", `<div id="im-res">${resHtml(rs, historial(), id)}</div>`) : ""}`;
+}
+export function bindEn(view, c, input, repinta) {
+  bindAuto(view, repinta); if (!input) return;
+  // Con «Revisar antes de importar» activado se respeta esa preferencia: se abre la revisión con esta cuenta y este archivo puestos
+  input.onchange = async (e) => { const fs = e.target.files; if (!fs?.length) return;
+    if (!revisa(c)) return importarAuto(view, fs, c, repinta);
+    IM.cuenta = c.nombre; const vig = testigo(); await cargarRevision(fs[0]);
+    const w = IM.lectura && !IM.error ? await avisoPrevio(IM.lectura, fs[0].name, c.id) : null; if (w && S.cat.cuenta.get(w.otra)?.tipoCuenta === "Corretaje") w.otra = "";   // la revisión no admite cuentas de bróker
+    const r = w ? await preguntaAviso(c.nombre)(w, IM.archivo) : "";
+    if (w && r !== "aqui" && r !== "otra") { Object.assign(IM, { archivo: null, lectura: null, movs: null, mapeo: null, error: "" }); toast("No se ha importado nada"); if (vig()) repinta(); return; }
+    if (r === "otra") { IM.cuenta = w.otra; try { prepararLectura(); } catch (x) { IM.error = sinNumeros(x.message || String(x)); } }
+    if (vig()) location.hash = "#/movimientos/importar"; };
+}
+export const revisa = (c) => !!S.cat.ajustes.extractos?.revisar && c.tipoCuenta !== "Corretaje";   // la revisión manual no admite cuentas de bróker
+async function cargarRevision(f) {
+  Object.assign(IM, { archivo: sinNumeros(f.name), lectura: null, tabla: 0, mapeo: null, movs: null, error: "", n43cta: 0 });
+  try { IM.lectura = await leerArchivo(f); prepararLectura(); } catch (err) { IM.error = sinNumeros(err.message || String(err)); }
 }
 
 export function renderImportar(view) {
@@ -145,9 +180,7 @@ export function renderImportar(view) {
   $("#im-cta").onchange = (e) => { IM.cuenta = e.target.value; recalcular(); renderImportar(view); };
   $("#im-f").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    Object.assign(IM, { archivo: sinNumeros(f.name), lectura: null, tabla: 0, mapeo: null, movs: null, error: "", n43cta: 0 });
-    try { IM.lectura = await leerArchivo(f); prepararLectura(); } catch (err) { IM.error = sinNumeros(err.message || String(err)); }
-    renderImportar(view);
+    await cargarRevision(f); renderImportar(view);
   };
   if (L?.formato === "n43") pasoN43($("#im-paso2"), view); else if (tabla) pasoColumnas($("#im-paso2"), view, tabla);
   if (IM.movs) pasoRevision($("#im-paso3"), view);

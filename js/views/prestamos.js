@@ -147,7 +147,7 @@ const CAMPOS = [["banco", "Entidad"], ["producto", "Producto"], ["tin", "TIN (%)
 const NUMS = new Set(["tin", "tae", "min", "max", "plazoMax", "aperturaPct", "aperturaEur"]);
 function formPropia(c, o) {
   const x = o || { fecha: new Date().toISOString().slice(0, 10), fuente: "Oferta recibida por el usuario" };
-  modal(o ? "Editar oferta" : "Nueva oferta de préstamo", `<form id="pp" class="grid2">${CAMPOS.map(([k, l]) => `<label class="f"><span>${l}</span><input name="${k}" value="${esc(x[k] == null ? "" : typeof x[k] === "number" ? String(x[k]).replace(".", ",") : x[k])}"></label>`).join("")}
+  modal(o ? "Editar oferta" : "Nueva oferta de préstamo", `<form id="pp" class="grid2">${CAMPOS.map(([k, l]) => `<label class="f"><span>${l}</span><input name="${k}" ${NUMS.has(k) ? 'inputmode="decimal"' : ""} value="${esc(x[k] == null ? "" : typeof x[k] === "number" ? String(x[k]).replace(".", ",") : x[k])}"></label>`).join("")}
     <div class="btns"><button class="pri">Guardar</button></div></form>`, { wide: true, onMount: (d) => {
     const f = $("#pp", d);
     f.onsubmit = async (e) => { e.preventDefault(); const r = {};

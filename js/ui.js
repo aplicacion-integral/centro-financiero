@@ -1,5 +1,5 @@
 // Componentes de interfaz reutilizables: tarjetas, indicadores, tablas ordenables, ventanas de edición y campos.
-import { $, $$, esc, eur, seur, pct, fdate } from "./util.js";
+import { $, $$, esc, eur, seur, pct, fdate, importeBuscado, importePlano } from "./util.js";
 export const OK = "#003C32", RED = "#B42318";   // rojo de texto con contraste AA sobre blanco (el #D92D20 de marca queda para gráficos y bordes)
 export const sgn = (v) => (v > 0.004 ? OK : v < -0.004 ? RED : "");
 export const card = (t, body, cls = "", extra = "") => `<section class="card ${cls}">${t ? `<div class="ch"><h2>${t}</h2>${extra}</div>` : ""}${body}</section>`;
@@ -32,7 +32,7 @@ export function mountTable(el, { cols, rows, onRow, search = false, sort = null,
   const rowHtml = (r) => `<tr data-i="${pos.get(r)}" ${onRow ? 'tabindex="0"' : ""} class="${onRow ? "item" : ""} ${rowClass ? rowClass(r) : ""}">${cols.map((c) => `<td class="${c.a || ""}">${c.f ? c.f(r[c.k], r) : esc(r[c.k] ?? "")}</td>`).join("")}</tr>`;
   function draw() {
     let xs = rows;
-    if (st.q) { const q = st.q.toLowerCase(); xs = xs.filter((r) => cols.some((c) => String(val(c, r) ?? "").toLowerCase().includes(q))); }
+    if (st.q) { const q = st.q.toLowerCase(), qn = importeBuscado(q.trim()); xs = xs.filter((r) => cols.some((c) => { const v = val(c, r); return String(v ?? "").toLowerCase().includes(q) || (qn != null && typeof v === "number" && importePlano(v).includes(qn)); })); }
     if (st.k != null) { const c = cols.find((x) => x.k === st.k); xs = [...xs].sort((a, b) => { const p = val(c, a), q = val(c, b); if (p == null || p === "") return 1; if (q == null || q === "") return -1; return (typeof p === "number" && typeof q === "number" ? p - q : String(p).localeCompare(String(q), "es")) * st.d; }); }
     const total = xs.length; let body;
     if (group) {

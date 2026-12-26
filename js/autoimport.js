@@ -52,7 +52,7 @@ const textoCabecera = (filas, hasta) => filas.slice(0, Math.min(filas.length, (h
 //  Prueban por sí solas: el número recordado; compartir días y listar lo mismo; varios saldos de cierre iguales; o tres movimientos distintos ya anotados a
 //    mano. Los recibos y comisiones que se repiten cada mes, o que también están en otra cuenta, no cuentan. Un solo saldo que coincide, o el nombre o
 //    el formato del archivo, son pistas: se necesitan dos, o el nombre solo si nada lo contradice («deducida»: no enseña nada, S3-03).
-const RE_FIJO = /\b(RECIBOS?|ADEUDOS?|COMISION(ES)?|CUOTAS?|DOMICILIACION|MANTENIMIENTO|SEGUROS?|ALQUILER|NOMINAS?|PENSION|INTERESES|TRASPASOS?|TRANSFERENCIAS?|TRANSF|IMPUESTOS?)\b/;
+export const RE_FIJO = /\b(RECIBOS?|ADEUDOS?|COMISION(ES)?|CUOTAS?|DOMICILIACION|MANTENIMIENTO|SEGUROS?|ALQUILER|NOMINAS?|PENSION|INTERESES|TRASPASOS?|TRANSFERENCIAS?|TRANSF|IMPUESTOS?)\b/;
 const CERCA = 5, BORDE = 3, dif = (a, b) => (Date.parse(a) - Date.parse(b)) / 86400000, igual = (a, b) => a != null && b != null && Math.abs(a - b) < 0.005;
 const extremos = (xs) => xs.reduce((o, m) => ({ desde: m.fecha < o.desde ? m.fecha : o.desde, hasta: m.fecha > o.hasta ? m.fecha : o.hasta }), { desde: "9999-12-31", hasta: "0000-01-01" });
 // Compara las filas de dos extractos: cuáles tienen pareja. Primero por importe y saldo tras el movimiento, que identifican la fila
@@ -76,8 +76,8 @@ const mismoExtremo = (as, bs, que) => { const a = extremo(as, que), z = extremo(
 const mismosDias = (as, bs, corte) => { const G = new Map(); [as, bs].forEach((xs, i) => { for (const x of xs) { if (!G.has(x.fecha)) G.set(x.fecha, [[], []]); G.get(x.fecha)[i].push(x); } });
   const k = (x) => `${cent(x.imp)}|${normTexto(x.texto)}`, dentro = (a, z) => { const c = new Map(); for (const x of z) c.set(k(x), (c.get(k(x)) || 0) + 1); return a.every((x) => { const n = c.get(k(x)) || 0; c.set(k(x), n - 1); return n > 0; }); };
   return G.size > 0 && [...G].every(([f, [a, z]]) => (a.length === z.length ? dentro(a, z) && mismoExtremo(a, z, 1) : corte(f) && a.length > 0 && z.length > 0 && (a.length < z.length ? dentro(a, z) : dentro(z, a)) && (mismoExtremo(a, z, -1) || mismoExtremo(a, z, 1)))); };
-export function evaluar(b, cuentas, E, { lotes = new Map(), ib = {}, claves = [], fk = "", fiable = () => true } = {}) {
-  const act = cuentas.filter((c) => c.estado !== "Baja" && c.tipoCuenta !== "Corretaje"), B = b.movs.map((m) => ({ fecha: m.fecha, imp: m.importe, texto: m.texto, saldo: m.corre ?? null })), { desde, hasta } = extremos(b.movs), conSaldo = B.some((x) => x.saldo != null);
+export function evaluar(b, cuentas, E, { lotes = new Map(), ib = {}, claves = [], fk = "", fiable = () => true, corretaje = false } = {}) {   // corretaje: también las de bróker (solo al importar desde una cuenta, S5-01)
+  const act = cuentas.filter((c) => c.estado !== "Baja" && (corretaje || c.tipoCuenta !== "Corretaje")), B = b.movs.map((m) => ({ fecha: m.fecha, imp: m.importe, texto: m.texto, saldo: m.corre ?? null })), { desde, hasta } = extremos(b.movs), conSaldo = B.some((x) => x.saldo != null);
   const hall = [...new Set(claves.flatMap((k) => ib[k] || []))], clave = (x) => `${cent(x.imp)}|${normTexto(x.texto)}`;
   const meses = new Map(); for (const x of B) { const k = clave(x); if (!meses.has(k)) meses.set(k, new Set()); meses.get(k).add(x.fecha.slice(0, 7)); }
   // o el extracto entero, si son cinco o más y no son solo cargos de una vez al mes

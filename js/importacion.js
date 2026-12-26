@@ -10,7 +10,7 @@ import { buildCatalog, effects, cascadeRename } from "./db.js";
 import { limpiarRegistro } from "./numeros.js";
 import { engine } from "./engine.js";
 import { leerArchivo, huella, huellaLarga, normTexto, sinNumeros } from "./extracto.js";
-import { PEND, esPendiente, MAX_LOTES, MAX_DESCARTES, LOTES_DETALLE, MAX_FORMATOS, bloquesDe, elegirCuenta, marcarDups, comprobarSaldo, senalaPorSaldo, tramosDe, preparar, clasificar, aprender, mismaDescripcion, buscarPareja, pruebaDeTraspaso,
+import { PEND, RE_FIJO, esPendiente, MAX_LOTES, MAX_DESCARTES, LOTES_DETALLE, MAX_FORMATOS, bloquesDe, elegirCuenta, marcarDups, comprobarSaldo, senalaPorSaldo, tramosDe, preparar, clasificar, aprender, mismaDescripcion, buscarPareja, pruebaDeTraspaso,
   nombraCuenta, esTransferencia, esGenerico, transferenciaGenerica, anteriorIgual, reglaImporte, evaluar, lado, mismoAMano, clavesDe, claveCuenta, nuevaSal, porImporteYDia } from "./autoimport.js";
 import { porComercio } from "./comercios.js";
 import { auth } from "./auth.js";
@@ -64,8 +64,11 @@ function pendienteDe(signo, st, nuevos) {
 }
 
 // Importa varios archivos, uno tras otro (cada uno ve lo que han dejado los anteriores)
-export const importarArchivos = (files) => { const lista = [...files]; return enFila(() => importarLista(lista)); };
-async function importarLista(files) {
+// Con «cuenta» (identificador de la cuenta desde la que se importa, 2.32.0) no se busca ni se pregunta de qué cuenta es: se importa en esa. Si algo lo
+// contradice o apunta a otra, avisa({ otra, texto }, archivo) decide antes de anotar nada: "otra" (importar en la que parece), "aqui" (en esta de todos modos,
+// sin aprender nada de ello) o cualquier otra cosa (no se importa ni queda en espera)
+export const importarArchivos = (files, op = {}) => { const lista = [...files]; return enFila(() => importarLista(lista, op)); };
+async function importarLista(files, { cuenta = "", avisa = null } = {}) {
   await migrar();
   const lista = files.slice(0, MAX_ARCHIVOS), res = [];
   if (files.length > MAX_ARCHIVOS) res.push({ archivo: `${files.length - MAX_ARCHIVOS} archivos más`, error: `Como mucho ${MAX_ARCHIVOS} archivos a la vez.` });
@@ -83,7 +86,11 @@ async function importarLista(files) {
   for (const x of cola) {
     try { // lo aprendido con los anteriores (columnas) también vale para los siguientes
       if (x.lectura.formato !== "n43" && JSON.stringify(ajusteDe(S).mapeos) !== x.mapeos) x.b = bloquesDe(x.lectura, x.nombre, ajusteDe(S))[x.i];
-      res.push(await procesarBloque(x.b, x.nombre, x.lectura.formato));
+      const existe = () => { const c = nombreDe(cuenta); if (!c) throw new Error("La cuenta ya no existe."); return c; }, op = {};
+      if (cuenta) { const w = await avisoDe(x.b, x.nombre, existe()), r = w ? await avisa?.(w, sinNumeros(x.nombre)) : "";
+        if (w && r !== "aqui" && !(r === "otra" && w.otra)) { res.push({ archivo: sinNumeros(x.nombre), omitido: w.texto }); continue; }
+        op.forzada = r === "otra" ? w.otra : existe(); op.insiste = r === "aqui"; }
+      res.push(await procesarBloque(x.b, x.nombre, x.lectura.formato, op));
     } catch (e) { res.push({ archivo: sinNumeros(x.nombre), error: e?.avisado ? "No se ha podido guardar." : sinNumeros(e?.message || String(e)) }); }
     x.lectura = x.b = null;
   }
@@ -118,7 +125,7 @@ function lotesConFilas(st, A) {
   for (const o of por.values()) o.completo = o.sabe && o.filas.length >= o.espera * 0.95;
   return out;
 }
-const evalua = (b, claves, st, A) => { const origenDe = new Map(A.lotes.map((L) => [L.id, L.origenCuenta])); return evaluar(b, st.cat.cuentas, st.E, { lotes: lotesConFilas(st, A), ib: A.ibans, claves, fk: marcaDe(claveFormato(b)), fiable: (r) => !r.lote || ["elegida", "detectada"].includes(origenDe.get(r.lote)) }); };
+const evalua = (b, claves, st, A, corretaje = false) => { const origenDe = new Map(A.lotes.map((L) => [L.id, L.origenCuenta])); return evaluar(b, st.cat.cuentas, st.E, { corretaje, lotes: lotesConFilas(st, A), ib: A.ibans, claves, fk: marcaDe(claveFormato(b)), fiable: (r) => !r.lote || ["elegida", "detectada"].includes(origenDe.get(r.lote)) }); };
 // Alta y saldo inicial puestos por la aplicación. El ancla es el primer extracto con saldo que se importó: { lote, desde, saldo de partida }. El saldo
 // inicial es ese saldo menos lo que hay antes en la cuenta: así importar otro extracto nunca cambia el saldo en las fechas que ya estaban
 function capitalDe(ancla, D, xs) { return ancla ? round2(ancla.saldo - xs.reduce((s, x) => s + (!x.miembro && (x.p !== undefined ? lado(x.fecha, D, x.p) : x.fecha < D.desde ? -1 : 0) < 0 ? x.real : 0), 0)) : 0; }
@@ -136,10 +143,10 @@ export function duplicados(b, movs, cuenta, st, A) {
 }
 // Un bloque (los movimientos de una cuenta de un archivo) → un lote guardado. Con «sustituye», deshace antes ese lote y guarda las
 // dos cosas a la vez: o se hace todo o no cambia nada (S3-15)
-async function procesarBloque(b, archivo, formato, { forzada = "", sustituye = "", soloSegura = false } = {}) {
+async function procesarBloque(b, archivo, formato, { forzada = "", sustituye = "", soloSegura = false, insiste = false } = {}) {
   // 1. Lo asíncrono (claves de cuenta y huellas), antes de leer el estado con el que se decide
   await leeCuentas(); const sal = LOC.sal || nuevaSal(), claves = await clavesDe(b.banco, sal), A0 = ajusteDe(S);
-  const el = forzada ? { cuenta: forzada, origen: "elegida", motivo: "elegida por usted" }
+  const el = insiste ? { cuenta: forzada, origen: "dudosa", motivo: "elegida por usted, aunque no lo parecía: no se recuerda para otras veces" } : forzada ? { cuenta: forzada, origen: "elegida", motivo: "elegida por usted" }
     : elegirCuenta({ archivo, cabecera: b.cabecera, formatoKey: claveFormato(b), numero: b.numero || !!b.banco.length, ev: evalua(b, claves, S, A0) }, S.cat.cuentas, A0);
   if (soloSegura && el.origen !== "detectada") return null;
   if (!el.cuenta) {   // sin pruebas no se anota nada: se pregunta
@@ -242,7 +249,7 @@ async function procesarBloque(b, archivo, formato, { forzada = "", sustituye = "
   ultimas = Object.fromEntries(Object.entries(ultimas).slice(-MAX_FORMATOS));   // los más recientes, al final (S3-11)
   // saldo final de la cuenta según el banco y según la aplicación, para informar de la diferencia: nunca se ajusta solo (R2)
   const finalApp = b.saldoFin == null ? null : q.final, difFinal = finalApp == null ? null : round2(finalApp - b.saldoFin);
-  if (b.mapeo && b.firma) { const nuevo = { ...b.mapeo, firma: b.firma }, antes = mapeos[cuenta]; if (JSON.stringify(antes) !== JSON.stringify(nuevo)) { aprendido.push({ en: "mapeos", k: cuenta, antes: antes ?? null }); mapeos[cuenta] = nuevo; } }
+  if (b.mapeo && b.firma && !insiste) { const nuevo = { ...b.mapeo, firma: b.firma }, antes = mapeos[cuenta]; if (JSON.stringify(antes) !== JSON.stringify(nuevo)) { aprendido.push({ en: "mapeos", k: cuenta, antes: antes ?? null }); mapeos[cuenta] = nuevo; } }
   // 4. Resumen del lote y un único guardado
   // nunca «cuadra» con un posible duplicado de otro extracto (Q-11). Si las filas del archivo no encadenan entre sí, no se puede comprobar una a una (Q-13)
   const estadoSaldo = saldo.estado === "sin datos" ? "sin datos" : saldo.estado === "no cuadra" && b.roto ? "sin orden" : saldo.estado === "cuadra" && movs.some((m) => m.posibleX?.periodo) ? "posible" : saldo.estado;
@@ -373,6 +380,30 @@ async function porQueNo(id, cuenta) {
   const b = espera.get(id)?.bloque || cache.get(id)?.bloque; if (!b || !cuenta) return ""; await leeCuentas(); const A = ajusteDe(S), p = cache.has(id) && !espera.has(id) ? planDeshacer(id) : null, st = p && !p.impide ? conCambios(p.recs) : S;
   return evalua(b, LOC.sal ? await clavesDe(b.banco, LOC.sal) : [], st, p && !p.impide ? { ...ajusteDe(st), ibans: p.ibans } : A).get(cuenta)?.contra || "";
 }
+
+// Importar desde una cuenta (2.32.0): ¿hay que avisar antes de anotar? Se compara el archivo con todas las cuentas, también las de bróker, y se avisa si (a) contradice
+// a la elegida, (b) hay una prueba a favor de otra o (c) la importación automática lo asignaría a otra (Q-22, S5-01). null: nada que decir.
+// Que solo haya una cuenta bancaria, o que antes se eligiera otra para ese formato, no es una prueba: no se avisa por eso
+async function avisoDe(b, archivo, cuenta) {
+  await leeCuentas(); const A = ajusteDe(S), claves = LOC.sal ? await clavesDe(b.banco, LOC.sal) : [], ev = evalua(b, claves, S, A, true), yo = ev.get(cuenta), m = b.movs.length; if (!yo) return null;
+  // cuántos movimientos del archivo (misma fecha, importe y texto) están ya anotados en cada cuenta
+  const k = (f, i, t) => `${f}|${Math.round(i * 100)}|${normTexto(t)}`, hay = new Map(); for (const x of S.E.L) { const r = x.r, y = k(r.fechaBanco || x.fecha, r.importeBanco ?? x.flow, r.textoBanco || r.titulo || ""); if (!hay.has(y)) hay.set(y, new Map()); const c = hay.get(y); c.set(x.cuenta, (c.get(x.cuenta) || 0) + 1); }
+  const veces = new Map(), ya = new Map(); for (const x of b.movs) { const y = k(x.fecha, x.importe, x.texto); veces.set(y, (veces.get(y) || 0) + 1); }
+  for (const [y, n] of veces) for (const [c, v] of hay.get(y) || []) ya.set(c, (ya.get(c) || 0) + Math.min(n, v));
+  const entero = (c) => ya.get(c) === m, mio = !yo.contra && (!!yo.fuerte || entero(cuenta)), propio = b.movs.some((x) => !RE_FIJO.test(normTexto(x.texto)));   // solo recibos y comisiones no prueban nada
+  const contra = yo.contra || (b.parte && !yo.num && !mio ? `el fichero trae varias cuentas, y no consta que la ${b.parte} sea esta` : "");
+  let otra = null, porque = "";
+  if (!mio) {
+    const otras = [...ev.values()].filter((o) => o.cuenta !== cuenta && !o.contra), n = (o) => ya.get(o.cuenta) || 0, num = (o) => o.num && !yo.num;
+    otra = otras.filter((o) => num(o) || o.fuerte || (m >= 2 && propio && entero(o.cuenta))).sort((x, y) => num(y) - num(x) || n(y) - n(x))[0] || (yo.saldo || yo.app ? null : otras.find((o) => o.saldo)) || null;
+    if (otra) porque = n(otra) ? `${n(otra)} de ${m} ${m === 1 ? "movimiento" : "movimientos"} ya ${n(otra) === 1 ? "está anotado" : "están anotados"} en ella` : num(otra) ? "trae su número de cuenta" : otra.fuerte || "su saldo encadena con el de un extracto de esa cuenta";
+    else { const el = elegirCuenta({ archivo, cabecera: b.cabecera, formatoKey: claveFormato(b), numero: b.numero || !!b.banco.length, ev: evalua(b, claves, S, A) }, S.cat.cuentas, A);
+      if (el.cuenta && el.cuenta !== cuenta && (el.origen === "detectada" || el.motivo.startsWith("nombre de la cuenta"))) { otra = el; porque = el.motivo; } } }
+  if (!otra && !contra) return null;
+  return { otra: otra?.cuenta || "", texto: [otra ? `Parece de ${otra.cuenta}: ${porque}.` : "", contra ? `No parece de ${cuenta}: ${contra}.` : ""].filter(Boolean).join(" ") };
+}
+// Para la revisión manual abierta desde una cuenta: el primer aviso del archivo ya leído, sin anotar nada
+export const avisoPrevio = (lectura, archivo, id) => enFila(async () => { const c = nombreDe(id); if (!c) return null; let bs = []; try { bs = bloquesDe(lectura, archivo, ajusteDe(S)); } catch {} for (const b of bs) if (b.movs.length) { const w = await avisoDe(b, archivo, c); if (w) return w; } return null; });
 
 // ---------------------------------------------------------------- «¿De qué cuenta es este extracto?» (R1)
 // La respuesta se aprende (número de cuenta, si lo trae, y formato). Los demás archivos en espera se importan solos únicamente si con lo

@@ -12,6 +12,7 @@ const I = {   // iconos (trazo 24×24)
   registro: "M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   general: "M21 12a9 9 0 1 1-9-9v9z M15 3.5A9 9 0 0 1 20.5 9H15z",
   bancos: "M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z",
+  misbancos: "M4 21V8l8-5 8 5v13zM8 12h8M8 16h5",
   patrimonio: "M3 3v18h18M7 15l4-4 3 3 6-7",
   inversion: "M4 19V9m6 10V5m6 14v-7m4 7H2",
   presupuesto: "M4 4h16v16H4zM4 9h16M9 9v11",
@@ -39,13 +40,13 @@ const I = {   // iconos (trazo 24×24)
 };
 const ico = (k, s = 30) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="${I[k]}"/></svg>`;
 // Microanimación de cada icono al pasar el ratón, enfocar o pulsar la fila (clases a-* en styles.css; solo CSS)
-const ANIM = { inicio: "salta", anotar: "gira90", registro: "hoja", mes: "hoja", importar: "baja", avisos: "campana", general: "tarta", bancos: "salta", patrimonio: "dibuja",
+const ANIM = { inicio: "salta", anotar: "gira90", registro: "hoja", misbancos: "salta", mes: "hoja", importar: "baja", avisos: "campana", general: "tarta", bancos: "salta", patrimonio: "dibuja",
   indicadores: "aguja", presupuesto: "late", ahorro: "dibuja", metas: "diana", prevision: "dibuja", periodicos: "gira", inversion: "crece", hipotecas: "salta", renta: "hoja",
   cuentas: "desliza", conceptos: "balancea", suscripciones: "gira", diario: "hoja", sincro: "sube", activos: "crece", prestamos: "late", salario: "crece", clasif: "balancea", ajustes: "gira", ayuda: "late" };
 
 // Filas de cada panel: una por pestaña de la entrada, con su icono (clave de I, que es también la de los sinónimos de buscar.js) y descripción
 const FILA = { "inicio/resumen": ["inicio", "Indicadores del año y del mes"], "inicio/avisos": ["avisos", "Pagos próximos y alertas"],
-  "movimientos/registro": ["registro", "Todos los movimientos, con filtros"], "movimientos/mes": ["mes", "Gastos e ingresos de cada mes"], "movimientos/importar": ["importar", "Extractos CSV, Excel o Norma 43, y sus reglas"],
+  "movimientos/registro": ["registro", "Todos los movimientos, con filtros"], "movimientos/bancos": ["misbancos", "Cada cuenta, con todos sus movimientos y su saldo"], "movimientos/mes": ["mes", "Gastos e ingresos de cada mes"], "movimientos/importar": ["importar", "Extractos CSV, Excel o Norma 43, y sus reglas"],
   "analisis/general": ["general", "Gasto e ingreso por categoría"], "analisis/bancos": ["bancos", "Saldos y movimientos por cuenta"], "analisis/patrimonio": ["patrimonio", "Evolución de su patrimonio"], "analisis/salud": ["indicadores", "Indicadores, tendencia y cuadro de mando"],
   "planificar/pagos": ["prevision", "Saldo previsto, recibos y suscripciones"], "planificar/presupuesto": ["presupuesto", "Presupuesto del año próximo"], "planificar/ahorro": ["ahorro", "Metas y plan de ahorro mensual"], "planificar/vivienda": ["hipotecas", "Hipotecas, euríbor y capacidad de compra"], "planificar/prestamos": ["prestamos", "Cuánto puede pedir, cuota, TAE y ofertas"], "planificar/salario": ["salario", "Simulación de la subida del sueldo con el IPC"],
   "inversion/cartera": ["inversion", "Posiciones, aportaciones y resultados"], "inversion/activos": ["activos", "Acciones, fondos y otros activos"], "inversion/renta": ["renta", "Datos para la declaración"],

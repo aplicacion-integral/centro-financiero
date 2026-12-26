@@ -14,8 +14,9 @@ import { card, toast, modal, closeModal, fijarEntrada, entradaActual, cabEntrada
 import { ENTRADAS, ENTRADA, redirigir } from "./nav.js";
 import { motivoInvalido } from "./validar.js";
 import { renderHome } from "./views/home.js";
-import { renderForm, leerBorrador } from "./views/anotar.js";
+import { renderForm, leerBorrador, borrarBorrador } from "./views/anotar.js";
 import { renderMovs } from "./views/movimientos.js";
+import { renderBancos } from "./views/bancos.js";
 import { renderMes } from "./views/mes.js";
 import { renderImportar } from "./views/importar.js";
 import { renderPrevision } from "./views/prevision.js";
@@ -250,9 +251,11 @@ async function enviarCorreo(accion) {
 // Al cerrar una ventana emergente se aplican los datos recibidos mientras estaba abierta
 window.addEventListener("modalcerrado", () => { if (S.pendienteRender) { S.pendienteRender = false; const y = window.scrollY; render(); window.scrollTo(0, y); } });
 // Anotar y editar en ventana emergente, desde cualquier pantalla
-function anotar(tab = "movimiento") { modal("Nueva anotación", `<div id="fm-c"></div>`, { small: true, onMount: (d) => renderForm(d.querySelector("#fm-c"), null, tab, { modal: true }) }); }
-function editar(id) { const r = S.recs.find((x) => x.id === id); if (!r) return toast("La anotación no existe.");
-  modal("Editar anotación", `<div id="fm-c"></div>`, { small: true, onMount: (d) => renderForm(d.querySelector("#fm-c"), id, null, { modal: true }) }); }
+// (cuenta: identificador de la cuenta fija, desde Movimientos › Mis bancos)
+function anotar(tab = "movimiento", { cuenta = "" } = {}) { const c = cuenta && S.cat.cuentas.find((x) => x.id === cuenta); if (cuenta && !c) return toast("La cuenta no existe.");
+  modal(c ? `Anotar en ${esc(c.nombre)}` : "Nueva anotación", `<div id="fm-c"></div>`, { small: true, onMount: (d) => renderForm(d.querySelector("#fm-c"), null, tab, { modal: true, cuenta }) }); }
+function editar(id, { cuenta = "" } = {}) { const r = S.recs.find((x) => x.id === id); if (!r) return toast("La anotación no existe.");
+  modal("Editar anotación", `<div id="fm-c"></div>`, { small: true, onMount: (d) => renderForm(d.querySelector("#fm-c"), id, null, { modal: true, cuenta }) }); }
 Object.assign(ctx, { reconectar: (o) => reconectar(o), anotar, editar, enviarCorreo, cerrarEjercicio, logout, save, saveItem, saveAjuste, reload: async () => { await reload(); render(); }, render: () => render(), scheduleSync, startDemo, importExcel });
 
 async function logout() {
@@ -282,7 +285,8 @@ const icon = (d) => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none"
 function route() {
   let h = location.hash.replace(/^#\/?/, "") || "inicio";
   const nuevo = redirigir(h); if (nuevo != null) { h = nuevo; history.replaceState(null, "", "#/" + h); }
-  const [r, a, ...rest] = h.split("/"); return { r, a: decodeURIComponent(a || ""), b: decodeURIComponent(rest.join("/")) }; }
+  const [r, a, ...rest] = h.split("/"); const de = (x) => { try { return decodeURIComponent(x); } catch { return x; } };   // dirección mal codificada (S5-05)
+  return { r, a: de(a || ""), b: de(rest.join("/")) }; }
 // Pestaña activa de una entrada (la primera si no se indica o no existe)
 const pestanaDe = (r, a) => { const e = ENTRADA[r]; return !e ? "" : e.tabs.some(([k]) => k === a) ? a : e.tabs[0][0]; };
 function shell() {
@@ -404,13 +408,14 @@ function render() {
   // Posición y foco: un repintado de la misma pantalla (datos nuevos, «Sincronizar ahora», cambio de estado…) conserva la posición;
   // al ir a otra pantalla se empieza arriba (salvo ancla, que baja a su sección, y salvo «Atrás»/«Adelante», que restaura el navegador),
   // y si el foco estaba en la pantalla anterior (p. ej., se cambió de pestaña con el teclado) pasa a la pestaña activa o al h1.
-  const pantalla = ent ? `${r}/${tab}` : R, y0 = window.scrollY, h0 = location.hash;
+  // Cada cuenta de Movimientos › Mis bancos es una pantalla: el tercer segmento es su identificador, no un ancla
+  const deCuenta = r === "movimientos" && tab === "bancos" && !!b, pantalla = deCuenta ? `${r}/${tab}/${b}` : ent ? `${r}/${tab}` : R, y0 = window.scrollY, h0 = location.hash;
   repintado = pantalla === pantallaPintada;
   const focoEnVista = !repintado && v.contains(document.activeElement) && document.activeElement !== v;
   // S-6 (2.29.0 r1): al repintar la misma pantalla (p. ej., tras guardar un campo al salir con Tab), el foco vuelve al campo en el que
   // estaba el usuario, identificado por su id o por el formulario y el nombre
   const focoAntes = repintado ? selectorFoco(v) : null;
-  if (!repintado && pantallaPintada != null && !b && tipoNav !== "traverse") window.scrollTo(0, 0);
+  if (!repintado && pantallaPintada != null && (!b || deCuenta) && tipoNav !== "traverse") window.scrollTo(0, 0);
   pantallaPintada = pantalla; tipoNav = ""; fijarPantalla(pantalla);
   pintarAvisoSeguro();
   if (R === "info") { renderInfo(v, a); scrollTo(0, 0); return; }
@@ -424,12 +429,12 @@ function render() {
   } catch (e) { console.error(e); v.innerHTML = card("Se ha producido un error", `<p>${esc(e.message)}</p><pre class="hint">${esc(e.stack || "")}</pre>`); }
   if (focoAntes) { const vuelve = () => { const a = document.activeElement; if (a && a !== document.body && v.contains(a)) return; const el = v.querySelector(focoAntes); if (el && !el.disabled) el.focus({ preventScroll: true }); };
     vuelve(); if (hecho && typeof hecho.then === "function") Promise.resolve(hecho).catch(() => {}).then(vuelve); }
-  if (focoEnVista) { const t = v.querySelector(":scope > .tabs a.on"), h1 = v.querySelector("h1");
+  if (focoEnVista) { const t = v.querySelector("[data-foco]") || v.querySelector(":scope > .tabs a.on"), h1 = v.querySelector("h1");
     if (t) t.focus({ preventScroll: true }); else if (h1) { if (!h1.hasAttribute("tabindex")) h1.tabIndex = -1; h1.focus({ preventScroll: true }); } }
   // Repintado con partes asíncronas (pestañas compuestas): al terminar se vuelve a la posición de partida si algo la ha movido
   if (repintado && hecho && typeof hecho.then === "function") Promise.resolve(hecho).catch(() => {}).then(() => { if (location.hash === h0 && Math.abs(window.scrollY - y0) > 1) window.scrollTo(0, y0); });
   // Ancla (tercer segmento: …/pagos/periodicos): se baja a esa sección una vez por dirección, cuando la pestaña ya está pintada
-  if (b && anclaHecha !== location.hash) { const h = location.hash; Promise.resolve(hecho).catch(() => {}).then(() => { if (location.hash !== h) return; const el = document.getElementById("sec-" + b); if (!el) return;
+  if (b && !deCuenta && anclaHecha !== location.hash) { const h = location.hash; Promise.resolve(hecho).catch(() => {}).then(() => { if (location.hash !== h) return; const el = document.getElementById("sec-" + b); if (!el) return;
     anclaHecha = h; bajarA(el); }); }
   else if (!b) anclaHecha = "";
   // la campana se calcula después de pintar, para no retrasar la pantalla
@@ -454,7 +459,7 @@ function compuesta(v, partes) {
 function pintarEntrada(v, r, tab, b) {
   const P = {
     inicio: { resumen: () => renderHome(v), avisos: () => renderAvisos(v) },
-    movimientos: { registro: () => renderMovs(v), mes: () => renderMes(v), importar: () => renderImportar(v) },
+    movimientos: { registro: () => renderMovs(v), bancos: () => renderBancos(v, b), mes: () => renderMes(v), importar: () => renderImportar(v) },
     analisis: { general: () => renderAnalisis(v, "general"), bancos: () => renderAnalisis(v, "bancos"), patrimonio: () => renderAnalisis(v, "patrimonio"), salud: () => renderIndicadores(v) },
     planificar: { pagos: () => compuesta(v, [["saldo", (el) => renderPrevision(el, "saldo")], ["periodicos", (el) => renderPrevision(el, "periodicos")], ["suscripciones", (el) => renderDatos(el, "suscripciones")]]),
       presupuesto: () => renderPresupuesto(v), ahorro: () => compuesta(v, [["metas", (el) => renderMetas(el)], ["plan", (el) => renderAhorro(el)]]), vivienda: () => renderHipotecas(v), prestamos: () => renderPrestamos(v), salario: () => renderSalario(v) },
@@ -528,6 +533,16 @@ new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes)
 document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(PULSABLE) && !e.target.closest("input, select, textarea")) { e.preventDefault(); e.target.click(); }
 });
+// La tecla decimal del teclado numérico escribe una coma, como en Excel: en los campos de importes y, en los de búsqueda, si lo escrito hasta el cursor es solo
+// un número. Con Bloq Num quitado es «Supr» y no se toca. insertText conserva la selección y «Deshacer», y dispara «input»
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "NumpadDecimal" || e.key === "Delete" || e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.defaultPrevented) return;
+  const c = e.target; if (c?.tagName !== "INPUT" || c.readOnly || c.disabled) return;
+  const a = c.selectionStart, b = c.selectionEnd; if (a == null) return;
+  const busca = c.type === "search" || c.id === "mn-q"; if (c.inputMode !== "decimal" && !(busca && /^\s*[-+−]?\d[\d.,]*$/.test(c.value.slice(0, a)))) return;
+  e.preventDefault(); if ((c.value.slice(0, a) + c.value.slice(b)).includes(",")) return;
+  if (!document.execCommand("insertText", false, ",")) { c.setRangeText(",", a, b, "end"); c.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "," })); }
+});
 // ------------------------------------------------------------------ continuidad en segundo plano
 // Una aplicación web no puede impedir que el sistema la cierre cuando está en segundo plano (lo decide el móvil o el
 // navegador para ahorrar memoria y batería). Lo que sí hace es no perder nada: al pasar a segundo plano guarda la
@@ -597,7 +612,9 @@ function preguntarCambioCuenta({ anterior, nuevo, pend, me }) {
   if (cambio) preguntarCambioCuenta(cambio);
   if (sinRuta && C.reciente && C.scroll) requestAnimationFrame(() => window.scrollTo(0, C.scroll));
   // Una anotación que se estaba escribiendo cuando se cerró la aplicación se vuelve a abrir con lo escrito
-  const Bo = leerBorrador(); if (!S.fallo && Bo?.modal && Date.now() - Bo.at < continuidad.MAX && S.cat && !S.cat.vacio) (Bo.id ? editar(Bo.id) : anotar(Bo.tab));
+  // (si hay también uno de una cuenta de Mis bancos, el más reciente)
+  const Bg = leerBorrador(), Bc = leerBorrador(true), Bo = Bc && (!Bg?.modal || Bc.at > Bg.at) ? Bc : Bg, oB = { cuenta: Bo?.cuenta || "" };
+  if (!S.fallo && Bo?.modal && Date.now() - Bo.at < continuidad.MAX && S.cat && !S.cat.vacio) { if (oB.cuenta && !S.cat.cuentas.some((c) => c.id === oB.cuenta && (Bo.id || c.estado === "Activa"))) { borrarBorrador(true); toast("Se ha descartado lo que estaba escribiendo: esa cuenta ya no admite anotaciones."); } else (Bo.id ? editar(Bo.id, oB) : anotar(Bo.tab, oB)); }
   continuidad.vigilar();
   await initLog(persistLog); if (loggedIn != null) logEvent("login", { cuenta: loggedIn });
   import("./importacion.js").then((m) => m.migrarCuentas()).catch(() => {});   // números de cuenta de las primeras 2.31.0 → comprobación (S3-09)

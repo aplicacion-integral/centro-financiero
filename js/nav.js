@@ -3,7 +3,7 @@
 // La usan app.js (barra lateral, barra inferior, hoja «Más», enrutado), menu.js (los seis paneles del Menú principal) y las pruebas.
 export const ENTRADAS = [
   { k: "inicio", t: "Inicio", q: "¿Cómo voy?", tabs: [["resumen", "Resumen"], ["avisos", "Avisos"]] },
-  { k: "movimientos", t: "Movimientos", q: "¿Qué ha pasado con mi dinero?", tabs: [["registro", "Registro"], ["mes", "Mes"], ["importar", "Importar"]] },
+  { k: "movimientos", t: "Movimientos", q: "¿Qué ha pasado con mi dinero?", tabs: [["registro", "Registro"], ["bancos", "Mis bancos"], ["mes", "Mes"], ["importar", "Importar"]] },
   { k: "analisis", t: "Análisis", q: "¿Por qué está así?", tabs: [["general", "Categorías"], ["bancos", "Cuentas"], ["patrimonio", "Patrimonio"], ["salud", "Salud financiera"]] },
   { k: "planificar", t: "Planificar", q: "¿Qué viene y qué quiero conseguir?", tabs: [["pagos", "Próximos pagos"], ["presupuesto", "Presupuesto"], ["ahorro", "Ahorro y metas"], ["vivienda", "Vivienda"], ["prestamos", "Préstamos"], ["salario", "Subida salarial"]] },
   { k: "inversion", t: "Inversión", q: "¿Cómo va mi cartera? ¿Qué declaro?", tabs: [["cartera", "Cartera"], ["activos", "Activos"], ["renta", "Renta"]] },

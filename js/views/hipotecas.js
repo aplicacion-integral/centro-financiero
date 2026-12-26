@@ -332,13 +332,14 @@ function editorOfertas(c) {
     } });
 }
 function formOferta(c, o) {
+  const numK = new Set(["tinIni", "tinIniSin", "mesesIni", "dif", "difSin", "taeBon", "taeSin", "fin", "plazoMax", "apertura", "aperturaPct", "minPrestamo"]);
   const F = [["banco", "Entidad"], ["producto", "Producto"], ["tinIni", "TIN inicial bonificado (%)"], ["tinIniSin", "TIN inicial sin bonificar (%)"], ["mesesIni", "Meses del periodo inicial (variable/mixta)"], ["dif", "Diferencial bonificado (%)"], ["difSin", "Diferencial sin bonificar (%)"],
     ["taeBon", "TAE bonificada (%)"], ["taeSin", "TAE sin bonificar (%)"], ["fin", "Financiación máxima (%)"], ["plazoMax", "Plazo máximo (años)"], ["apertura", "Comisión de apertura (€)"], ["aperturaPct", "Comisión de apertura (% del préstamo)"], ["minPrestamo", "Préstamo mínimo (€)"], ["vinc", "Vinculaciones"], ["notas", "Observaciones"], ["fuente", "Fuente"], ["fecha", "Fecha (AAAA-MM-DD)"]];
   const x = o || { tipo: "fija", fecha: new Date().toISOString().slice(0, 10), fuente: "Oferta recibida por el usuario" };
   modal(o ? "Editar oferta" : "Nueva oferta", `<form id="of" class="grid2"><label class="f"><span>Tipo</span><select name="tipo">${opt([["fija", "Fija"], ["variable", "Variable"], ["mixta", "Mixta"]], x.tipo)}</select></label>
-    ${F.map(([k, l]) => `<label class="f"><span>${l}</span><input name="${k}" value="${esc(x[k] == null ? "" : typeof x[k] === "number" ? String(x[k]).replace(".", ",") : x[k])}"></label>`).join("")}
+    ${F.map(([k, l]) => `<label class="f"><span>${l}</span><input name="${k}" ${numK.has(k) ? 'inputmode="decimal"' : ""} value="${esc(x[k] == null ? "" : typeof x[k] === "number" ? String(x[k]).replace(".", ",") : x[k])}"></label>`).join("")}
     <div class="btns"><button class="pri">Guardar</button>${o ? `<button type="button" id="of-hide">${o.oculta ? "Volver a mostrar" : "Ocultar"}</button>` : ""}${o?.ref ? `<button type="button" id="of-reset">Volver al dato de referencia</button>` : o ? `<button type="button" id="of-del">Eliminar</button>` : ""}</div></form>`, { wide: true, onMount: (d) => {
-      const f = $("#of", d), numK = new Set(["tinIni", "tinIniSin", "mesesIni", "dif", "difSin", "taeBon", "taeSin", "fin", "plazoMax", "apertura", "aperturaPct", "minPrestamo"]);
+      const f = $("#of", d);
       const leer = () => { const r = { tipo: f.elements.tipo.value }; for (const [k] of F) { const s = f.elements[k].value.trim(); r[k] = numK.has(k) ? (s === "" ? null : num(s)) : s; } return r; };
       const save = async (patch) => {
         if (o?.ref) { const ov = { ...c.ofertas, [o.id]: { ...(c.ofertas[o.id] || {}), ...patch } }; await guardar({ ofertas: ov }); }

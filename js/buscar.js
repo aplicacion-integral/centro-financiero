@@ -50,6 +50,7 @@ const SIN = Object.assign(Object.create(null), {
   inicio: "resumen portada principal informe economico pdf resumen general", anotar: "nuevo nueva anotar gasto ingreso traspaso apunte compra pago",
   registro: "movimientos apuntes registro contable historico extracto", mes: "mensual meses mes calendario vista mensual",
   importar: "extracto extractos csv pdf excel norma 43 n43 banco fichero archivo reglas importacion automatica duplicados deshacer lote pendiente de revisar soltar", avisos: "alertas notificaciones campana vencimientos",
+  misbancos: "banco bancos cuentas cuenta entidad entidades movimientos de una cuenta por banco historial saldo tras cada movimiento anotar importar en una cuenta extracto",
   general: "categorias gastos ingresos analisis general grafico", bancos: "banco bancos cuentas saldos saldo entidad entidades",
   patrimonio: "evolucion riqueza total neto", indicadores: "ipc inflacion precios provincia provincial indicadores salud financiera ratios kpi colchon emergencia tasa ahorro cuadro de mando tendencia",
   presupuesto: "presupuesto previsto gastos previstos 50/30/20", ahorro: "ahorrar apartar plan de ahorro metas objetivo objetivos meta hucha", metas: "objetivo objetivos meta hucha",
@@ -103,7 +104,7 @@ const EXTRA = [
   { k: "privacidad", ico: "diario", titulo: "Más información", sub: "Política de privacidad", desc: "", href: "#/info/privacidad" },
   { k: "condiciones", ico: "diario", titulo: "Más información", sub: "Condiciones del servicio", desc: "", href: "#/info/condiciones" },
 ];
-const ICOS = new Set(["inicio", "anotar", "registro", "general", "bancos", "patrimonio", "inversion", "presupuesto", "ahorro", "indicadores", "hipotecas", "cuentas", "conceptos",
+const ICOS = new Set(["inicio", "anotar", "registro", "misbancos", "general", "bancos", "patrimonio", "inversion", "presupuesto", "ahorro", "indicadores", "hipotecas", "cuentas", "conceptos",
   "suscripciones", "diario", "mes", "importar", "prevision", "periodicos", "metas", "renta", "avisos", "sincro", "activos", "clasif", "ajustes", "ayuda", "prestamos", "salario"]);
 
 // ------------------------------------------------------------------ índice
@@ -136,7 +137,7 @@ function indice() {
   if (E && cat) {
     for (const c of E.cuentas || []) { const bro = c.tipoCuenta === "Corretaje";
       G.cuentas.push(ficha({ titulo: c.nombre, sub: [c.tipoCuenta, c.entidad, c.estado && c.estado !== "Activa" ? c.estado : ""].filter(Boolean).join(" · "), meta: eur(c.saldo),
-        href: bro ? "#/inversion/cartera" : "#/analisis/bancos", ico: bro ? "inversion" : "bancos", extra: [c.entidad, c.tipoCuenta, c.notas, bro ? "broker corretaje inversion" : c.tipoCuenta === "Efectivo" ? "efectivo metalico" : "cuenta bancaria banco"] })); }
+        href: bro ? "#/inversion/cartera" : `#/movimientos/bancos/${encodeURIComponent(c.id)}`, ico: bro ? "inversion" : "misbancos", extra: [c.entidad, c.tipoCuenta, c.notas, bro ? "broker corretaje inversion" : c.tipoCuenta === "Efectivo" ? "efectivo metalico" : "cuenta bancaria banco"] })); }
     let pos = []; try { pos = E.positions(); } catch (e) { console.error(e); }
     for (const a of pos) G.inversion.push(ficha({ titulo: a.nombre, sub: [a.tipoActivo, a.cuenta, a.identificador, a.estado].filter(Boolean).join(" · "), meta: eur(a.valor),
       href: "#/inversion/cartera", ico: "inversion", extra: [a.tipoActivo, a.cuenta, a.identificador, a.notas, "activo inversion"] }));

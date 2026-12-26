@@ -1,3 +1,4 @@
+import { historia } from "./bancos.js";
 import { $, esc, eur, seur, pct, pc, fdate, MESES } from "../util.js";
 import { S, ctx } from "../ctx.js";
 import { card, kpi, mountTable, opt, sgn, OK, RED, MES3, yearOpts, cabecera, modal, estadoChip, chip, testigo } from "../ui.js";
@@ -51,7 +52,7 @@ function bancos(view, head) {
   const tot = (k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
   if (!BK.cuenta || !rows.some((r) => r.nombre === BK.cuenta)) BK.cuenta = act[0]?.nombre || "";
   const det = rows.find((r) => r.nombre === BK.cuenta);
-  const hist = BK.cuenta ? E.history(BK.cuenta).filter((x) => x.y === BK.y).reverse() : [];
+  const hist = BK.cuenta ? historia(BK.cuenta).filter((x) => x.y === BK.y).reverse() : [];
   const G = { tipoCuenta: "Tipo de cuenta", estado: "Estado", entidad: "Entidad", "": "Sin agrupar" };
   const grp = BK.grp ? { key: (r) => r[BK.grp] || "(sin dato)", label: (k, g) => `${esc(k)} <small class="gsub">${g.length} cuenta${g.length === 1 ? "" : "s"}</small>`,
     sums: { ini: (g) => eur(g.reduce((s, r) => s + r.ini, 0)), ent: (g) => eur(g.reduce((s, r) => s + r.ent, 0)), sal: (g) => eur(g.reduce((s, r) => s + r.sal, 0)), fin: (g) => eur(g.reduce((s, r) => s + r.fin, 0)), n: (g) => g.reduce((s, r) => s + r.n, 0) } } : null;

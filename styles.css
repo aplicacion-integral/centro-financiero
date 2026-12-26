@@ -1638,3 +1638,16 @@ html.dark #hp-cmp-res b{color:var(--verde)}html.dark #hp-cmp-res.warn b{color:va
 #ri-tabla td:nth-child(5){flex:1 1 100%;order:5}#ri-tabla td:nth-child(6){flex:0 0 auto;order:6}
 #ri-tabla select,#ri-tabla input:not([type=checkbox]){width:100%}
 #ri-pend select{min-width:190px}
+/* 2.32.0 · Movimientos › Mis bancos: lista de cuentas y movimientos de una cuenta con su saldo */
+.bk-lista li{padding:0}.bk-lista a{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 4px;min-height:44px;color:inherit;text-decoration:none;border-radius:var(--r-sm)}
+.bk-lista a:hover{background:var(--fila-hover)}.bk-lista a>div{flex:1;min-width:0}.bk-lista .chip{flex:none}
+.bk-nav{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin-bottom:12px;clear:both}.bk-nav .sel{flex:0 1 300px;min-width:0}@media (max-width:759px){.bk-nav{flex-wrap:nowrap}.bk-nav .btn{flex:none}.bk-nav .sel{flex:1 1 0}}
+.bk-cab h2{margin:0;overflow-wrap:anywhere}.bk-cab h2:focus{outline:none}.bk-cab>.hint{margin:2px 0 12px}.bk-cab .btns button{white-space:normal;overflow-wrap:anywhere}
+.bk-fil{align-items:end}.rows .bk-imp{flex:none;text-align:right}.rows .bk-imp small .amt{font-weight:500}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ctafija{display:block;padding:10px 0;overflow-wrap:anywhere}
+/* Nombres largos en el móvil: dos líneas, con las etiquetas debajo (Q-27) */
+@media (max-width:759px){.bk-lista a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.bk-lista .amt{grid-row:1;grid-column:2}.bk-lista .chip{justify-self:start}
+  .bk-lista b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
+.im-av-b{flex-direction:column;align-items:stretch}.im-av-b button{white-space:normal;overflow-wrap:anywhere;justify-content:center;text-align:center}
+@media (max-width:759px){.bk-fil :is(input[type=search],select){min-height:44px}}

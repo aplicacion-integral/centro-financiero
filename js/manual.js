@@ -117,7 +117,7 @@ export const MANUAL = [
 <p>Desde la versión 2.27 la aplicación se organiza en <b>seis entradas</b>, cada una con sus <b>pestañas</b> (como mucho dos niveles: entrada › pestaña). Cada pantalla tiene un solo nombre, el mismo en la barra lateral, en la barra inferior, en el menú principal, en el título y en el buscador.</p>
 <ul>
 <li><b>Inicio</b> («¿Cómo voy?»): Resumen y Avisos.</li>
-<li><b>Movimientos</b> («¿Qué ha pasado con mi dinero?»): Registro, Mes e Importar (extractos y sus reglas).</li>
+<li><b>Movimientos</b> («¿Qué ha pasado con mi dinero?»): Registro, Mis bancos (cada cuenta con todos sus movimientos), Mes e Importar (extractos y sus reglas).</li>
 <li><b>Análisis</b> («¿Por qué está así?»): Categorías, Cuentas, Patrimonio y Salud financiera.</li>
 <li><b>Planificar</b> («¿Qué viene y qué quiero conseguir?»): Próximos pagos (previsión de saldo, recibos y pagos periódicos y Mis suscripciones), Presupuesto, Ahorro y metas, Vivienda (gestiones hipotecarias), Préstamos (cuánto puede pedir, simulador y ofertas) y Subida salarial (simulación de la subida del sueldo con el IPC de su provincia).</li>
 <li><b>Inversión</b> («¿Cómo va mi cartera? ¿Qué declaro?»): Cartera, Activos y Renta.</li>
@@ -143,6 +143,7 @@ export const MANUAL = [
 <h3>Movimiento</h3>
 <p>Gasto, ingreso u otra transacción en una cuenta: fecha, hora, cuenta, concepto, importe (siempre positivo; el signo lo decide el concepto) y notas.</p>
 <p><b>Fijo o variable</b>: cada movimiento cuenta como fijo o variable. Por defecto («Según concepto») se deduce de la periodicidad del concepto: «Recurrente fijo» es fijo y el resto (recurrente variable, ocasional, extraordinario) es variable. Se puede marcar «Fijo» o «Variable» en un movimiento concreto para corregirlo. En las listas aparece como <b>F</b> o <b>V</b> (en cursiva cuando se ha deducido del concepto).</p>
+<p><b>Coma decimal</b>: la tecla decimal del teclado numérico escribe una coma en los campos de importes, como en Excel (también al buscar un importe). El punto del teclado principal no cambia.</p>
 <h3>Traspaso</h3>
 <p>Dinero que pasa de una cuenta propia a otra: cuenta de origen, cuenta de destino e importe. Se anotan dos filas enlazadas con los conceptos de traspaso definidos en Ajustes › General › Traspasos entre cuentas. Al editar o eliminar una de ellas se actualiza también la otra.</p>
 <h3>Compra / venta</h3>
@@ -176,6 +177,18 @@ export const MANUAL = [
 <li>Marque filas sueltas, un grupo entero (un mes, un día, una cuenta…) o «Seleccionar los N que se ven» (respeta los filtros).</li>
 <li>Pulse «Eliminar seleccionados» y confirme. Si se marca una fila de un traspaso, se elimina también su pareja.</li>
 </ol>` },
+
+  { id: "bancos", t: "5 bis. Movimientos › Mis bancos", html: `
+<p>La lista de sus cuentas, con su saldo y los movimientos pendientes de revisar. Las de una misma entidad van juntas; las de baja, aparte. Al pulsar una se abre con <b>todos</b> sus movimientos (también traspasos, operaciones de bróker y ajustes), del más reciente al más antiguo, y el saldo de la cuenta tras cada uno.</p>
+<ul>
+<li><b>Buscar, mes y «Solo pendientes de revisar»</b> acotan la lista; el saldo de cada fila no cambia, porque cuenta todos los movimientos de la cuenta.</li>
+<li><b>«＋ Anotar en…»</b> abre la ventana de siempre con la cuenta fija: lo que anote queda en esa cuenta. En un traspaso, esa cuenta es siempre un lado: elija si el dinero sale de ella o entra, y la otra cuenta. «Compra / venta» y «Precio / valoración» solo aparecen en las cuentas de corretaje.</li>
+<li><b>Editar</b>: pulse un movimiento. La cuenta también es fija; para cambiarlo de cuenta, ábralo desde Movimientos › Registro.</li>
+<li><b>«Importar extracto de…»</b> importa en esa cuenta sin preguntar de cuál es. Antes de anotar nada compara el archivo con todas sus cuentas: si no encaja con la elegida, o parece de otra (sus movimientos ya están en ella, su saldo encadena o trae su número), le dice cuál y por qué, y usted elige «Importar en» la otra, importarlo aquí de todos modos o «Cancelar». Si insiste, se importa pero no se recuerda nada de ese archivo. Los duplicados, el resumen y «Deshacer» funcionan como en Importar. Si tiene activado «Revisar antes de importar», se abre la revisión con la cuenta ya puesta.</li>
+<li><b>Cuentas de corretaje</b>: el saldo es el valor de la cuenta (efectivo más inversiones). Una compra cambia efectivo por el activo, así que el valor solo baja por la comisión.</li>
+<li><b>Movimientos con fecha futura</b>: salen en la lista, pero no cuentan en el saldo actual; se muestra aparte el saldo con ellos.</li>
+</ul>
+<p>Es la misma información que el Registro, no una copia. Para comparar años y meses, use Análisis › Cuentas. «Nueva anotación» sigue dejando elegir la cuenta.</p>` },
 
   { id: "importar", t: "6. Movimientos › Importar", html: `
 <p>Movimientos › Importar (o «Importar extracto» en el Registro) carga los movimientos que descarga de la banca en línea, en lugar de anotarlos uno a uno.</p>

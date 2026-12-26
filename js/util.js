@@ -35,6 +35,11 @@ export async function hash(s) { const b = await crypto.subtle.digest("SHA-256", 
 export const num = (v) => { if (v === "" || v == null) return null; if (typeof v === "number") return isFinite(v) ? v : null;
   let s = String(v).replace(/\s/g, ""); if (/^[-+]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "");
   const n = s === "" ? NaN : Number(s.replace(",", ".")); return isFinite(n) ? n : null; };
+// Buscar un importe escrito de cualquier manera (Q-23): «1.065,90», «1065,90», «1065.90» y «1,065.90» son «1065,90»; null si no es un número. El punto seguido
+// de una o dos cifras al final es decimal; si no, de miles. importePlano: el importe tal como se compara, con su signo
+export const importeBuscado = (t) => { const s = String(t).replace(/−/g, "-").replace(/€$/, ""); if (!/^[-+]?\d[\d.,]*$/.test(s)) return null;
+  const i = Math.max(s.lastIndexOf("."), s.lastIndexOf(",")), d = i < 0 ? "" : s.slice(i + 1), dec = i >= 0 && (s[i] === "," || /^\d{1,2}$/.test(d)); return (dec ? s.slice(0, i) : s).replace(/[.,]/g, "") + (dec ? "," + d : ""); };
+export const importePlano = (v) => (v > 0 ? "+" : "") + Number(v).toFixed(2).replace(".", ",");
 export const pc = (n, d = 1) => (n == null || !isFinite(n) ? "—" : new Intl.NumberFormat("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" }).format(n * 100) + " %");
 // fetch con tiempo máximo: una petición que no responde se corta y da un error en lugar de dejar la aplicación esperando.
 // Si se pasa "read" ("json" | "buf" | "text"), el cuerpo también se lee dentro del plazo.
